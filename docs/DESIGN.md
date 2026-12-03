@@ -76,7 +76,7 @@ Six stages with unequal time budgets, matched to their content. Each stage is 2â
 
 ## Lineage and genetics
 
-- **Death:** Permanent. Each life starts with a brood that works as about 3â€“5 lives. If your fish dies before spawning, you take over a sibling at the last encounter, not at the start of the stage.
+- **Death:** Permanent. Each life starts with a brood that works as several lives: the fish and its siblings, 6 lives on Field guide and 3 on Wild (`lineage.siblings.*`). If your fish dies before spawning, you take over a sibling at the last encounter, not at the start of the stage.
 - **First fish of a new lineage:** There are three ways to start:
   - **Quick start:** a default fish.
   - **Custom:** set the starting traits and sex, within realistic limits.

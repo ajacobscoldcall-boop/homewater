@@ -98,11 +98,23 @@ Composer notes:
 
 `src/ui/narration.ts` reports when a recorded line starts and stops (`onSpeaking`). While a line plays, the engine glides music and ambience down to `AUDIO.duck.level`, then brings them back up when it ends (holding the current value first, so a line that starts mid-fade never jumps). Warnings and other cues are not ducked.
 
+## Read captions aloud
+
+Until narration is recorded, the game can read its captions with the browser's own speech (the Web Speech API, `speechSynthesis`). It is off by default; **Settings, Audio, Read captions aloud** turns it on and has a voice picker and a speed slider. The choice is kept per browser in `localStorage` (`homewater.speech`), not in the save. Code: `src/ui/speech.ts` (the `Speaker`), tuning in `src/ui/speechConfig.ts`, controls in `src/app/screens/speechControls.ts`.
+
+- **What it says:** the caption the queue shows (`src/app/messages.ts` calls `speech.caption` from `show`), in the narration words: `narrationText` in `src/ui/text.ts` leaves out key placeholders (`{key:…}`, `{hold:…}`) exactly as `scripts/recording-script.mjs` does, so speech never names a key. A long line's short version is spoken, as it is shown; **more** speaks the full line. Stage cards speak the place and season line only (`card-place`). The death screen and the end-of-life cards speak their lines (`Messages.narrate`).
+- **When:** never two at once. A warning (and a screen line, and **more**) cuts in on whatever is speaking. Any other line waits for the line speaking to finish, only the newest waits, and it is dropped if it has left the screen by then. A line already spoken this life is not spoken again unless the player clicks **more**; a new life starts afresh. Leaving play (pause, the journal, photo mode, a stage card, a death) stops caption speech, and resuming does not replay it; screen lines carry on.
+- **Recordings win:** if `public/audio/manifest.json` lists a recording for the line (`willNarrate` in `src/ui/narration.ts`), the recording plays and speech stays quiet.
+- **Level and ducking:** it speaks at the narration level (sound volume × narration volume, silent when muted) and ducks music and ambience through the same path as recordings (`setSpeechActive` in `narration.ts`, which feeds `onSpeaking`). Some browsers never send an utterance's `end`; a watchdog (`SPEECH.watchdog`) lets the line go so the duck always lifts.
+- **Voices and privacy:** only the voices the browser offers; the game has no network code for speech. The list puts English voices on this device (`localService`) first, then online English voices, then the rest; the automatic choice is the first of them. Some browsers' online voices send the text to their speech service, and the setting's note says so.
+- **Screen readers:** while speech is on, the caption box (`#hud-captions`) is `aria-live="off"`, so a screen reader and the speech don't read the same line over each other; with speech off it is `polite` as before.
+- **Tests:** `tests/unit/speech.test.ts` (a fake `speechSynthesis`: what is said, the order, interruptions, pause, recordings, voices), `tests/smoke/speech.spec.ts` (the real build with `speechSynthesis` stubbed in the page).
+
 ## Settings and browser rules
 
 - **Starting:** the audio context is created on the player's first click or key press, as browsers require. Pressing Begin or Continue also resumes it.
 - **No audio:** if Web Audio is missing or fails, the game stays silent and logs nothing. Every engine call is guarded, so sound can never break the game.
-- **Settings:** volume, mute and narration volume are on the **Audio** tab of Settings (title screen and pause menu). Narration plays at the sound volume × the narration volume. **M** toggles mute at any time. Both are saved in `localStorage` with the other settings. Mute also silences narration.
+- **Settings:** volume, mute, narration volume and read captions aloud are on the **Audio** tab of Settings (title screen and pause menu). Narration plays at the sound volume × the narration volume. **M** toggles mute at any time. Both are saved in `localStorage` with the other settings. Mute also silences narration.
 - **Volume by screen:** pausing fades everything down. Menus and stage cards play at a lower level.
 - **No clipping:** a gentle limiter (a compressor at −10 dB, ratio 12) sits after the master volume. Offline renders peak at about −3 dBFS in the loudest place (the falls) at the default volume.
 - **No audible loops:** the two noise buffers (white and brown, 6.3 s) have their loop seams crossfaded, and each layer plays them at a slightly different speed and offset, so the layers never line up into a repeat.

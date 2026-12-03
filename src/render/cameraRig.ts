@@ -39,6 +39,11 @@ export interface CameraProbe {
   walls?: readonly CameraBox[];
   /** Distance from `from` along unit `dir` to the first solid scenery, or Infinity (up to `max`). */
   rayHit?(from: V3, dir: V3, max: number): number;
+  /**
+   * "Running dry": where the fish lies stranded the bed stands above the falling surface, so no place under the
+   * surface is out of the ground there; the camera may then rise above the water to keep the fish in view.
+   */
+  dryBed?: boolean;
 }
 
 /** What the camera should frame besides the fish. All optional; the Renderer fills it from sim views each frame. */
@@ -244,8 +249,8 @@ export class CameraRig {
       this.pivot.z += (f.pos.z - this.pivot.z) * k;
     }
     // The origin of the boom: the (smoothed) fish, kept under the surface line.
-    const top = probe.surfaceY - c.surfaceMargin;
     const o = this.pivot;
+    const top = probe.dryBed ? Math.max(probe.surfaceY - c.surfaceMargin, probe.ground(o.x, o.z) + c.margin * 2) : probe.surfaceY - c.surfaceMargin;
     // ...and out of the ground: the drawn banks can stand a little above the sim's bed at the edges.
     o.y = Math.min(top, Math.max(o.y, probe.ground(o.x, o.z) + c.margin * 0.5));
 

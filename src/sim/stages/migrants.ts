@@ -57,6 +57,8 @@ export function spawnMigrants(w: World): void {
   const fish = w.body.pos;
   for (let i = 0; i < n; i++) {
     const pos = v3(fish.x + w.rng.range(-8, 7), w.rng.range(-2.6, -1.2), h.homeMouth + w.rng.range(-5, 5));
+    // A sibling resumed above the falls meets the school there, not below the step behind it (bug hunt 4).
+    if ((w.stage as { falls?: { passed?: boolean } }).falls?.passed) pos.x = Math.max(pos.x, LIP_END + 1.5);
     const m = w.spawn('migrant', pos, { radius: 0.45, state: 'swim', value: w.rng.range(0.85, 1.1), timer: w.rng.range(0.5, 3) });
     s.slots[m.id] = { dx: w.rng.range(-8, 5), dz: w.rng.range(-4.5, 4.5), dy: w.rng.range(-0.8, 0.8), side: w.rng.chance(0.5) ? 1 : -1 };
   }

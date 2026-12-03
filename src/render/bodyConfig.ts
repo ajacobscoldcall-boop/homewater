@@ -30,3 +30,17 @@ export const BODY_CHANGE = {
 export const SCENT_SCALE = 1.8;
 /** Even the faintest scent speck keeps this share of full size, so a poorly imprinted fish's scent is faint and patchy, not invisible. */
 export const SCENT_FLOOR = 0.45;
+
+/**
+ * Scent specks' look (fresh look): soft camera-facing glows, `size` world units across at scale 1 (the old
+ * spheres were 0.18 across with no halo), additive at `opacity`. Within `nearFade` units of the camera a speck
+ * shrinks away, so one drifting past the lens never fills the screen.
+ */
+export const SCENT_LOOK = { size: 0.34, opacity: 0.6, colour: 0xbfeedd, nearFade: [0.35, 1.8] } as const;
+
+/** Scale factor for a speck `d` units from the camera (0 at the lens, 1 from `nearFade[1]`). */
+export function scentNearFade(d: number): number {
+  const [a, b] = SCENT_LOOK.nearFade;
+  const t = Math.max(0, Math.min(1, (d - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}

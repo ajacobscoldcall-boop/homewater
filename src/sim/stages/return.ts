@@ -23,12 +23,13 @@ import type { Entity } from '../types';
 import { distXZ, v3 } from '../vec';
 import { heatStress, stepWater } from './returnWater';
 import type { World } from '../world';
-import { afterSwim, fallsCurrent, fallsFloor, FACE, inFallsZone, initFalls, isLipBear, lipBearHolds, lipBearWarnScale, stepPlayerLeap, type FallsState } from './falls';
+import { afterSwim, fallsCurrent, fallsFloor, FACE, inFallsZone, LIP_END, initFalls, isLipBear, lipBearHolds, lipBearWarnScale, stepPlayerLeap, type FallsState } from './falls';
 import type { Box, StageDef } from './index';
 import { stepReturnScent, type ScentLayout } from './returnScent';
 import { bearAim, bearStrike, spawnMigrants, stepMigrants } from './migrants';
-import { resetHeatToll } from './heatToll';
-import { initLake, lakeCurrent, lakeFloor, spawnLakeBears, stepLake, type LakeLayout, type LakeState } from './returnLake';
+import { resetHeatToll, seedResumeToll } from './heatToll';
+import { say } from './returnSay';
+import { INLET_TROUGH, initLake, lakeCurrent, lakeFloor, spawnLakeBears, stepLake, type LakeLayout, type LakeState } from './returnLake';
 
 const COAST = 90;
 const HALF = 40;
@@ -37,6 +38,10 @@ const WRONG_HALF = 3.5;
 const WRONG_LEN = 30;
 const MOUTHS = [-26, 0, 26];
 const FORK = 175;
+/** How far ahead (x) the start's heading looks along the track. Geometry, like the layout constants. */
+const TRACK_AIM = 8;
+/** How far out along the lake's inlet trough a sibling resumed at the lake starts (u from the river's end). */
+const LAKE_RESUME_U = 28;
 const DEAD_END = 205;
 const RIFFLE_PERIOD = 34;
 const RIFFLE_PHASE = COAST + 26;
@@ -46,6 +51,10 @@ interface ReturnState {
   homeSide: 1 | -1;
   prevX: number;
   netXs: number[];
+  /** A sibling resumed past the nets (marker 1 and on): no "past the nets" line for it. */
+  netsBehind?: boolean;
+  /** A sibling resumed above the falls or at the lake (marker 2 and on): no "This is the river" line, and no home-river shot, far up it (bug hunt 6). */
+  upRiver?: boolean;
   scentTimer: number;
   trackTimer: number;
   /** Bend of the magnetic track: start z and a mid-course offset. */
@@ -194,7 +203,9 @@ function stepBear(w: World, bear: Entity, dt: number): void {
   const sameBranch = branchSide === 0 || Math.sign(fish.z - s.homeMouth) === branchSide;
   if (bear.state === 'idle') {
     // The lip bear holds off on Field guide's first tries at the falls, and warns longer on Wild (falls.ts).
-    if (Math.abs(fish.x - bear.pos.x) < 12 && fish.x < bear.pos.x + 4 && sameBranch && !lipBearHolds(w, bear)) {
+    // Only a fish in the home river: a bear does not warn at a fish up a wrong river across the land (instruction audit).
+    const inHome = Math.abs(fish.z - s.homeMouth) <= RIVER_HALF + 1;
+    if (inHome && Math.abs(fish.x - bear.pos.x) < 12 && fish.x < bear.pos.x + 4 && sameBranch && !lipBearHolds(w, bear)) {
       const warn = p.get('return.bearWarning') * lipBearWarnScale(w, bear);
       bear.state = 'warn';
       bear.timer = warn;
@@ -275,18 +286,26 @@ export const returnStage: StageDef = {
     if (marker === 0) {
       w.progress.fat = 1;
       w.body.pos = v3(3, -5, trackStartZ);
+      // Face along the magnetic track, so its glows are ahead on screen from the first moment: where the track
+      // bends steeply toward home, a fish facing straight out to sea had them off to the side, out of view.
+      w.body.yaw = Math.atan2(trackZ(w, 3 + TRACK_AIM) - trackZ(w, 3), TRACK_AIM);
     } else if (marker === 3) {
-      // A sibling taking over where the river opens into the lake.
-      w.body.pos = v3(L + 8, -3, (lake.layout.inletZ0 + lake.layout.inletZ1) / 2);
+      // A sibling taking over where the river opens into the lake: out along the inlet trough, past most of
+      // the river's outflow, so an idle fish is not carried back down into the river (bug hunt 4).
+      const zc = (lake.layout.inletZ0 + lake.layout.inletZ1) / 2;
+      w.body.pos = v3(L + LAKE_RESUME_U, -3, zc * (1 - (0.6 * LAKE_RESUME_U) / INLET_TROUGH));
       w.progress.fat = Math.max(w.progress.fat, p.get('return.resumeFat'));
       falls.passed = true;
+      falls.resumedAbove = true;
       falls.above = true;
       s.upstream = 1;
     } else if (marker === 2) {
-      // A sibling taking over above the falls.
-      w.body.pos = v3(FACE + 4, -2, homeMouth);
+      // A sibling taking over above the falls, past the lip bear's reach (it turns on fish below bear.x + 4) and above the next pool's angler, with room to drift back,
+      // so it is not struck before it can move (bug hunt 4).
+      w.body.pos = v3(LIP_END + 13.5, -2, homeMouth);
       w.progress.fat = Math.max(w.progress.fat, p.get('return.resumeFat'));
       falls.passed = true;
+      falls.resumedAbove = true;
       falls.above = true;
     } else {
       w.body.pos = v3(COAST + 4, -2.5, homeMouth);
@@ -294,6 +313,10 @@ export const returnStage: StageDef = {
       w.progress.fat = Math.max(w.progress.fat, p.get('return.resumeFat'));
     }
     s.prevX = w.body.pos.x;
+    if (marker > 0) s.netsBehind = true;
+    if (marker > 1) s.upRiver = true;
+    // A sibling resumed up the river gets the year's typical toll for the river below its checkpoint (heatToll.ts).
+    if (marker > 0) seedResumeToll(w, (w.body.pos.x - COAST) / (L - COAST));
 
     // Gillnet lines across the approach to the coast, with gaps.
     // The fishery fishes harder in big runs and closes in small ones (population.ts).
@@ -380,7 +403,7 @@ export const returnStage: StageDef = {
         if (w.status !== 'playing') return;
       }
     }
-    if (s.netXs.length && fish.x > Math.max(...s.netXs) + 3) w.emitOnce('caption', 'return.pastNets');
+    if (s.netXs.length && !s.netsBehind && fish.x > Math.max(...s.netXs) + 3) w.emitOnce('caption', 'return.pastNets');
     s.prevX = fish.x;
 
     // The magnetic track: markers appear ahead along it when the fish is close.
@@ -391,9 +414,14 @@ export const returnStage: StageDef = {
       const sense = Math.max(0, 1 - off / 9);
       if (sense > 0) {
         const tx = Math.min(COAST - 1, fish.x + w.rng.range(2, 16));
-        w.spawn('track', v3(tx, w.rng.range(-4.5, -1.5), trackZ(w, tx) + w.rng.range(-0.6, 0.6)), { radius: 0.2, timer: 1.4, value: sense });
+        // Around the fish's own depth, so the shimmer shows ahead of it in the low chase view (it used to sit up to
+        // 3.5 u above a fish that starts 5 deep: at the top of the screen, under the Field guide).
+        const band = p.get('return.trackBand');
+        const ty = Math.max(-6, Math.min(-1, fish.y + w.rng.range(-band, band)));
+        w.spawn('track', v3(tx, ty, trackZ(w, tx) + w.rng.range(-0.6, 0.6)), { radius: 0.2, timer: 1.4, value: sense });
       }
-      if (off > 14) w.emitOnce('caption', 'return.lostTrack');
+      // Each time the fish drifts off the track, not only the first (instruction audit).
+      say(w, 'return.lostTrack', off > 14, p.get('return.sayAgainGap'));
     }
     for (const m of w.live('track')) {
       m.timer -= dt;
@@ -404,9 +432,10 @@ export const returnStage: StageDef = {
     if (fish.x > COAST - 15 && fish.x < COAST && Math.abs(fish.z - s.homeMouth) > 13) w.emitOnce('caption', 'return.overshoot');
     const inRiver = fish.x > COAST + 2 && fish.x < L;
     const inWrongRiver = inRiver && Math.abs(fish.z - s.homeMouth) > RIVER_HALF + 1;
-    if (inWrongRiver) w.emitOnce('caption', 'return.wrongRiver');
+    // Every wrong river says so as the fish enters it, not only the first one (a second dead end was silent).
+    say(w, 'return.wrongRiver', inWrongRiver, p.get('return.sayAgainGap'));
     if (inRiver && !inWrongRiver) {
-      w.emitOnce('caption', 'return.rightRiver');
+      if (!s.upRiver) w.emitOnce('caption', 'return.rightRiver');
       w.setCheckpoint(1);
       spawnMigrants(w);
     }
@@ -422,7 +451,7 @@ export const returnStage: StageDef = {
 
     // Home scent and the wrong rivers' smells, shaped by imprinting (returnScent.ts).
     stepReturnScent(w, scentLayout(w, L), s, dt);
-    if (fish.x > FORK + 6 && fish.x < L && Math.abs(fish.z - s.homeMouth) <= RIVER_HALF && Math.sign(fish.z - s.homeMouth) !== s.homeSide) w.emitOnce('caption', 'return.wrongBranch');
+    say(w, 'return.wrongBranch', fish.x > FORK + 6 && fish.x < L && Math.abs(fish.z - s.homeMouth) <= RIVER_HALF && Math.sign(fish.z - s.homeMouth) !== s.homeSide, p.get('return.sayAgainGap'));
 
     if (fish.x > COAST && Math.abs(fish.z - s.homeMouth) <= RIVER_HALF) s.upstream = Math.max(s.upstream ?? 0, Math.min(1, (fish.x - COAST) / (L - COAST)));
 
@@ -450,7 +479,7 @@ export interface ReturnLayout {
 }
 
 export function returnLayout(w: World): ReturnLayout | null {
-  if (w.stageId !== 'return') return null;
+  if (w.stageId !== 'return' || w.challenge) return null;
   const s = st(w);
   return { coast: COAST, fork: FORK, homeMouth: s.homeMouth, homeSide: s.homeSide, riverHalf: RIVER_HALF, riverEnd: w.p.get('return.length'), lake: s.lake?.layout ?? null };
 }

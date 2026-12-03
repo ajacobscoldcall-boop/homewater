@@ -140,3 +140,10 @@ export function lakePilot(w: World): Intent | null {
   if (q.kind === 'inflow') return steer3(w, b.x < lay.end - 3 ? lay.end + 8 : lay.end + 10, -1.4, q.z);
   return steer3(w, q.x, -0.9, q.z + q.side * 3);
 }
+
+/**
+ * Lets the test worker's event loop run. A test that runs the sim synchronously for a long time should await this
+ * between runs: a worker blocked for over a minute (a slow CI runner) misses Vitest's own messages and the run
+ * fails with "Timeout calling onTaskUpdate" though every test passed.
+ */
+export const breathe = (): Promise<void> => new Promise((r) => setImmediate(r));

@@ -1,0 +1,81 @@
+/* Touch controls (src/ui/touchControls.ts) and the HUD's touch layout. Pale, like the HUD rings; nothing sits over the
+   middle of the screen, where the fish is, or over the captions, which move to the bottom middle between the controls. */
+#touch { position: absolute; inset: 0; pointer-events: none; z-index: 4; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#touch .t-zone, #touch .t-btn { pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; }
+
+/* The stick zone: the lower left. A finger anywhere in it puts the stick there. */
+#touch .t-zone { position: absolute; left: 0; bottom: 0; width: min(38%, 340px); height: min(62%, calc(100% - 190px)); min-height: 150px; }
+#touch .t-stick { position: absolute; left: 92px; top: auto; bottom: 26px; width: 124px; height: 124px; margin-left: -62px; border-radius: 50%;
+  border: 2px solid rgba(230, 239, 236, 0.32); background: radial-gradient(circle, rgba(230, 239, 236, 0.10), rgba(230, 239, 236, 0.03) 70%); opacity: 0.75; transition: opacity 0.2s; }
+#touch .t-stick.active { bottom: auto; margin-top: -62px; opacity: 1; transition: none; }
+#touch .t-stick.swim { border-color: rgba(143, 160, 74, 0.75); }
+#touch .t-stick.ease { border-color: rgba(240, 179, 90, 0.8); }
+#touch .t-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(230, 239, 236, 0.38); border: 1px solid rgba(230, 239, 236, 0.6); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+#touch .t-stick-label { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 4px); white-space: nowrap; font: 500 10px var(--f-mono); color: rgba(230, 239, 236, 0.55); text-shadow: 0 1px 2px #000; }
+#touch .t-stick.active .t-stick-label { visibility: hidden; }
+
+/* Buttons: round, pale, large targets (at least 60 px). */
+#touch .t-btn { position: absolute; display: grid; place-items: center; border-radius: 50%; border: 2px solid rgba(230, 239, 236, 0.35); background: rgba(8, 26, 30, 0.35);
+  color: rgba(230, 239, 236, 0.85); font: 600 13px var(--f-body); letter-spacing: 0.02em; text-shadow: 0 1px 2px #000; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); }
+#touch .t-btn.down, #touch .t-btn[aria-pressed='true'] { background: rgba(230, 239, 236, 0.32); border-color: rgba(230, 239, 236, 0.8); color: #fff; }
+#touch .t-right { position: absolute; right: 0; bottom: 0; width: 230px; height: 220px; pointer-events: none; }
+#touch .t-burst { right: 22px; bottom: 26px; width: 96px; height: 96px; font-size: 15px; border-color: rgba(217, 71, 58, 0.55); }
+#touch .t-burst.down { background: rgba(217, 71, 58, 0.45); }
+#touch .t-rise { right: 132px; bottom: 92px; width: 64px; height: 64px; }
+#touch .t-dive { right: 132px; bottom: 18px; width: 64px; height: 64px; }
+#touch .t-act { right: 38px; bottom: 136px; width: 64px; height: 64px; border-color: rgba(143, 160, 74, 0.6); }
+#touch .t-act.down { background: rgba(143, 160, 74, 0.45); }
+#touch .t-top { position: absolute; top: 8px; right: 8px; pointer-events: none; }
+#touch .t-top .t-btn { position: relative; display: inline-grid; width: 48px; height: 48px; margin-left: 8px; font: 600 15px var(--f-mono); }
+#touch .t-details { font-style: italic; font-family: var(--f-display) !important; font-size: 20px !important; }
+
+/* The HUD on a touch screen: rings and details top left, captions bottom middle, the keyboard hint gone. */
+:root[data-touch='on'] #hud-top { right: 130px; }
+:root[data-touch='on'] #hud-vitals-wrap { bottom: auto; top: 54px; }
+:root[data-touch='on'] #hud-bars { bottom: auto; top: 112px; }
+:root[data-touch='on'] #guide { top: 112px; width: min(340px, 40%); }
+:root[data-touch='on'] #hud-hint { display: none; }
+:root[data-touch='on'] #hud-captions { right: auto; left: 50%; transform: translateX(-50%); bottom: 14px; width: min(calc(440px * var(--caption-scale, 1)), calc(100% - 480px)); min-width: 260px; }
+:root[data-touch='on'] #journal-chip .chip-key { display: none; }
+/* Under the Details and Pause buttons, clear of the rings row (Running dry bug hunt: with four rings and the pumps
+   chip the row reached the middle and the chip covered it). */
+:root[data-touch='on'] #journal-chip { top: 66px; left: auto; right: 16px; transform: none; }
+body.paused #journal-chip { visibility: hidden; }
+/* While the ocean map shows (guided first life: it moves to the top right), the chip goes back to the top middle so
+   it doesn't sit on the map (review of the Running dry bug hunt). */
+:root[data-touch='on'] #app:has(#hud-oceanmap:not([hidden])) #journal-chip { top: 14px; left: 50%; right: auto; transform: translateX(-50%); }
+:root[data-touch='on'] #view { touch-action: none; }
+@media (max-height: 520px) {
+  :root[data-touch='on'] #hud-top { top: 8px; }
+  :root[data-touch='on'] #hud-vitals-wrap { top: 46px; }
+  :root[data-touch='on'] #hud-bars, :root[data-touch='on'] #guide { top: 96px; }
+  :root[data-touch='on'] #guide { width: min(400px, 46%); padding: 6px 10px 8px; gap: 4px; }
+  :root[data-touch='on'] #guide p { font-size: 13px; line-height: 1.35; }
+  :root[data-touch='on'] #guide .touchcap { width: 30px; height: 30px; font-size: 9px; }
+  :root[data-touch='on'] #guide .touchstick svg { width: 28px; height: 28px; }
+  /* Short touch screens: the guide's picture of the controls covered the stick; the step's words name the touch controls. */
+  :root[data-touch='on'] #guide .controls-picture { display: none; }
+  :root[data-touch='on'] #journal-chip { top: 64px; }
+  :root[data-touch='on'] #hud-objective { font-size: 12px; }
+}
+
+/* Portrait phone: ask for landscape. */
+#rotate { display: none; }
+@media (orientation: portrait) and (max-width: 600px) {
+  :root[data-touch='on'] #rotate { display: grid; position: fixed; inset: 0; z-index: 50; place-items: center; padding: 24px; text-align: center; background: var(--bg); }
+}
+#rotate .rotate-icon { width: 40px; height: 66px; margin: 0 auto 24px; border: 3px solid var(--fg); border-radius: 8px; opacity: 0.85; animation: rotate-hint 2.4s ease-in-out infinite; }
+@keyframes rotate-hint { 0%, 25% { transform: rotate(0deg); } 55%, 100% { transform: rotate(-90deg); } }
+:root[data-motion='reduced'] #rotate .rotate-icon { animation: none; transform: rotate(-90deg); }
+#rotate h2 { font-family: var(--f-display); font-weight: 600; margin: 0 0 8px; }
+#rotate p { margin: 0; color: var(--muted); }
+
+/* The Field guide's controls picture on a touch screen (src/ui/controlsPicture.ts). */
+.touchcap { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font: 600 10px var(--f-body); color: var(--fg); border: 2px solid var(--rule); background: rgba(21, 67, 77, 0.6); }
+.touchcap.lit { border-color: var(--kype); background: rgba(143, 160, 74, 0.28); }
+.touchstick svg { width: 34px; height: 34px; }
+.touchstick .s-base { fill: rgba(21, 67, 77, 0.6); stroke: var(--rule); stroke-width: 2; }
+.touchstick .s-knob { fill: var(--muted); }
+.touchstick .s-arrow { fill: var(--muted); }
+.touchstick.lit .s-base { stroke: var(--kype); }
+.touchstick.lit .s-knob, .touchstick.lit .s-arrow { fill: var(--fg); }

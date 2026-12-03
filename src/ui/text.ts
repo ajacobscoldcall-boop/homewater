@@ -13,6 +13,17 @@ export function caption(id: string, vars: Record<string, string | number> = {}):
   return withKeys(text).replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
 }
 
+/**
+ * The words narration says for a caption: key placeholders ({key:burst},
+ * {hold:act}) left out, as scripts/recording-script.mjs does for the
+ * recording script, so a spoken line never names a key.
+ */
+export function narrationText(id: string, vars: Record<string, string | number> = {}): string | null {
+  const text = CAPTIONS[id];
+  if (!text) return null;
+  return text.replace(/\s*\{(key|hold):\w+\}/g, '').replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+}
+
 export const STAGE_TITLES: Record<StageId, string> = {
   egg: 'Egg and alevin',
   fry: 'Fry in the lake',
@@ -22,7 +33,12 @@ export const STAGE_TITLES: Record<StageId, string> = {
   spawn: 'Spawning',
 };
 
-export function stageCardLine(stage: StageId, oceanYears: number | null, habitat?: Habitat): string {
+export function stageCardLine(stage: StageId, oceanYears: number | null, habitat?: Habitat, marker = 0): string {
+  // A sibling (or a reloaded save) resuming at a mid-stage checkpoint starts there, not at the stage's start (bug hunt 4).
+  if (marker > 0) {
+    const resumed = resumeCardLine(stage, oceanYears, marker);
+    if (resumed) return resumed;
+  }
   switch (stage) {
     case 'egg':
       return 'Autumn. An egg in the gravel.';
@@ -39,14 +55,32 @@ export function stageCardLine(stage: StageId, oceanYears: number | null, habitat
   }
 }
 
+/** The card line for a stage resumed at checkpoint `marker` (> 0), or null to use the stage's own line. */
+function resumeCardLine(stage: StageId, oceanYears: number | null, marker: number): string | null {
+  const years = `${oceanYears ?? 2} year${oceanYears === 1 ? '' : 's'} at sea.`;
+  switch (stage) {
+    case 'fry':
+      return marker === 1 ? 'Winter. Ice over the lake, and little to eat.' : 'Spring again. A second summer in the lake.';
+    case 'smolt':
+      return 'First light. The estuary, where the river meets the sea.';
+    case 'ocean':
+      // Marker 2 is the first winter after the maturation reveal; later markers are each later spring.
+      return marker === 2 ? 'Winter, far out in the open sea.' : 'Spring, far out in the open sea.';
+    case 'return':
+      return marker === 1 ? `${years} The mouth of the home river.` : marker === 2 ? `${years} Above the falls, on up the home river.` : `${years} Out of the river and into the lake, close to home.`;
+    default:
+      return null;
+  }
+}
+
 /** Objectives with key placeholders ({key:dive}); read through OBJECTIVES, which fills in the player's keys. */
 const OBJECTIVE_TEXT: Record<StageId, string> = {
   egg: 'Face into the current {key:steer}. Stay low {key:dive} in surges, and deep through the flood. Crawl {key:forward} to moving water; keep still for a sculpin. When the yolk is nearly used, swim up {key:rise}.',
-  fry: 'Live the lake days: deep by day, up at dusk and dawn to feed. Dart into the weeds when a Dolly Varden chases; dive deep from a merganser. Rest through the winter. In spring, follow the current out or stay another year.',
-  smolt: 'Ride the current to the sea with the school. Go deep for birds, burst from mergansers, swim across a seal\'s path. In the estuary, hold in the brackish water until you are ready for salt.',
-  ocean: 'Each season, feed where the food is thick (hunters come there) or thin (safer). Swim across a charging hunter’s path.',
+  fry: 'Live the lake days: deep by day, up at dusk and dawn to feed. Dart into the weeds when a Dolly Varden chases; from a merganser, dive out over deep water. Rest through the winter. In spring, follow the current out or stay another year.',
+  smolt: 'Ride the current to the sea with the school. Go deep for birds, burst on downstream past a merganser, burst across a seal\'s path. In the estuary, hold in the brackish water until you are ready for salt.',
+  ocean: 'Each season, feed where the food is thick (hunters come there) or thin (safer). Swim across a charging hunter’s path; keep away from a seal’s bubbles, then turn hard and burst as it lunges.',
   return: 'Follow the faint magnetic track to the coast. Slip through the nets, find the right river mouth, then swim upstream and follow the scent across the lake. Wait there until the spawning colours come on.',
-  spawn: 'Spawn before your strength runs out. It will not come back.',
+  spawn: 'Spawn before your strength runs out. It will not come back. Female: dig on medium gravel {hold:act}, wait for a male, cover the eggs {hold:act}. Male: stay beside her and face rivals with a burst {key:burst}. Jack: hide, and dart in {key:act} when the big males fight.',
 };
 
 export const OBJECTIVES: Readonly<Record<StageId, string>> = Object.defineProperties(
@@ -76,6 +110,8 @@ export const DEATH_TITLES: Record<DeathCause, string> = {
   gull: 'Taken by a gull',
   prespawn: 'Died before spawning',
   sculpin: 'Taken by a sculpin',
+  stranded: 'Stranded',
+  intake: 'Pinned at the intake',
 };
 
 export function traitLines(fish: FishIdentity, z: TraitValues = fish.z): string[] {
@@ -105,3 +141,19 @@ export function yearLine(c: YearConditions): string {
 }
 
 export const sexSymbol = (s: 'F' | 'M') => (s === 'F' ? '♀ female' : '♂ male');
+
+/**
+ * The death line for a cause in a stage: `death.<cause>.<stage>` when the stage has its own (a merganser over the fry's
+ * lake, which the notes leave open), else `death.<cause>`.
+ */
+export function deathLineId(cause: string, stage: string): string {
+  const own = `death.${cause}.${stage}`;
+  return caption(own) ? own : `death.${cause}`;
+}
+
+/** "Five siblings", "Two siblings": the counts come from params.json, so the setup page can't drift from the game. */
+export function siblingWords(n: number): string {
+  const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+  const word = words[n] ?? String(n);
+  return `${word} sibling${n === 1 ? '' : 's'}`;
+}

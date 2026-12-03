@@ -49,7 +49,7 @@ export class HudView {
   private markers: MarkerEl[] = [];
   private shown = 0;
   private barKey = '';
-  private barEls: { row: HTMLElement; fill: HTMLElement; cls: string; width: string }[] = [];
+  private barEls: { row: HTMLElement; fill: HTMLElement; label: Text; text: string; cls: string; width: string }[] = [];
   private ringKey = '';
   private ringEls: { row: HTMLElement; arc: SVGCircleElement; cls: string; dash: string }[] = [];
 
@@ -75,7 +75,11 @@ export class HudView {
   }
 
   style(id: string, prop: 'opacity', value: string): void {
-    if (this.changed(`style:${id}:${prop}`, value)) this.el(id).style[prop] = value;
+    if (!this.changed(`style:${id}:${prop}`, value)) return;
+    const el = this.el(id);
+    el.style[prop] = value;
+    // Fully faded layers are hidden after their fade (styles.css, `.shown`): a transparent full-screen layer is still repainted under moving HUD elements.
+    el.classList.toggle('shown', Number(value) > 0);
   }
 
   hidden(id: string, hidden: boolean): void {
@@ -88,14 +92,16 @@ export class HudView {
   }
 
   /** Meter rows: rebuilt when the set of rows changes, otherwise only widths and the low flag. */
-  bars(id: string, rows: { name: string; value: number; low: boolean }[]): void {
+  /** Rows are keyed by `name`; `label` (default: the name) is the shown text and may change without a rebuild. */
+  bars(id: string, rows: { name: string; label?: string; value: number; low: boolean }[]): void {
     const key = rows.map((r) => r.name).join('|');
     if (key !== this.barKey || this.barEls.length !== rows.length) {
       this.barKey = key;
       this.barEls = rows.map((r) => {
         const fill = h('b', { style: 'width:0%' });
-        const row = h('div', { class: 'bar' }, r.name, h('i', {}, fill));
-        return { row, fill, cls: 'bar', width: '0%' };
+        const label = document.createTextNode(r.label ?? r.name);
+        const row = h('div', { class: 'bar' }, label, h('i', {}, fill));
+        return { row, fill, label, text: r.label ?? r.name, cls: 'bar', width: '0%' };
       });
       this.el(id).replaceChildren(...this.barEls.map((b) => b.row));
     }
@@ -105,6 +111,8 @@ export class HudView {
       if (cls !== b.cls) b.row.className = b.cls = cls;
       const width = `${Math.round(Math.max(0, Math.min(1, r.value)) * 100)}%`;
       if (width !== b.width) b.fill.style.width = b.width = width;
+      const text = r.label ?? r.name;
+      if (text !== b.text) b.label.data = b.text = text;
     });
   }
 
@@ -159,8 +167,10 @@ export class HudView {
     const el = this.el(id);
     if (!cue) {
       el.style.opacity = '0';
+      el.classList.remove('shown');
       return;
     }
+    el.classList.add('shown');
     // Centre of the shadow on the edge, in the threat's direction from the middle of the screen.
     const dx = Math.cos(cue.angle);
     const dy = Math.sin(cue.angle);

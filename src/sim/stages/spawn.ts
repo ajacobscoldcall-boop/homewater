@@ -20,7 +20,7 @@
  *   the stage's natural end.
  */
 import { yearJackFraction } from '../genetics';
-import { swimStep } from '../swim';
+import { currentAt, swimStep } from '../swim';
 import type { Params } from '../params';
 import type { Vec3 } from '../types';
 import type { World } from '../world';
@@ -34,7 +34,9 @@ import { result } from './spawn/result';
 import { initCrowd, stepCrowd } from './spawn/crowd';
 import { addEggThieves, stepEggThieves } from './spawn/eggThieves';
 import { arriveWithToll, stepPrespawn } from './heatToll';
-import { roleOf, SPOT_Z, st, stepSenescence, type SpawnState } from './spawn/shared';
+import { byId, NEAR, reddOf, roleOf, SPOT_Z, st, stepSenescence, type SpawnState } from './spawn/shared';
+import { dist, distXZ } from '../vec';
+import type { Intent } from '../types';
 
 // The stage is split by concern under ./spawn/: shared state and rivals, bears, and one file per role.
 export { roleOf, senescenceRate, type MalePhase, type SpawnRole } from './spawn/shared';
@@ -188,6 +190,7 @@ export const spawnStage: StageDef = {
   },
   step(w, intent, dt) {
     swimStep(w, intent, dt);
+    holdPlace(w, intent, dt);
     // Keep the other fish just above the bottom, whatever the habitat's depth.
     for (const e of w.entities) {
       if (e.alive && (e.kind === 'rival' || e.kind === 'guardMale' || e.kind === 'jackAI' || e.kind === 'female')) e.pos.y = w.arena.floor(e.pos.x, e.pos.z) + 0.6;
@@ -219,6 +222,42 @@ export const spawnStage: StageDef = {
     w.finishLife(result(w));
   },
 };
+
+/**
+ * A fish settled at its place on the grounds holds it against the current
+ * without swimming (instruction audit: "wait over the redd", "settle into
+ * the hiding spot" and "stay beside her" work when the player lets go of the
+ * keys). Settled: not swimming forward or bursting, and a female over her redd or over
+ * gravel while digging, a large male beside the female he is with, a jack in
+ * his hiding spot. Cancels `spawn.settleHold` of the current on top of any
+ * ease-off and brakes by `spawn.settleBrake` (a game device).
+ */
+export function settledAtPlace(w: World, intent: Intent): boolean {
+  if (intent.forward > 0 || intent.burst) return false;
+  const s = st(w);
+  const fish = w.body.pos;
+  if (s.role === 'female') {
+    const redd = reddOf(w);
+    if (redd) return distXZ(redd.pos, fish) < w.p.get('spawn.settleRadius');
+    return intent.action && w.live('gravelPatch').some((g) => distXZ(g.pos, fish) < g.radius);
+  }
+  if (s.role === 'jack') return s.owners.includes(0);
+  const mate = byId(w, s.phase === 'seeking' ? s.secondId : s.mateId);
+  return !!mate && dist(mate.pos, fish) < NEAR;
+}
+
+function holdPlace(w: World, intent: Intent, dt: number): void {
+  if (!settledAtPlace(w, intent)) return;
+  const c = currentAt(w, w.body.pos);
+  const k = Math.max(0, w.p.get('spawn.settleHold') - (intent.hold ? w.p.get('swim.holdThrust') : 0)) * w.p.get('swim.drag') * dt;
+  const b = w.body;
+  b.vel.x -= c.x * k;
+  b.vel.z -= c.z * k;
+  // And comes to rest there instead of gliding off it.
+  const brake = Math.max(0, 1 - w.p.get('spawn.settleBrake') * dt);
+  b.vel.x *= brake;
+  b.vel.z *= brake;
+}
 
 /** The grounds' opening line when the year is out of the ordinary: crowded or thin ('' in a typical year). */
 export function crowdCaption(p: Params, rel: number): string {

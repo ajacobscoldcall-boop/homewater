@@ -20,6 +20,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
 const args = process.argv.slice(2);
+const lock = args.includes('--lock');
 const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?? d;
 const port = Number(process.env.PW_PORT ?? 4183);
 const dir = opt('dir', 'dist');
@@ -80,6 +81,9 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const results = [];
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  // Headless Chromium floods a page holding pointer lock with synthetic mouse moves, which halves the frame rate
+  // (docs/performance.md, "Overlay memory"). Stubbed unless --lock, which matches tables measured before Sat 28 Nov.
+  if (!lock) await page.addInitScript(() => (Element.prototype.requestPointerLock = function () { return Promise.resolve(); }));
   await page.goto(base);
   await page.evaluate((q) => {
     const s = JSON.parse(localStorage.getItem('homewater.settings') ?? '{}');

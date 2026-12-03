@@ -31,14 +31,20 @@ export function result(w: World): SpawnResult {
     };
   }
   const share = s.role === 'largeMale' ? s.firstShare + s.secondShare : s.share;
-  const eggs = Math.round(meanEggs(w) * share);
+  // Eggs fertilized: his share of a clutch. Not of the average spawner's young (meanEggs), which counts only the
+  // eggs that survive the gravel and is far smaller than a clutch (bug hunt 5: 1,050 fertilized beside a 3,500 clutch).
+  const eggs = Math.round(base * share);
   const detail =
     s.role === 'jack'
       ? `${s.sneaks} successful sneak${s.sneaks === 1 ? '' : 's'}${s.jacksBeat ? `, ${s.jacksBeat} lost to other jacks` : ''}; jacks ${(s.jackFraction * 100).toFixed(1)}% of males`
       : `Fights won ${s.fightsWon}, lost ${s.fightsLost}; spawned with ${s.secondShare > 0 ? 'two females' : 'one female'}`;
   // A silt year smothers fertilized eggs too (1 on a healthy river).
   const silt = siltEggSurvival(p, w.conditions);
-  return { eggs, young: eggs * silt, relativeFitness: (eggs * silt) / meanEggs(w), detail: silt < 1 ? `${detail}; silt in the gravel this year` : detail };
+  // His young and score, against an average male: his share of the eggs, over what an average male gets
+  // (spawn.meanMaleShare), times what an average spawner leaves. An average male then leaves about as many young as an
+  // average female, as he must (each young fish has one mother and one father), and reads about 1x.
+  const young = (meanEggs(w) * share * silt) / p.get('spawn.meanMaleShare');
+  return { eggs, young, relativeFitness: young / meanEggs(w), detail: silt < 1 ? `${detail}; silt in the gravel this year` : detail };
 }
 
 /** The season ends when strength runs out, or at the latest when the stage's time is up. */

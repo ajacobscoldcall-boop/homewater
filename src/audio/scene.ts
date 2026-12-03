@@ -5,6 +5,7 @@
  * with made-up scenes and no simulation at all.
  */
 import { depthOf } from '../sim/swim';
+import { dryView, isDryRiffle } from '../sim/challenges/dryRun';
 import { alevinView } from '../sim/stages/egg';
 import { fallsView, RAPIDS_START, POOL_START } from '../sim/stages/falls';
 import { fryView } from '../sim/stages/fry';
@@ -14,6 +15,7 @@ import { smoltSection, smoltView } from '../sim/stages/smolt';
 import type { EntityKind } from '../sim/types';
 import type { World } from '../sim/world';
 import { dangerLevel, fallsNear, PREDATORS, type Place } from './mood';
+import { AUDIO } from './config';
 
 export interface HeardPredator {
   id: number;
@@ -68,6 +70,13 @@ export function readScene(w: World, out: AudioScene): AudioScene {
       const dz = b.pos.z - falls.notchZ;
       place.falls = fallsNear(Math.sqrt(dx * dx + dz * dz));
       place.rapids = x >= RAPIDS_START && x < POOL_START && Math.abs(dz) < (lay?.riverHalf ?? 0) * 1.5;
+    }
+    const dry = dryView(w);
+    if (dry) {
+      place.pump = dry.pump;
+      place.full = Math.max(0, Math.min(1, 1 + dry.level / AUDIO.dryRun.fullRange));
+      place.inRiver = true;
+      place.riffle = isDryRiffle(b.pos.x);
     }
   } else if (stage === 'smolt') {
     const sec = smoltSection(w);

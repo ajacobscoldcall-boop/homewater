@@ -12,6 +12,12 @@ import type { World } from '../sim/world';
 import type { Entity } from '../sim/types';
 import { dist } from '../sim/vec';
 import { crowdOpening } from '../sim/stages/spawn';
+import { INTAKE_X0, INTAKE_X1 } from '../sim/challenges/dryRun';
+
+/** "Running dry": the intake is marked while it warns or pumps and the fish is within this many units of its screen. */
+export const INTAKE_MARKER_RANGE = 16;
+/** ...and hot (an attack in progress) within this many. */
+const INTAKE_HOT = 4.5;
 
 /** Predator states that are an attack in progress. */
 export const HOT = new Set(['chase', 'strike', 'lunge', 'charge', 'dive', 'hooked']);
@@ -51,6 +57,15 @@ export function activeThreats(w: World): ActiveThreat[] {
   for (const e of w.entities) {
     if (!e.alive) continue;
     const label = labelFor(w, e.kind);
+    if (e.kind === 'intake') {
+      if (e.state === 'idle') continue;
+      const sx = Math.max(INTAKE_X0, Math.min(INTAKE_X1, fish.x));
+      const d = Math.hypot(sx - fish.x, e.pos.z - fish.z);
+      if (d > INTAKE_MARKER_RANGE) continue;
+      const at = { x: sx, y: Math.min(fish.y, w.arena.surfaceY - 0.3), z: e.pos.z };
+      out.push({ id: e.id, kind: e.kind, marker: at, at, label: 'intake', hot: e.state === 'pump' && d < INTAKE_HOT });
+      continue;
+    }
     if (!label) continue;
     const rivalActive = (e.kind === 'rival' && e.state === 'approach') || (e.kind === 'sculpin' && e.state !== 'leave');
     if (e.kind === 'lure' && e.state === 'swing' && dist(e.pos, fish) < LURE_MARKER_RANGE) {

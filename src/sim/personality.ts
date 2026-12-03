@@ -45,6 +45,11 @@ function uniforms(seed: number): [number, number, number] {
   return [next(), next(), next()];
 }
 
+/** A uniform in [0, 1) from a key, with no draw from World.rng (pacing: sightings and passing schools at sea). */
+export function hashUnit(key: string): number {
+  return uniforms(hashString(key))[0];
+}
+
 /** The personality for spreads and three uniforms; `fair` keeps speed at or below 1. */
 export function personalityFrom(u: readonly [number, number, number], spreads: { speed: number; patience: number; angle: number }, fair: boolean): Personality {
   const [a, b, c] = u;

@@ -6,6 +6,7 @@
  */
 import { ACTION_LABELS, ACTIONS, bindings, defaultBindings, FIXED_PAUSE, isReserved, k, keyName, rebind, setBindings, SLOTS, unbind, unboundActions, type Action } from '../input/bindings';
 import { PAD_LAYOUT, padStatus } from '../input/gamepad';
+import { refreshTouchMode, touchActive } from '../input/touchMode';
 import { access, MOUSE_SENSITIVITIES, setAccess, type PressMode } from './accessibility';
 import { h } from './dom';
 
@@ -15,19 +16,29 @@ export function hudHint(locked: boolean): string {
   return locked ? keys : `Click to steer with the mouse · ${keys}`;
 }
 
-/** One-line summary of the swimming keys, for the pause menu. */
-export function controlsSummary(): string {
+/**
+ * One-line summary of the swimming keys, for the pause menu. `act: false` leaves out Act (a challenge has nothing
+ * to act on; Running dry bug hunt).
+ */
+export function controlsSummary(opts: { act?: boolean } = {}): string {
   return [
     `${k('forward')} swim`,
     `${k('easeOff')} hold against the current`,
     `${k('steer')} or mouse steer`,
     `${k('rise')}/${k('dive')} rise/dive`,
     `${k('burst')} burst`,
-    `${k('act')} act`,
+    opts.act === false ? null : `${k('act')} act`,
     `${k('view')} view`,
     `${k('details')} details`,
     `${k('sound')} sound`,
-  ].join(' · ');
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** The same summary for the touch controls (src/ui/touchControls.ts). */
+export function touchSummary(opts: { act?: boolean } = {}): string {
+  return ['Stick: push up to swim, left or right to steer, pull back to hold against the current', 'Rise and Dive', 'Burst', opts.act === false ? null : 'Act on the return and the grounds', 'i: details'].filter(Boolean).join(' · ');
 }
 
 /** The Controls page. `back` returns to the screen that opened it. */
@@ -100,18 +111,38 @@ export function controlsPanel(back: () => void): HTMLElement {
     const missing = unboundActions(b);
     const pad = padStatus();
     const o = access();
+    const touchRow = h(
+      'div',
+      { class: 'opt-row' },
+      h('span', { class: 'opt-label' }, 'Touch controls'),
+      h(
+        'div',
+        { class: 'seg', role: 'group', 'aria-label': 'Touch controls' },
+        ...(['auto', 'on', 'off'] as const).map((v) =>
+          h('button', { 'aria-pressed': String(o.touchControls === v), 'data-opt': `touchControls:${v}`, onclick: () => (setAccess({ touchControls: v }), refreshTouchMode(), render()) }, v === 'auto' ? 'Auto' : v === 'on' ? 'On' : 'Off'),
+        ),
+      ),
+    );
     panel.replaceChildren(
       h('h2', {}, 'Controls'),
+      h('p', { class: 'label' }, 'Touch'),
+      touchRow,
+      h(
+        'p',
+        { class: 'muted small', id: 'touch-status' },
+        `${touchActive() ? 'On now.' : 'Off now.'} Auto shows a stick and buttons on a touch screen: the stick in the lower left swims and steers, Rise, Dive, Burst and Act sit on the right, Pause and details at the top. Hold or toggle for Burst follows the setting below.`,
+      ),
+      h('p', { class: 'label' }, 'Keyboard'),
       h('p', { class: 'muted' }, 'Click a key to change it, then press the new key. Esc cancels; Backspace clears it. A key can only do one thing, so taking it moves it from its old action.'),
       h('div', { class: 'bind-grid', id: 'bind-grid' }, ...rows),
       h('p', { class: 'muted', id: 'bind-message', 'aria-live': 'polite' }, capture ? `Press a key for ${ACTION_LABELS[capture.action]}. Esc cancels.` : message),
       ...(missing.length ? [h('p', { class: 'warning-box', id: 'bind-missing' }, `No key for: ${missing.map((a) => ACTION_LABELS[a]).join(', ')}.`)] : []),
       h('div', { class: 'row' }, h('button', { id: 'btn-bind-reset', onclick: () => (setBindings(defaultBindings()), (message = 'Keys reset to the defaults.'), (capture = null), render()) }, 'Reset to defaults')),
-      h('p', { class: 'label' }, 'Swimming'),
+      h('p', { class: 'label', role: 'heading', 'aria-level': '3' }, 'Swimming'),
       modeRow('Swim forward', o.forwardMode, (m) => setAccess({ forwardMode: m }), 'forwardMode'),
       modeRow('Burst', o.burstMode, (m) => setAccess({ burstMode: m }), 'burstMode'),
       h('p', { class: 'muted small' }, `Toggle: press once to start, again to stop. ${k('easeOff')} (ease off) also stops.`),
-      h('p', { class: 'label' }, 'Mouse'),
+      h('p', { class: 'label', role: 'heading', 'aria-level': '3' }, 'Mouse'),
       h(
         'div',
         { class: 'opt-row' },
@@ -133,7 +164,7 @@ export function controlsPanel(back: () => void): HTMLElement {
           h('button', { 'aria-pressed': String(o.invertY), 'data-opt': 'invertY:on', onclick: () => (setAccess({ invertY: true }), render()) }, 'Inverted'),
         ),
       ),
-      h('p', { class: 'label' }, 'Gamepad'),
+      h('p', { class: 'label', role: 'heading', 'aria-level': '3' }, 'Gamepad'),
       h('p', { class: 'muted', id: 'pad-status' }, pad ? (pad.standard ? `Connected: ${pad.name}` : `Connected, but its layout isn't recognised: ${pad.name}`) : 'No gamepad found. Connect one and press any button on it.'),
       h('div', { class: 'pad-grid' }, ...PAD_LAYOUT.map((p) => h('div', { class: 'pad-row' }, h('span', {}, p.action === 'steer' ? 'Steer' : ACTION_LABELS[p.action]), h('span', { class: 'muted' }, p.pad)))),
       h('div', { class: 'row' }, h('button', { class: 'primary', id: 'btn-controls-back', onclick: () => (window.removeEventListener('keydown', onKey, true), back()) }, 'Back')),

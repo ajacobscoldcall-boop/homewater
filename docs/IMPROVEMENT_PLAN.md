@@ -7,6 +7,17 @@ Written 2026-11-20 after the realism, behaviour and feel merges. The review is b
 
 The aim is to say plainly where the game falls short, then lay out a plan to fix it.
 
+## Status (28 November 2026)
+
+What the plan asked for and where it stands. Details in CLAUDE.md's decision log and `docs/PROGRESS.md`.
+
+- **Track 0, ground truth:** play log done. Owner and outside playtests: one tester (the falls, fixed). Advisor round 3 questions and a weekend addendum drafted for the owner to send.
+- **Track 1, readability and UX:** done: low chase camera and Documentary view, text diet and caption queue, minimal HUD, menus and one Settings screen, stage cards, offspring cards, recap pages, life map, onboarding. Since then: touch controls, read captions aloud, a screen-reader pass, a living title, a fresh-eyes review and its fixes, and an audit that every instruction works when followed literally.
+- **Track 2, the missing life:** done: home through the lake, crowded grounds, fry lake days and birds, estuary, egg threats, the ocean as a route through the seasons, warm-year heat toll, the changing river mode. Length: a first life is about 15 minutes of bot play; a Field guide first life played in real time in the built game took about 23 minutes (target 20-30). The quiet stretches at sea, in the lake wait and on fry nights were filled (pacing).
+- **Track 3, looks and sound:** done: scale audit, fish by stage, night and weather, the world above, a procedural sound pass. Open: recorded ambience and narration (owner's decision on money), models (owner's decision).
+- **Track 4, science integrity:** done: every line tagged, "How true is this?" notes, Sources page. Open: the advisor's round 3 answers.
+- **Track 5, foundations:** done: App and spawn split; Firefox and Safari (WebKit) in CI. Open: balance from real play logs (none yet), a real low-end machine and real phones and tablets (owner's checklist).
+
 ## Part 1: what is weak
 
 ### A. Realism and comprehensiveness

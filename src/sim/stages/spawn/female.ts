@@ -10,7 +10,7 @@ import type { World } from '../../world';
 import { stepBears } from './bears';
 import { fightWinChance } from './largeMale';
 import { endLife, seasonOver } from './result';
-import { clamp01, reddOf, rivalSize, st, stepRivals } from './shared';
+import { clamp01, hint, inChargeReach, reddOf, rivalSize, st, stepRivals } from './shared';
 import { crowdReddNear, crowdRel, maleFromCrowd, patchContest, rivalFromCrowd } from './crowd';
 
 /**
@@ -20,7 +20,11 @@ import { crowdReddNear, crowdRel, maleFromCrowd, patchContest, rivalFromCrowd } 
  */
 export function eggSurvival(p: Params, quality: number, burial: number, superimposed: number, eaten = 0): number {
   const unburied = p.get('spawn.unburiedSurvival');
-  return clamp01(quality) * (unburied + (1 - unburied) * clamp01(burial)) * Math.pow(1 - p.get('spawn.superimposeLoss'), superimposed) * (1 - clamp01(eaten));
+  // Redds dug over: the first costs spawn.superimposeLoss; later digs mostly turn over gravel already dug, so the
+  // loss approaches spawn.superimposeMax rather than taking a fixed share of what is left every time.
+  const most = Math.max(1e-6, p.get('spawn.superimposeMax'));
+  const dugOver = 1 - most * (1 - Math.pow(Math.max(0, 1 - p.get('spawn.superimposeLoss') / most), superimposed));
+  return clamp01(quality) * (unburied + (1 - unburied) * clamp01(burial)) * dugOver * (1 - clamp01(eaten));
 }
 
 /**
@@ -34,13 +38,19 @@ export function rivalFemaleInterval(p: Params, crowding: number, seasonFraction:
 
 /** Female role: charging drives a rival female off. */
 export function femaleCharges(w: World, intent: Intent): void {
-  for (const r of w.live('rival')) {
-    if (r.state === 'approach' && dist(r.pos, w.body.pos) < w.p.get('spawn.chargeRadius') && (intent.burst || intent.actionPressed)) {
+  const rivals = w.live('rival').filter((r) => r.state === 'approach');
+  if (!(intent.burst || intent.actionPressed)) return;
+  let hit = false;
+  for (const r of rivals) {
+    if (inChargeReach(w, r)) {
       r.state = 'flee';
       r.timer = 4;
+      hit = true;
       w.emitOnce('caption', 'spawn.chargeWorked');
     }
   }
+  // A burst at a rival still out of reach does nothing: say so (char are handled with the eggs, eggThieves.ts).
+  if (!hit && rivals.length && w.body.burst) hint(w, 'spawn.noCharge.far');
 }
 
 export function stepFemale(w: World, intent: Intent, dt: number, spent: boolean): void {
@@ -51,19 +61,23 @@ export function stepFemale(w: World, intent: Intent, dt: number, spent: boolean)
   const still = speedOf(w) < 2.2;
   let redd = reddOf(w);
 
-  // Dig: hold E over gravel.
+  // Dig: hold E over gravel. Each way pressing E can fail says why (hint, at most every few seconds).
+  if (intent.action && s.dig < 1 && !still) hint(w, 'spawn.tooFast');
   if (intent.action && still && s.dig < 1) {
     const patch = w.live('gravelPatch').find((g) => distXZ(g.pos, fish) < g.radius);
-    if (patch) {
+    const atRedd = !!redd && distXZ(redd.pos, fish) < 2.5;
+    if (redd && !atRedd) hint(w, 'spawn.noDig.away');
+    // Over her own redd she keeps digging, even at the very edge of the patch.
+    if (patch || atRedd) {
       // Another female's redd is already here: on crowded gravel the space goes first.
       if (!redd && crowdReddNear(w, fish, p.get('spawn.crowd.reddSpacing'))) {
-        w.emitOnce('caption', 'spawn.crowdReddTaken');
+        hint(w, 'spawn.crowdReddTaken');
       } else if (!redd) {
         redd = w.spawn('redd', v3(fish.x, -2.2, fish.z), { radius: 1.2, value: 0, state: 'dug' });
-        s.quality = patch.value ?? 0.5;
+        s.quality = patch!.value ?? 0.5;
         w.emitOnce('caption', 'spawn.digging');
         if (patchContest(p, s.quality) > 1.15 && crowdRel(w) > 0.8) w.emitOnce('caption', 'spawn.patchContested');
-        const cobble = patch.size?.x ?? 0.2;
+        const cobble = patch!.size?.x ?? 0.2;
         if (cobble > 0.3) w.emitOnce('caption', 'spawn.cobbleLarge');
         else if (cobble < 0.11) w.emitOnce('caption', 'spawn.cobbleSmall');
       }
@@ -73,9 +87,11 @@ export function stepFemale(w: World, intent: Intent, dt: number, spent: boolean)
         if (s.dig >= 1) w.emit('caption', 'spawn.reddReady');
       }
     } else if (!redd) {
-      w.emitOnce('caption', 'spawn.needGravel');
+      hint(w, 'spawn.needGravel');
     }
   }
+  // E with the redd dug and no eggs yet: the wait is for a male.
+  if (intent.actionPressed && s.dig >= 1 && !s.spawned) hint(w, w.live('guardMale').length ? 'spawn.reddReady' : 'spawn.waitMale');
 
   // Males gather once the redd is under way; she spawns with the one that wins.
   const males = w.live('guardMale');
@@ -158,6 +174,8 @@ export function stepFemale(w: World, intent: Intent, dt: number, spent: boolean)
   // Cover the eggs: hold E over the redd to sweep gravel over them.
   if (s.spawned && redd && s.burial < 1) {
     w.emitOnce('caption', 'spawn.bury');
+    if (intent.action && !still) hint(w, 'spawn.tooFast');
+    else if (intent.action && distXZ(redd.pos, fish) >= 2.5) hint(w, 'spawn.noBury.away');
     if (intent.action && still && distXZ(redd.pos, fish) < 2.5) {
       s.burial = Math.min(1, s.burial + dt / p.get('spawn.buryTime'));
       if (s.burial >= 1) {

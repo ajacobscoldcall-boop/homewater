@@ -10,7 +10,7 @@ import { addToArchive, readSave } from '../../save/save';
 import { $, h } from '../../ui/dom';
 import { playDeathBeat } from '../../ui/endSequence';
 import { extinctionPanel } from '../../ui/lineageView';
-import { caption, DEATH_TITLES, STAGE_TITLES } from '../../ui/text';
+import { caption, deathLineId, DEATH_TITLES, STAGE_TITLES } from '../../ui/text';
 import type { App } from '../App';
 import { lifeRecord } from '../saving';
 import { showNaming } from './naming';
@@ -39,8 +39,10 @@ export function onDeath(app: App, w: World): void {
 export function showDeath(app: App, w: World): void {
   const cause = w.deathCause ?? 'exhaustion';
   app.noteJournal([`death.${cause}`]);
-  const science = caption(`death.${cause}`) ?? '';
-  app.messages.narrate(`death.${cause}`);
+  // A stage may have its own line for a cause (e.g. a merganser over the fry's lake, which the notes leave open).
+  const lineId = deathLineId(cause, w.stageId);
+  const science = caption(lineId) ?? '';
+  app.messages.narrate(lineId);
   const l = app.lineage;
   if (!l) return;
   if (w.canContinueWithSibling()) {
@@ -55,6 +57,7 @@ export function showDeath(app: App, w: World): void {
     showNaming(Math.floor(Math.random() * 1e9), [...l.usedNames, ...app.deaths.map((d) => d.name)], (name) => {
       l.usedNames.push(name);
       w.continueWithSibling(name);
+      app.messages.newFish();
       app.pending = w.drainEvents();
       void app.save();
       showStageCard(app, w);

@@ -86,6 +86,21 @@ float hwEnvCaustic(vec2 p, float t) {
 }
 `;
 
+/**
+ * Swaying plants between the camera and the fish fade out (fresh look: weed beds filled the frame with flat green
+ * leaves when the chase camera sat among them). The Renderer sets these each frame: `fish` is the fish's position
+ * (w = 1 on, 0 off); `cone` is (cos of the outer angle, cos of the inner angle) round the line from the camera to the
+ * fish, and (gone, full): any plant nearer the lens than `gone` units is dithered out, fading back by `full`.
+ * Plants beyond the fish, or outside the cone, are untouched.
+ */
+export const plantView = { fish: { value: new THREE.Vector4(0, 0, 0, 0) }, cone: { value: new THREE.Vector4(0.94, 0.98, 0, 0) } };
+
+/**
+ * "Running dry" (render/dryLook.ts): the wet band on stones and banks above a falling waterline.
+ * x: the highest recent level (the top of the wet band); y: 0..1 how wet it still is; z: full water.
+ */
+export const wetBand = { value: new THREE.Vector3(0, 0, 0) };
+
 export interface EnvMaterialOpts {
   /** Sway driven by the `aSway` attribute (0 at the root, 1 at the tip). */
   sway?: { amp: number; freq: number; flowX?: number; flowZ?: number };
@@ -98,6 +113,8 @@ export interface EnvMaterialOpts {
   flatShading?: boolean;
   /** Fine mottling in the fragment shader (gravel, sand), independent of mesh density: strength and features per unit. */
   grain?: { amount: number; scale: number };
+  /** "Running dry": darker wet stone in a band above the falling waterline, paler dry stone below full water (`wetBand`). */
+  wet?: boolean;
 }
 
 /**
@@ -118,6 +135,7 @@ export function envMaterial(opts: EnvMaterialOpts = {}): THREE.MeshLambertMateri
   // Caustics follow the graphics preset: off on Low, where they were the biggest cost.
   if (opts.caustics && quality.caustics > 0) defines.HW_CAUSTICS = '';
   if (opts.grain) defines.HW_GRAIN = '';
+  if (opts.wet) defines.HW_WET = '';
   // Keep any defines the material has and add ours.
   const own = m as unknown as { defines?: Record<string, string> };
   own.defines = { ...(own.defines ?? {}), ...defines };
@@ -133,6 +151,10 @@ export function envMaterial(opts: EnvMaterialOpts = {}): THREE.MeshLambertMateri
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = sharedWater.uTime;
     shader.uniforms.uLight = sharedWater.uLight;
+    shader.uniforms.uSurf = sharedWater.uSurf;
+    shader.uniforms.uWet = wetBand;
+    shader.uniforms.uPlantFish = plantView.fish;
+    shader.uniforms.uPlantCone = plantView.cone;
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -187,9 +209,13 @@ export function envMaterial(opts: EnvMaterialOpts = {}): THREE.MeshLambertMateri
         varying float vHwUp;
         uniform float uTime;
         uniform float uLight;
+        uniform float uSurf;
+        uniform vec3 uWet;
         uniform float uCaustics;
         uniform float uGrain;
         uniform float uGrainScale;
+        uniform vec4 uPlantFish;
+        uniform vec4 uPlantCone;
         float hwHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float hwVN(vec2 p) {
           vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
@@ -200,11 +226,35 @@ export function envMaterial(opts: EnvMaterialOpts = {}): THREE.MeshLambertMateri
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+        #ifdef HW_SWAY
+        if (uPlantFish.w > 0.0) {
+          vec3 hwToF = vHwWorld - cameraPosition;
+          vec3 hwToFish = uPlantFish.xyz - cameraPosition;
+          float hwDF = length(hwToF);
+          float hwDFish = max(1e-3, length(hwToFish));
+          float hwCone = smoothstep(uPlantCone.x, uPlantCone.y, dot(hwToF / max(1e-3, hwDF), hwToFish / hwDFish));
+          float hwBefore = 1.0 - smoothstep(0.85, 0.97, hwDF / hwDFish);
+          float hwLens = 1.0 - smoothstep(uPlantCone.z, uPlantCone.w, hwDF);
+          if (max(hwCone * hwBefore, hwLens) > hwHash(floor(gl_FragCoord.xy))) discard;
+        }
+        #endif
         #ifdef HW_GRAIN
         {
           vec2 gp = vHwWorld.xz * uGrainScale + vec2(vHwWorld.y * 0.71, -vHwWorld.y * 0.53) * uGrainScale;
           float g = (hwVN(gp) - 0.5) * 1.0 + (hwVN(gp * 2.7 + 7.3) - 0.5) * 0.55 + (hwVN(gp * 0.21 + 3.1) - 0.5) * 0.9;
           diffuseColor.rgb *= 1.0 + uGrain * g;
+        }
+        #endif
+        #ifdef HW_WET
+        {
+          // Above the water: a dark wet band up to the highest recent level that dries (fades) with time, a thin
+          // darker line right at the waterline, and pale sun-dried stone up to the full-water mark.
+          float hwAbove = vHwWorld.y - uSurf;
+          float hwBand = step(0.0, hwAbove) * (1.0 - smoothstep(uWet.x - uSurf - 0.04, uWet.x - uSurf + 0.03, hwAbove));
+          float hwDry = step(uWet.x + 0.03, vHwWorld.y) * (1.0 - smoothstep(uWet.z - 0.05, uWet.z + 0.08, vHwWorld.y));
+          // Right at the waterline the bed catches a bright edge of light, so where the water meets the stones reads from below.
+          float hwLine = 1.0 - smoothstep(0.0, 0.05 + 0.006 * length(vHwWorld - cameraPosition), abs(hwAbove + 0.02));
+          diffuseColor.rgb *= (1.0 - 0.45 * hwBand * uWet.y) * (1.0 + 0.22 * hwDry) * (1.0 + 0.9 * hwLine);
         }
         #endif`,
       )
@@ -213,9 +263,9 @@ export function envMaterial(opts: EnvMaterialOpts = {}): THREE.MeshLambertMateri
         `#include <emissivemap_fragment>
         #ifdef HW_CAUSTICS
         {
-          float hwDepth = max(0.0, -vHwWorld.y);
+          float hwDepth = max(0.0, uSurf - vHwWorld.y);
           float hwUp = clamp(vHwUp, 0.0, 1.0);
-          float hwC = hwEnvCaustic(vHwWorld.xz, uTime) * exp(-hwDepth * 0.09) * uLight * step(vHwWorld.y, 0.0);
+          float hwC = hwEnvCaustic(vHwWorld.xz, uTime) * exp(-hwDepth * 0.09) * uLight * step(vHwWorld.y, uSurf);
           totalEmissiveRadiance += vec3(0.55, 0.62, 0.55) * hwC * 0.22 * uCaustics * diffuseColor.rgb * 2.2 * hwUp;
         }
         #endif`,

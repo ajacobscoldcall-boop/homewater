@@ -24,6 +24,8 @@ export const WEATHER = {
   warmClear: 0.4,
   /** How far one life's sky differs from the next for the same year (share of cover), seeded from the year. */
   vary: 0.4,
+  /** Extra cloud in the ocean's winters far out (the route's season, oceanView). */
+  oceanWinterCloud: 0.25,
   /** Rain falls only above this cover, and is heaviest at full cover. */
   rainFrom: 0.55,
   /** Showers come and go: one cycle in this many seconds; the share of the cycle it rains at all. */

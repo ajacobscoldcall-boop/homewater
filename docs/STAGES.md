@@ -67,32 +67,32 @@ The advisor said predation during outmigration is the key bottleneck, and pictur
 |---|---|---|
 | **Verb** | Ride the current downriver in a school of 40 smolts. Dodge, dive and burst. | Same, longer, with night runs |
 | **Decision** | **Stay with the school:** predators pick from the whole school, so close school-mates dilute your risk. A bird strike or seal lunge that reaches you among school-mates takes only one fish, and it is often another one (strongly on Field guide, a little on Wild). After a near miss, predators pick other fish for a moment (2-3 s on Field guide, under 1 s on Wild). **Spend energy:** bursts are limited. **Choose your water:** deep water avoids birds, banks give cover, and open water is fast. | Same |
-| **Threats** | **Lake outlet:** char lunge from below, with a ring warning. **River:** diving birds (a shadow on the surface) and mergansers (a splash ahead, a short dive, then an underwater chase). **River mouth:** gull flocks with several shadows, and seals (bubbles and a dark shape, then a straight lunge aimed ahead of the target). | Plus terns and larger fish |
+| **Threats** | **Lake outlet:** char lunge from below, with a ring warning (none in the first 6 s after the card, `smolt.charStartGrace`); burst on downstream when one lunges. **River:** diving birds (a shadow on the surface) and mergansers (a splash ahead, a short dive, then an underwater chase). **River mouth:** gull flocks with several shadows, and seals (bubbles and a dark shape, then a straight lunge aimed ahead of the target). | Plus terns and larger fish |
 | **Failure** | Taken by a char, bird, merganser or seal | Same |
+| **Estuary** | The run ends in a brackish estuary at first light: salinity rises seaward and with depth under a fresher top layer. Readiness for salt water grows all run and faster in brackish water; water saltier than the fish is ready for drains energy and weakens recovery and burst. Hold at the fresh-salt boundary until ready, or push on and pay. Gulls at the mouth; seals show far ahead and keep their distance while they warn. Checkpoint at the estuary's edge. | Same |
 | **Also** | The stage-end card says how many of the 40 school-mates were taken | Same |
-| **Length** | About 35-45 s | 4 min |
+| **Length** | About 50-80 s with the estuary | 4 min |
 
 ## 4. Ocean years
 
-A sequence of moments joined by time skips, kept within 20-40 m of the surface (advisor). The advisor named seals and sea lions, seabirds and whales as the main ocean predators, and said yes to salmon sharks.
+A route through the seasons, joined by time skips with an ocean map, kept within 20-40 m of the surface (advisor). The advisor named seals and sea lions, seabirds and whales as the main ocean predators, and said yes to salmon sharks. Rules in `src/sim/stages/oceanRoute.ts` and `ocean.ts`.
 
-| Moment | What happens |
+| Season | What happens |
 |---|---|
-| **Feeding patch** | Feed in a drifting swarm of krill, with a few small fish and the odd small squid. No predators. |
-| **Orca pass** (weeks later) | A smaller ball, and an orca: a dark silhouette and a warning, then a straight charge. Keep feeding or break off; swim across its path. |
-| **Seal ambush** (near the surface) | Feeding near the surface. A seal shows as bubbles and a dark shape, then lunges at where the fish is going. Turn hard as it comes. |
-| **Crowded year** (only when `oceanCrowding` is high, the pink-salmon years) | Pink salmon swarm the same food and eat it first. Fewer bites for the player. |
-| **Salmon shark** (months later, deeper) | A fast grey shape below, then a straight strike. Swim across its path. |
-| **Maturation reveal** (the first autumn at sea) | Advisor: the pathway is thought to be set after the first fall at sea, by genes and growth. `decideMaturation` runs here: jack or not, ocean years and adult size. Each extra year at sea is then survived with the late-ocean chance; jacks skip it. |
+| **First summer, along the coast** | Coastal green water. A shallow and a deep food patch; a seal hunts the shallow one. |
+| **First autumn, over the shelf edge** | An orca, or in a crowded (pink) year the pinks competing for the food. Then the **maturation reveal**: `decideMaturation` sets jack or not, years at sea and adult size. |
+| **First winter, far out** | Dark grey-blue water, little food and most of it deep; a salmon shark hunts from below. Checkpoint. |
+| **Each later year: spring, summer, autumn, winter offshore** | One hunter per season in turn (orca, seal, salmon shark). An unseen roll at each turn of the year carries part of the advisor's "about half survive each later year". Checkpoint each later spring. |
+| **The last spring: the turn for home** | The magnetic pull home; the return begins. |
 
 | | Now | Full game |
 |---|---|---|
-| **Verb** | Feed, then dodge each predator in its own moment | Same, longer moments |
-| **Decision** | Keep feeding as a predator nears (more growth), or break off early (safer). In a crowded year, get to the food before the pinks. | Same |
-| **Threats** | **Orca:** silhouette and warning, then a charge. **Seal:** bubbles and a dark shape, then a lunge aimed ahead. **Salmon shark:** a grey shape below, then a strike. | Plus seabirds at the surface |
-| **Failure** | Taken by an orca, seal or salmon shark; lost at sea in a later year | Same |
-| **Growth** | Ocean bites plus the lake's freshwater score make `growthPerf`, which sets adult size and raises jack odds | Same |
-| **Length** | About 1.5-2 min first life (later lives use 0.75 of the timed moments) | 6 min |
+| **Verb** | Feed through the seasons and dodge each season's hunter | Same |
+| **Decision** | Each season, feed at the rich patch (more growth, but the season's hunter comes for a fish that lingers where the food is thickest) or keep to the thin patch (safer, slower growth). A warm year at sea has less food; a crowded year less in summer and autumn. | Same |
+| **Threats** | **Seal:** bubbles and a dark shape, then a lunge aimed ahead (keep your distance, then turn hard as it lunges). **Orca:** a silhouette and warning, then a charge (swim across its path). **Salmon shark:** a grey shape below, then a strike. Warnings are longer after the reveal (the fish is bigger). | Plus seabirds at the surface |
+| **Failure** | Taken by an orca, seal or salmon shark; lost at sea at the turn of a later year | Same |
+| **Growth** | The fish is drawn and swims at its size along the route (about a third of adult size in the first summer). Bites before the reveal and the lake's freshwater score make `growthPerf` (jack odds, adult size); bites after it nudge adult size. | Same |
+| **Length** | A first life about 4-4.7 min at sea for 2-3 years (a jack about 2); later lives 2-3.5 min | 6 min |
 
 ## 5. The return: navigation
 
@@ -101,12 +101,12 @@ The advisor said navigation is the most interesting challenge. Salmon follow the
 | | Now | Full game |
 |---|---|---|
 | **Verb** | Follow a faint magnetic track across open water to the coast, then pick the right river mouth and swim upstream following the scent | Same, longer, with a lake crossing |
-| **Decision** | **At sea:** stay on the track. It only shows when you are near it, so sweep to find it again. **At the nets:** find a gap; small fish slip through. **At the coast:** which mouth? Wrong rivers dead-end, so back out. **Upstream:** spend fat to burst, or rest in slack water. **In the rapids:** dash from boulder to boulder and rest in the slack water behind each. **At the falls:** rest in the plunge pool, then build speed and leap (burst and rise together near the surface) from the standing wave under the low step; a failed leap costs energy and a little fat and drops the fish back. After several failures a side channel opens: a longer climb that costs fat. **At the fork:** test a branch and back out if the scent fades. | Same, plus timing against tides and fishery openings |
+| **Decision** | **At sea:** stay on the track. It only shows when you are near it, so sweep to find it again. **At the nets:** find a gap; small fish slip through. **At the coast:** which mouth? Wrong rivers dead-end, so back out. **Upstream:** spend fat to burst, or rest in slack water. **In the rapids:** dash from boulder to boulder and rest in the slack water behind each. **At the falls:** rest deep in the plunge pool, then from its foot swim at the falls near the surface holding burst: the fish builds speed and leaps at the white water of the standing wave below the low step (a leap ring shows how good a leap from here would be, and every miss says why). A miss costs energy and a little fat and drops the fish back; the side channel opens after 2 misses (Field guide) or 3 (Wild): a longer climb that costs fat. **Across the lake:** wait while the spawning colours come on (cool deep water in a warm year), then follow the home scent to the right stream or beach; wrong ones dead-end. **At the fork:** test a branch and back out if the scent fades. | Same, plus timing against tides and fishery openings |
 | **Threats** | **Gillnets** across the approach. **Bears** at the riffles and on the lip of the falls (a shadow and a splash first). **Anglers' lures** swinging across the pools: if hooked, burst repeatedly to tear free. **Fat** running out, faster in warm, low-water years. **Heat** in warm, low-water years: heat stress builds in warm water and eases in cool pools, seeps and the lake below the thermocline; time spent heat-stressed adds to a lasting toll carried to the grounds, and only full stress in the very hottest water kills on the spot. | Plus eagles |
 | **Company** | About a dozen other sockeye join at the home river's mouth and travel with the player: they hold in pools, jostle, try the falls (some fail), and split at the fork. A bear's swipe among them takes only one fish, and a bear may go for one of them instead of the player. | Same |
 | **Failure** | Caught in a net, taken by a bear, landed by an angler, exhausted, or killed by heat in extreme water | Same |
-| **Checkpoint** | Inside the home river; above the falls | After each encounter |
-| **Length** | About 90-130 s (the rapids and falls add about 10-20 s for a careful player) | 7 min |
+| **Checkpoint** | Inside the home river; above the falls; at the lake | After each encounter |
+| **Length** | About 1.5-2 min, with the lake crossing (about 30-40 s of it) | 7 min |
 
 ## 6. Spawning and death
 
@@ -125,7 +125,7 @@ The advisor's answers that shape this stage:
 | **Decision** | **Female:** which gravel. Medium cobble is best; coarse is hard to dig and fine gives the eggs less oxygen; the best patches draw more rival females, and on crowded grounds space goes first. Then cover the eggs at once, or chase a rival or a char first. **Large male:** when and where to meet a rival. Side-on and early beat head-on and late, but size still dominates. After spawning, leave for a second female (costs strength, bears come more often) or stay. **Jack:** fight for a spot, or wait in the open and risk the guard. Go at once, or let another jack go first. | Same |
 | **Threats** | **Rivals.** **Bears:** a shadow over a chosen fish, then a swipe. Bears choose males first, and jacks hiding in a spot are safe. **Other jacks:** taking your spot or your opening; there are more of them in jack-rich years. **Rival females** digging over the eggs, more often late in the season, on crowded grounds and on good gravel. **Egg thieves:** char come for uncovered eggs (a warning, then they eat until charged off or the eggs are covered); over a shallow redd a gull too, which only covering stops. **The crowd:** dozens of other spawners in a typical year, many more in a big run, a handful in a small one; the rivals come out of it, and the bear chooses among the crowd near it as well as the player. **Senescence:** strength drains on the grounds (faster when bursting) and never recovers; energy cannot rise above it. **A warm year's toll:** the heat toll carried up the river, plus crowding in warm water, means less strength on arrival, faster senescence and, before spawning, a chance of dying first. | Same |
 | **Failure** | No spawn before strength runs out (or the season's 180 s cap), taken by a bear, or (a burdened fish in a warm year) died before spawning | Same |
-| **Result** | **Female:** eggs laid × egg survival, where survival = gravel quality × burial × (1 − loss) for each time the redd was dug over × (1 − the share char and gulls took) (`eggSurvival`). **Large male:** share of the eggs fertilized, from one or two females. **Jack:** each sneak adds a share that falls as jacks get commoner (`jackFrequencyFactor`), capped below a large male's. All are scored against the cohort. | Same |
+| **Result** | **Female:** eggs laid × egg survival, where survival = gravel quality × burial × the share left after the redd was dug over (the first dig costs `spawn.superimposeLoss`, later ones less, at most `spawn.superimposeMax` in all) × (1 − the share char and gulls took) (`eggSurvival`); scored against an average female's young (`spawn.meanEggShare`, about 0.3 of a clutch). **Large male:** share of the eggs fertilized, from one or two females. **Jack:** each sneak adds a share that falls as jacks get commoner (`jackFrequencyFactor`), capped below a large male's. All are scored against the cohort. | Same |
 | **Then** | Death and decay as fades, then the eggs hatch, the recap and score, and the pick of the next fish from three offspring | Same, longer |
 | **Length** | About 2 min for a female or jack (until strength runs out), about 1 min for a large male who stays and 1.5 min for one who leaves | 5 min |
 

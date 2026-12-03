@@ -28,13 +28,14 @@ export function showNaming(seed: number, used: string[], done: (name: string) =>
       context ?? null,
       h('p', { class: 'label' }, 'Name this fish'),
       nameEl,
+      h('div', { class: 'row' }, own),
+      // Last and sticky, so Accept stays on screen when a death notice above makes the panel taller than a phone (bug hunt 5).
       h(
         'div',
-        { class: 'row' },
+        { class: 'row sticky-actions' },
         h('button', { class: 'primary', id: 'btn-accept-name', onclick: () => done((own.value.trim() || suggestion).slice(0, 24)) }, 'Accept'),
         h('button', { id: 'btn-reroll', onclick: () => ((suggestion = next()), (nameEl.textContent = suggestion)) }, 'Another name'),
       ),
-      h('div', { class: 'row' }, own),
     ),
   );
   own.addEventListener('keydown', (e) => {

@@ -57,11 +57,43 @@ export interface AboveUniforms {
   /** Coat and hull colours (linear). */
   uCoat: { value: THREE.Color };
   uHull: { value: THREE.Color };
+  /** The surface height the skyline map's heights are measured from (its build; "Running dry" moves the surface). */
+  uSkyBase: { value: number };
+  /**
+   * Buildings and structures above the water ("Running dry": the data center, its cooling units, the intake
+   * house, the pipe): boxes as pairs (centre.xyz, kind) and (half size.xyz, unused); see STRUCTURE_KINDS.
+   */
+  uBox: { value: THREE.Vector4[] };
+  uBoxCount: { value: number };
+  /** A vapour plume: (base.xyz, radius) and (top.xyz, strength 0..1; 0 none). */
+  uPlume: { value: THREE.Vector4[] };
+}
+
+/** Box slots in uBox. */
+export const STRUCTURE_BOXES = 10;
+/** Box kinds the surface shader colours: a plain wall, roof units with fan grilles, concrete, a pipe or dark steel. */
+export const STRUCTURE_KINDS = { wall: 0, units: 1, concrete: 2, pipe: 3 } as const;
+export interface StructureBox {
+  centre: THREE.Vector3;
+  half: THREE.Vector3;
+  kind: number;
+}
+export interface Plume {
+  base: THREE.Vector3;
+  top: THREE.Vector3;
+  radius: number;
+  strength: number;
 }
 
 /** Capsules in uBody (pairs of vec4). */
 export const BODY_CAPSULES = 14;
 const BEAR_SLOTS = 2;
+/**
+ * The capsules big enough to cast a shadow worth drawing on the surface: each bear's torso and each boat's hull
+ * (boats.ts puts a hull at boat slot i * 5). The surface tests only these for its shadow, at fixed slots, so the
+ * shader indexes constants (a loop over every slot cost 4-6 ms a frame under software GL).
+ */
+export const SHADOW_CAPSULES = [0, 2, BEAR_SLOTS * 2, BEAR_SLOTS * 2 + 5];
 
 const EMPTY = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
 EMPTY.needsUpdate = true;
@@ -103,7 +135,14 @@ export class AboveWater {
     uSnow: { value: 0 },
     uCoat: { value: new THREE.Color(BOATS.coat) },
     uHull: { value: new THREE.Color(BOATS.hull) },
+    uSkyBase: { value: 0 },
+    uBox: { value: Array.from({ length: STRUCTURE_BOXES * 2 }, () => new THREE.Vector4()) },
+    uBoxCount: { value: 0 },
+    uPlume: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   };
+  private structures: readonly StructureBox[] = [];
+  /** How far round a structure the skyline keeps clear of trees (a cleared lot). */
+  private clearing = 0;
   private texture: THREE.DataTexture | null = null;
   /** The bears kept this frame: distance² to the camera per bear slot. */
   private bearNear = [Infinity, Infinity];
@@ -129,6 +168,36 @@ export class AboveWater {
     this.uniforms.uSnow.value = FOLIAGE[s].snow;
   }
 
+  /**
+   * Structures above the water for the next build (empty for every stage but "Running dry"): boxes the surface
+   * shader draws through Snell's window, a cleared lot of `clearing` units round them in the skyline, and a plume.
+   */
+  setStructures(boxes: readonly StructureBox[], plume: Plume | null, clearing = 0): void {
+    this.structures = boxes.slice(0, STRUCTURE_BOXES);
+    this.clearing = clearing;
+    const u = this.uniforms;
+    u.uBoxCount.value = this.structures.length;
+    this.structures.forEach((b, i) => {
+      u.uBox.value[i * 2]!.set(b.centre.x, b.centre.y, b.centre.z, b.kind);
+      u.uBox.value[i * 2 + 1]!.set(b.half.x, b.half.y, b.half.z, 0);
+    });
+    if (plume) {
+      u.uPlume.value[0]!.set(plume.base.x, plume.base.y, plume.base.z, plume.radius);
+      u.uPlume.value[1]!.set(plume.top.x, plume.top.y, plume.top.z, plume.strength);
+    } else u.uPlume.value[1]!.w = 0;
+  }
+
+  /** The plume's strength now (the pumps' work: "Running dry"). */
+  setPlume(strength: number): void {
+    this.uniforms.uPlume.value[1]!.w = strength;
+  }
+
+  /** Inside a structure's footprint, or its cleared lot. */
+  private cleared(x: number, z: number): boolean {
+    const m = this.clearing;
+    return this.structures.some((b) => Math.abs(x - b.centre.x) < b.half.x + m && Math.abs(z - b.centre.z) < b.half.z + m);
+  }
+
   /** Build the shore for a stage from the scenery's ground (heights in world units). */
   build(w: World, ground: (x: number, z: number) => number): void {
     this.texture?.dispose();
@@ -142,6 +211,7 @@ export class AboveWater {
     if (kind === 'ocean' || kind === 'gravel' || quality.aboveWater === 0) return;
     const a = w.arena;
     const s = a.surfaceY;
+    u.uSkyBase.value = s;
     const x0 = a.min.x - SHORE.margin;
     const z0 = a.min.z - SHORE.margin;
     const sx = a.max.x - a.min.x + 2 * SHORE.margin;
@@ -215,7 +285,7 @@ export class AboveWater {
         const reach = SHORE.alderTo * (1 + 3 * dec);
         const band = Math.min(1, Math.max(0, (back - SHORE.alderFrom) / SHORE.alderFrom)) * Math.max(0, 1 - Math.max(0, back - reach) / SHORE.alderTo);
         const alder = band > 0 ? SHORE.alderHeight * (1 + dec) * band * (0.55 + 0.45 * noise2(x * 0.35, z * 0.35, 11)) : 0;
-        const trees = Math.max(conifers, alder);
+        const trees = this.structures.length && this.cleared(x, z) ? 0 : Math.max(conifers, alder);
         const h = Math.min(SHORE.maxHeight, g + trees);
         data[k * 4] = Math.round((h / SHORE.maxHeight) * 255);
         data[k * 4 + 1] = Math.round(Math.min(1, trees / 2) * 255);
@@ -231,6 +301,13 @@ export class AboveWater {
     this.texture = tex;
     u.uSkyline.value = tex;
     u.uSkyBox.value.set(x0, z0, 1 / (nx * cell), 1 / (nz * cell));
+  }
+
+  /** Free the shore's height map (the title backdrop's own AboveWater, when it leaves). */
+  dispose(): void {
+    this.texture?.dispose();
+    this.texture = null;
+    this.uniforms.uSkyline.value = EMPTY;
   }
 
   /** The sky between two looks (k 0..1), its brightness (time skips darken it), and stars at night. */

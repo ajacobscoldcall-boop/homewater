@@ -9,7 +9,7 @@ import type { World } from '../../world';
 import { stepBears } from './bears';
 import { largeMaleSneakLoss } from './jack';
 import { endLife, result, seasonOver } from './result';
-import { byId, clamp01, NEAR, rivalSize, sigmoid, st, stepRivals } from './shared';
+import { byId, clamp01, hint, inChargeReach, NEAR, rivalSize, sigmoid, st, stepRivals } from './shared';
 import { crowdRel, rivalFromCrowd } from './crowd';
 
 /**
@@ -32,12 +32,17 @@ export function maleFights(w: World, intent: Intent, dt: number, female: Entity 
   s.stunned = Math.max(0, s.stunned - dt);
   if (s.stunned > 0 || !(intent.burst || intent.actionPressed)) return;
   const fish = w.body.pos;
-  for (const r of w.live('rival')) {
-    if (r.state !== 'approach' || dist(r.pos, fish) > p.get('spawn.chargeRadius')) continue;
+  const coming = w.live('rival').filter((r) => r.state === 'approach');
+  // A burst at a rival still out of reach does nothing: say so.
+  if (coming.length && !coming.some((r) => inChargeReach(w, r)) && w.body.burst) hint(w, 'spawn.noCharge.far');
+  for (const r of coming) {
+    if (!inChargeReach(w, r)) continue;
     // Side-on: the player's line of attack is across the rival's heading.
     const heading = norm(v3(r.vel.x, 0, r.vel.z));
     const attack = norm(v3(r.pos.x - fish.x, 0, r.pos.z - fish.z));
-    const sideOn = heading.x || heading.z ? 1 - Math.abs(heading.x * attack.x + heading.z * attack.z) : 0.5;
+    // 0 head-on or from behind, 1 square across his flank (the sine of the angle: a ram at 60 degrees counts as mostly side-on).
+    const across = heading.x * attack.x + heading.z * attack.z;
+    const sideOn = heading.x || heading.z ? Math.sqrt(Math.max(0, 1 - across * across)) : 0.5;
     const early = female ? Math.min(1, Math.max(0, (dist(r.pos, female.pos) - 2) / 6)) : 0.5;
     const chance = fightWinChance(p, w.progress.adultSize ?? 1, r.value ?? 1, sideOn, early);
     if (w.rng.chance(chance)) {

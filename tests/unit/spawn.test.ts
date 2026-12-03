@@ -77,8 +77,10 @@ describe('jack charges for a hiding spot', () => {
       for (const b of w.live('bear')) b.alive = false;
       w.body.pos = { ...spot };
       w.body.vel = { x: 0, y: 0, z: 0 };
+      w.drainEvents();
       run(w, SEC, () => intent({ hold: true, burst: true }));
-      if (spawnState(w)?.owners[0] === 0) wins++;
+      // A win is said once (holding burst dashes on afterwards, so the spot itself may be left again).
+      if (w.events.some((e) => e.key === 'spawn.jackSpotWon')) wins++;
     }
     // One roll at spawn.jackSpotWin (0.55) per press: far from the near-certain win of a roll every step.
     expect(wins / trials).toBeLessThan(0.85);

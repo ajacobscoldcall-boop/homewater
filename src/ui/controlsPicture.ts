@@ -4,7 +4,10 @@
  * and a mouse drawn in SVG. The keys the current step asks for are lit.
  */
 import { bindings, primaryKey, type Action } from '../input/bindings';
+import { touchActive } from '../input/touchMode';
+import type { TouchButton } from '../input/touchPad';
 import { h } from './dom';
+import { TOUCH_LABELS } from './touchConfig';
 import type { GuideKey } from './tutorial';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -31,8 +34,36 @@ function mouse(lit: boolean): HTMLElement {
   return group(lit, 'click, then move', h('span', { class: 'mouse' }, svg));
 }
 
-/** The controls picture, with `lit` keys highlighted. Always shows swimming, steering, depth and burst. */
+/** A round on-screen button, as drawn on a touch screen (src/ui/touchControls.ts). */
+function pad(b: TouchButton, lit: boolean): HTMLElement {
+  return h('span', { class: `touchcap${lit ? ' lit' : ''}`, 'data-touch': b }, TOUCH_LABELS[b]);
+}
+
+/** The on-screen stick, with an arrow for the way to push it. */
+function stick(lit: boolean, dir: 'up' | 'side'): HTMLElement {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 34 34');
+  svg.setAttribute('aria-hidden', 'true');
+  const arrow = dir === 'up' ? '<path d="M17 4 l-4 5 h8 z" class="s-arrow"/>' : '<path d="M3 17 l5 -4 v8 z M31 17 l-5 -4 v8 z" class="s-arrow"/>';
+  svg.innerHTML = '<circle cx="17" cy="17" r="15" class="s-base"/><circle cx="17" cy="' + (dir === 'up' ? 13 : 17) + '" r="7" class="s-knob"/>' + arrow;
+  return h('span', { class: `touchstick${lit ? ' lit' : ''}` }, svg);
+}
+
+/** The touch version of the picture: the stick and the round buttons. */
+function touchPicture(on: (k: GuideKey) => boolean): HTMLElement {
+  const parts: HTMLElement[] = [
+    group(on('forward'), 'swim: push up', stick(on('forward'), 'up')),
+    group(on('steer') || on('mouse'), 'steer: left, right', stick(on('steer') || on('mouse'), 'side')),
+    group(on('dive') || on('rise'), 'dive · rise', pad('dive', on('dive')), pad('rise', on('rise'))),
+    group(on('burst'), 'burst', pad('burst', on('burst'))),
+  ];
+  if (on('act')) parts.push(group(true, 'act', pad('act', true)));
+  return h('div', { class: 'controls-picture touch', 'aria-label': 'Touch controls' }, ...parts);
+}
+
+/** The controls picture, with `lit` keys highlighted. Always shows swimming, steering, depth and burst. On a touch screen it shows the touch controls. */
 export function controlsPicture(lit: readonly GuideKey[]): HTMLElement {
+  if (touchActive()) return touchPicture((k) => lit.includes(k));
   const on = (k: GuideKey) => lit.includes(k);
   const parts: HTMLElement[] = [
     group(on('forward'), 'swim', cap('forward', on('forward'))),

@@ -65,6 +65,8 @@ export const MODEL_SCALE = {
   netMesh: 0.17,
   /** Scavengers on the grounds (scavengersConfig.ts reads these). */
   gull: 0.85,
+  /** Seabirds resting on the sea's surface, seen from below (pacing stream, oceanLife.ts): a world unit at sea is an adult's. */
+  gullSea: 0.85,
   eagle: 1.0,
   bear: 1.0,
 } as const;

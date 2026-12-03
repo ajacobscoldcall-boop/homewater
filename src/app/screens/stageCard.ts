@@ -12,8 +12,10 @@ import type { App } from '../App';
 import { showScreen } from './screen';
 import { stageCardMap } from './stageMap';
 
-/** `note` is the last caption of the stage before, carried onto the card. */
-export function showStageCard(app: App, w: World, note: string | null = null): void {
+/** `note` is the last caption of the stage before, carried onto the card; `noteSaid` the same line as read aloud. */
+export function showStageCard(app: App, w: World, note: string | null = null, noteSaid: string | null = null): void {
+  const marker = w.checkpoint.stageIndex === w.stageIndex ? w.checkpoint.marker : 0;
+  const place = stageCardLine(w.stageId, w.progress.oceanYears, w.fish.habitat, marker);
   app.messages.clearCaptions();
   app.mode = 'menu';
   app.input.releaseLock();
@@ -33,12 +35,15 @@ export function showStageCard(app: App, w: World, note: string | null = null): v
       note ? h('p', { class: 'muted', id: 'stage-note' }, note) : null,
       h('p', { class: 'label' }, `Stage ${w.stageIndex + 1} of 6 · ${w.fish.name}`),
       h('h2', {}, STAGE_TITLES[w.stageId]),
-      h('p', { id: 'card-place' }, stageCardLine(w.stageId, w.progress.oceanYears, w.fish.habitat)),
+      h('p', { id: 'card-place' }, place),
       h('p', { class: 'muted', id: 'card-year' }, stageYearLine(app.params, w.stageId, w.conditions), ' ', toggle),
       stageCardMap(app, w),
       details,
       app.guided(w) ? null : h('p', { class: 'muted small', id: 'card-objective' }, OBJECTIVES[w.stageId]),
-      h('div', { class: 'row' }, h('button', { class: 'primary', id: 'btn-play', onclick: () => app.play() }, w.stageIndex === 0 ? 'Begin' : 'Continue')),
+      h('div', { class: 'row sticky-actions' }, h('button', { class: 'primary', id: 'btn-play', onclick: () => app.play() }, w.stageIndex === 0 ? 'Begin' : 'Continue')),
     ),
   );
+  // Read aloud (if on): the carried line (its caption speech was cut as play stopped), then the place and season
+  // line as shown, which for a resumed sibling names where it starts (bug hunt 5).
+  app.messages.speakLine(`card.place.${w.stageId}.${marker}`, noteSaid ? `${noteSaid} ${place}` : place);
 }

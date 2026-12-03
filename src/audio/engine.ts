@@ -137,12 +137,37 @@ export class AudioEngine {
         this.attach(new Ctor());
       }
       const ctx = this.g?.ctx as AudioContext | undefined;
-      if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') void ctx.resume().catch(() => undefined);
+      // Safari also has 'interrupted' (another app or a call took the audio, or the page went to the background);
+      // like 'suspended', the next gesture resumes it.
+      const state = ctx?.state as string | undefined;
+      if (ctx && state !== 'running' && state !== 'closed' && typeof ctx.resume === 'function') void ctx.resume().catch(() => undefined);
     } catch {
       this.failed = true;
       this.g = null;
     }
   }
+
+  /**
+   * The tab was hidden or shown (bug hunt 6). A hidden tab gets no animation frames, so `update` stops and every
+   * layer would hold its in-play level; the context is suspended instead and resumed when the tab shows again
+   * (only if it was running when hidden).
+   */
+  setHidden(hidden: boolean): void {
+    const ctx = this.g?.ctx as AudioContext | undefined;
+    if (!ctx || typeof ctx.suspend !== 'function') return;
+    try {
+      if (hidden && ctx.state === 'running') {
+        this.hiddenSuspend = true;
+        void ctx.suspend().catch(() => undefined);
+      } else if (!hidden && this.hiddenSuspend) {
+        this.hiddenSuspend = false;
+        void ctx.resume().catch(() => undefined);
+      }
+    } catch {
+      // ignore: sound simply carries on
+    }
+  }
+  private hiddenSuspend = false;
 
   /** Build the graph on a given context (the offline renderer and tests use this). */
   attach(ctx: BaseAudioContext): void {

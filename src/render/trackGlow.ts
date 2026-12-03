@@ -10,8 +10,8 @@ import type { Entity } from '../sim/types';
 import type { World } from '../sim/world';
 import { TRACK_LOOK } from './trackConfig';
 
-/** A bright core inside a soft halo. */
-function glowTexture(): THREE.DataTexture {
+/** A bright core inside a soft halo (also the home scent's specks, Renderer). */
+export function glowTexture(): THREE.DataTexture {
   const n = 64;
   const data = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++) {

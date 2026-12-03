@@ -111,7 +111,7 @@ describe('the ocean stage', () => {
         w.debugJumpTo(3);
         let seen = false;
         run(w, 30 * SEC, (ww) => {
-          if (ww.live('seal').length) seen = true;
+          if (ww.live('seal').some((e) => e.state !== 'pass')) seen = true; // not its pass at the edge of sight (oceanLife.ts)
           for (const e of ww.live('seal')) e.alive = false;
           return feeder(shallow)(ww);
         });

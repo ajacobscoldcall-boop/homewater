@@ -42,14 +42,29 @@ export interface GroundsHeat {
 
 /** The lasting toll so far: on the return, what this fish has built; on the grounds, what it arrived with. */
 export function heatToll(w: World): number {
-  if (w.stageId === 'return') return tst(w).heatToll ?? 0;
+  if (w.stageId === 'return') return tst(w).heatToll ?? w.carry.heatToll ?? 0;
   if (w.stageId === 'spawn') return groundsHeat(w)?.toll ?? 0;
   return 0;
 }
 
-/** Start of the return: a fresh fish (or a sibling from a checkpoint) carries no toll yet. */
+/**
+ * Start of the return: no toll yet (0, not "unknown": a fish that never strains must arrive with none, not with
+ * the year's typical toll). A sibling or a reload resumed further up is then seeded by seedResumeToll.
+ */
 export function resetHeatToll(w: World): void {
-  delete w.carry.heatToll;
+  w.carry.heatToll = 0;
+}
+
+/**
+ * A sibling (or a reloaded fish) resumed up the river at a checkpoint: it starts with the year's typical
+ * toll for the share of the river below the checkpoint (0..1), so what it builds from there adds to that
+ * rather than replacing the year's toll with its own small one. 0 in an ordinary year (bug hunt 4).
+ */
+export function seedResumeToll(w: World, share: number): void {
+  const toll = clamp01(w.p.get('heat.yearToll') * groundsWarmth(w) * clamp01(share));
+  if (toll <= 0) return;
+  tst(w).heatToll = toll;
+  w.carry.heatToll = toll;
 }
 
 /**
@@ -62,7 +77,7 @@ export function stepHeatToll(w: World, dt: number, stress: number, temp: number)
   const s = tst(w);
   const over = stress - p.get('heat.tollFrom');
   if (over > 0) {
-    const toll = clamp01((s.heatToll ?? 0) + p.get('heat.tollRate') * over * dt);
+    const toll = clamp01((s.heatToll ?? w.carry.heatToll ?? 0) + p.get('heat.tollRate') * over * dt);
     s.heatToll = toll;
     w.carry.heatToll = toll;
     if (toll >= p.get('heat.tollCaption')) w.emitOnce('caption', 'return.heatToll');

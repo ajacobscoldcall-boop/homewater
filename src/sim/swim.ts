@@ -31,13 +31,17 @@ export function swimStep(w: World, intent: Intent, dt: number, opts: SwimOptions
   const maxPitch = p.get('swim.maxPitch');
   b.pitch = clamp(b.pitch - intent.mouseY * sens, -maxPitch, maxPitch);
   // Rise and dive ease the pitch toward up/down when no mouse is used.
-  if (intent.rise) b.pitch = clamp(b.pitch + 1.5 * dt, -maxPitch, maxPitch);
-  if (intent.dive) b.pitch = clamp(b.pitch - 1.5 * dt, -maxPitch, maxPitch);
+  // Pressing the other way swings the pitch back quickly, so rise rises soon after a dive (and the reverse).
+  const pitchRate = p.get('swim.pitchRate');
+  const backRate = p.get('swim.pitchReverseRate');
+  if (intent.rise && !intent.dive) b.pitch = clamp(b.pitch + (b.pitch < 0 ? backRate : pitchRate) * dt, -maxPitch, maxPitch);
+  if (intent.dive && !intent.rise) b.pitch = clamp(b.pitch - (b.pitch > 0 ? backRate : pitchRate) * dt, -maxPitch, maxPitch);
   if (!intent.rise && !intent.dive && intent.mouseY === 0) b.pitch *= 1 - Math.min(1, 0.8 * dt);
 
   const exhausted = b.energy < p.get('energy.exhaustedBelow');
-  const forward = clamp(intent.forward, 0, 1);
-  const burst = intent.burst && forward > 0 && !exhausted;
+  // A burst is a dash forward: it swims on its own, with or without the forward key (How to play: "Burst: fast").
+  const forward = clamp(intent.burst && !exhausted ? 1 : intent.forward, 0, 1);
+  const burst = intent.burst && !exhausted;
   const sizeBonus = 1 + p.get('swim.sizeSpeedBonus') * (b.scale - 0.6);
   const thrustMag =
     p.get('swim.thrust') * sizeBonus * forward * (burst ? 1 + (p.get('swim.burstMultiplier') - 1) * (opts.burstScale ?? 1) : 1) * (exhausted ? 0.5 : 1) * (opts.thrustScale ?? 1);

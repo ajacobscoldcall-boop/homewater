@@ -16,7 +16,7 @@ import { spawnState, type SpawnRole } from '../sim/stages/spawn';
 import type { SimEvent, StageId } from '../sim/types';
 import { dist, wrapAngle } from '../sim/vec';
 import type { World } from '../sim/world';
-import { k, withKeys } from '../input/bindings';
+import { keyLabel, withKeys } from '../input/bindings';
 import { controlsPicture } from './controlsPicture';
 import { h } from './dom';
 
@@ -94,6 +94,11 @@ export interface GuideStep {
 
 const n = (c: GuideCounts, ...keys: string[]) => keys.reduce((sum, k) => sum + (c[k] ?? 0), 0);
 const pct = (v: number) => `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`;
+/**
+ * The fry's growth against a good summer (fresh look: a bare "grown 100%" on the first day read as if the
+ * stage's goal were done). Past a good summer it says so, and that more is still to be had.
+ */
+const grownLine = (g: number) => (g < 1 ? `grown ${pct(g)} of a good summer` : g < 1.25 ? "a good summer's growth" : "more than a good summer's growth");
 const never = () => false;
 const EAT_GOAL = 5;
 const SCHOOL_GOAL = 3;
@@ -154,7 +159,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null): GuideStep[] 
           covers: ['egg.loosening'],
           keys: ['steer', 'dive'],
         },
-        { text: 'Now swim up toward the light {hold:rise}.', done: never, covers: ['egg.ready'], keys: ['rise'] },
+        { text: 'Now swim straight up {hold:rise}: up and away, toward the surface.', done: never, covers: ['egg.ready'], keys: ['rise'] },
       ];
     case 'fry':
       // Onboarding: the first free swimming of a guided life teaches steering, depth and burst by doing.
@@ -165,10 +170,10 @@ export function guideSteps(stage: StageId, role: SpawnRole | null): GuideStep[] 
           covers: ['fry.controls'],
           keys: ['forward', 'steer', 'mouse'],
         },
-        { text: 'Change depth: dive {key:dive}, then rise {key:rise}.', done: (_s, _c, o) => o.down >= DEPTH_GOAL && o.up >= DEPTH_GOAL, keys: ['dive', 'rise'] },
+        { text: 'Change depth: hold dive {key:dive} until you sink, then hold rise {key:rise} until you climb.', done: (_s, _c, o) => o.down >= DEPTH_GOAL && o.up >= DEPTH_GOAL, keys: ['dive', 'rise'] },
         { text: 'Now a burst {key:burst}: a quick dash that spends energy. Save it for escapes.', done: (_s, _c, o) => o.bursts > 0, keys: ['burst'] },
         {
-          text: 'Swim through the glowing plankton to feed.',
+          text: 'Feed: the glowing plankton is just out past the weed edge. Swim through it.',
           done: (_s, c) => n(c, 'eat') >= EAT_GOAL,
           progress: (_s, c) => `${Math.min(EAT_GOAL, n(c, 'eat'))} / ${EAT_GOAL} eaten`,
           covers: ['fry.controls'],
@@ -180,18 +185,24 @@ export function guideSteps(stage: StageId, role: SpawnRole | null): GuideStep[] 
           covers: ['fry.lesson', 'fry.trout'],
         },
         {
-          text: 'Live the lake days. By day, go deep {key:dive} into dark, cold open water. At dusk and dawn, rise {key:rise} to feed. A bird on the surface means dive.',
+          text: 'Live the lake days. By day, go deep {key:dive} into dark, cold open water. At dusk and dawn, rise {key:rise} to feed. A bird on the surface means dive, out over deep water.',
           done: (s) => s.fryPhase === 'winter' || s.fryPhase === 'decide' || s.fryPhase === 'second',
-          progress: (s) => (s.fryTod ? `${s.fryTod}, grown ${pct(s.fryGrowth)}` : `grown ${pct(s.fryGrowth)}`),
+          progress: (s) => (s.fryTod ? `${s.fryTod}, ${grownLine(s.fryGrowth)}` : grownLine(s.fryGrowth)),
           covers: ['fry.day', 'fry.dayAgain', 'fry.dusk', 'fry.dawn', 'fry.night', 'fry.merganser', 'fry.second'],
           keys: ['dive', 'rise'],
         },
         {
-          text: 'Grow through the winter.',
+          text: 'The cold months. Let go of {key:forward} and rest; take only food that drifts close.',
           done: (s) => s.fryPhase === 'decide' || s.fryPhase === 'second',
-          progress: (s) => `grown ${pct(s.fryGrowth)}`,
+          progress: (s) => grownLine(s.fryGrowth),
+          covers: ['fry.winterHint'],
         },
-        { text: 'Spring: your choice. Leave the lake now, or spend another year growing.', done: never, progress: (s) => `grown ${pct(s.fryGrowth)}` },
+        {
+          text: 'Spring: your choice. To leave, follow the drifting specks to the outlet. To spend a second year here, go back into the weeds and wait there. Do neither, and the current takes you out.',
+          done: never,
+          progress: (s) => grownLine(s.fryGrowth),
+          covers: ['fry.decide'],
+        },
       ];
     case 'smolt':
       return [
@@ -201,7 +212,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null): GuideStep[] 
           hold: 1.5,
           skipIf: (s) => s.smoltSection !== 'outlet',
         },
-        { text: 'Get past the lake outlet. If a char lunges, burst away {key:burst}.', done: (s) => s.smoltSection !== 'outlet', keys: ['burst'] },
+        { text: 'Get past the lake outlet. If a char lunges, burst on downstream {key:burst}.', done: (s) => s.smoltSection !== 'outlet', keys: ['burst'] },
         {
           text: 'Birds next. Watch above you, and dive deep {key:dive} when a shadow crosses.',
           done: (s, c) => n(c, 'warning.bird') > 0 && s.depth >= BIRD_DEPTH,
@@ -209,7 +220,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null): GuideStep[] 
           covers: ['smolt.bird'],
           keys: ['dive'],
         },
-        { text: 'On to the sea. If a seal comes, swim across its path, not away.', done: (s) => s.smoltSection === 'estuary', covers: ['smolt.seal'] },
+        { text: 'On to the sea. If a seal lunges, burst across its path {key:burst}, not away.', done: (s) => s.smoltSection === 'estuary', covers: ['smolt.seal'], keys: ['burst'] },
         {
           text: 'The estuary. Ease off {hold:easeOff} in the brackish water, between the fresher water on top and the salt below, until the salt ring fills. Then on to the open sea.',
           done: never,
@@ -231,9 +242,10 @@ export function guideSteps(stage: StageId, role: SpawnRole | null): GuideStep[] 
           covers: ['ocean.huntZone'],
         },
         {
-          text: 'When a hunter charges, swim across its path, not away from it.',
+          text: 'When a hunter charges, swim across its path, not away from it. A seal aims ahead of you: keep your distance, and as it lunges, turn hard and burst {key:burst}.',
           done: (_s, c) => n(c, 'ocean.orcaGone') + n(c, 'ocean.sharkGone') + n(c, 'ocean.sealGone') > 0,
           covers: ['ocean.orca', 'ocean.shark', 'ocean.seal'],
+          keys: ['steer', 'burst'],
         },
         { text: 'Season follows season: the map shows where you are. Keep growing until it is time to turn for home.', done: never, covers: ['ocean.turnHome'] },
       ];
@@ -241,7 +253,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null): GuideStep[] 
       const pastCoast = (s: GuideSnapshot, by = 0) => s.coast !== null && s.x > s.coast + by;
       return [
         {
-          text: 'Follow the blue shimmer of the magnetic track toward the coast. If it fades, sweep side to side to find it.',
+          text: 'Follow the blue shimmer of the magnetic track toward the coast. If it fades, turn back toward where you last saw it.',
           done: (s) => s.coast !== null && s.x >= s.coast / 2,
           skipIf: (s) => pastCoast(s),
           covers: ['return.track', 'return.lostTrack'],
@@ -262,31 +274,31 @@ export function guideSteps(stage: StageId, role: SpawnRole | null): GuideStep[] 
           keys: ['forward', 'burst'],
         },
         {
-          text: 'Over the falls. Run at them high in the water; when the leap gauge is full, burst {key:burst}.',
+          text: 'Over the falls. From the foot of the pool, swim at them just under the surface and hold burst {key:burst}: you leap at the white water. A full leap ring means it will clear.',
           done: (_s, c) => n(c, 'return.firstLeap') + n(c, 'return.chuteUp') > 0,
           skipIf: (s) => s.coast !== null && s.x > LIP_END + 1,
-          covers: ['return.falls', 'return.leapFail'],
+          covers: ['return.falls', 'return.noLeap.burst'],
           keys: ['forward', 'burst'],
         },
         {
-          text: 'On past the fork and across the lake, following the scent. Wait until the red ring is full; in a warm year, wait deep, where it is cool.',
+          text: 'On past the fork into the lake. Wait out in open water until the colours ring is full: rest deep and still, where it is cool, and the time goes faster. Then follow the scent home.',
           done: never,
-          covers: ['return.lake.wait', 'return.lake.warm', 'return.lake.lostScent'],
+          covers: ['return.lake.wait', 'return.lake.rest', 'return.lake.warm', 'return.lake.lostScent'],
         },
       ];
     }
     case 'spawn':
       if (role === 'female')
         return [
-          { text: 'Find gravel of medium cobble, then dig {hold:act} over it.', done: (s) => (s.spawn?.dig ?? 0) > 0, covers: ['spawn.female', 'spawn.needGravel'], keys: ['act'] },
+          { text: 'Find gravel of medium cobble, stop over it, then dig {hold:act}.', done: (s) => (s.spawn?.dig ?? 0) > 0, covers: ['spawn.female', 'spawn.needGravel'], keys: ['act'] },
           { text: 'Keep digging until the redd is finished.', done: (s) => (s.spawn?.dig ?? 0) >= 1 || !!s.spawn?.spawned, progress: (s) => `redd ${pct(s.spawn?.dig ?? 0)}`, keys: ['act'] },
           { text: 'Wait over the finished redd for a male.', done: (s) => !!s.spawn?.spawned, covers: ['spawn.reddReady', 'spawn.waitMale'] },
-          { text: 'Cover the eggs: sweep gravel over them {hold:act} over the redd.', done: (s) => (s.spawn?.burial ?? 0) >= 1, progress: (s) => `covered ${pct(s.spawn?.burial ?? 0)}`, covers: ['spawn.bury'], keys: ['act'] },
-          { text: 'Now guard the eggs: drive other females away {key:burst}.', done: never, covers: ['spawn.buried'], keys: ['burst'] },
+          { text: 'Cover the eggs: stay over the redd and sweep gravel over them {hold:act}.', done: (s) => (s.spawn?.burial ?? 0) >= 1, progress: (s) => `covered ${pct(s.spawn?.burial ?? 0)}`, covers: ['spawn.bury', 'spawn.noBury.away'], keys: ['act'] },
+          { text: 'Now guard the eggs: face other females and charge them off {key:burst}.', done: never, covers: ['spawn.buried', 'spawn.superimposed', 'spawn.charEggs'], keys: ['burst'] },
         ];
       if (role === 'jack')
         return [
-          { text: 'Settle into the green ring by the bank. It is your hiding place.', done: (s) => !!s.spawn?.hiding, covers: ['spawn.jack', 'spawn.jackBeach'] },
+          { text: 'Settle into the green ring by the bank and stay there. Taken? Face whoever is in it and charge {key:burst}.', done: (s) => !!s.spawn?.hiding, covers: ['spawn.jack', 'spawn.jackBeach', 'spawn.jackSpotTaken'], keys: ['burst'] },
           {
             text: 'Wait for the big males to fight. When the screen flashes green, dart in beside the female {key:act}.',
             done: (_s, c) => n(c, 'spawn.jackSuccess') > 0,
@@ -521,7 +533,7 @@ export class Guide {
     el.dataset.sig = sig;
     el.dataset.step = String(p.step);
     const parts: Node[] = [
-      h('div', { class: 'guide-head' }, h('span', { class: 'label' }, `Field guide · step ${p.step} of ${p.total}`), h('button', { class: 'guide-skip', id: 'btn-skip-guide', onclick: onSkip }, `Skip guidance (${k('guide')})`)),
+      h('div', { class: 'guide-head' }, h('span', { class: 'label' }, `Field guide · step ${p.step} of ${p.total}`), h('button', { class: 'guide-skip', id: 'btn-skip-guide', onclick: onSkip }, keyLabel('guide') ? `Skip guidance (${keyLabel('guide')})` : 'Skip guidance')),
       h('p', {}, p.text),
     ];
     if (p.progress) parts.push(h('p', { class: 'guide-progress' }, p.progress));

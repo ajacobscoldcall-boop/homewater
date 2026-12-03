@@ -136,7 +136,7 @@ describe('caption configuration', () => {
   });
 
   it('a long line in play has a short version, so nothing on screen runs past about two lines', () => {
-    const inPlay = Object.keys(CAPTIONS).filter((id) => /^(egg|fry|smolt|ocean|return|spawn|imprint)\./.test(id) && !id.endsWith('.short'));
+    const inPlay = Object.keys(CAPTIONS).filter((id) => /^(egg|fry|smolt|ocean|return|spawn|imprint|dry)\./.test(id) && !id.endsWith('.short'));
     for (const id of inPlay) {
       const shown = CAPTIONS[SHORT_CAPTIONS[id] ?? id]!;
       expect(shown.length, id).toBeLessThanOrEqual(115);

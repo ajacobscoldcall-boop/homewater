@@ -30,6 +30,14 @@ Switching it off stops the log at once; what was already logged stays until you 
 
 ## For other playtesters
 
+**Which build they get.** Testers can only reach the public site (`ajacobscoldcall-boop.github.io/homewater`), which shows the last public snapshot. Your private game page on claude.ai is for you alone. To have testers play the newest build, the public snapshot has to be updated first: ask a coding session to "push a public snapshot of the dev branch to homewater".
+
+**What they can play on.** A recent Chrome, Edge, Firefox or Safari on a laptop or desktop (keyboard and mouse, or a gamepad), or a tablet or phone held sideways, where the game shows a stick and buttons. A first life takes about 20-25 minutes; ask them to set aside half an hour. If the screen stays dark or a message says the game can't run, their browser has graphics acceleration switched off (WebGL 2); a different browser usually works.
+
+**On a phone or tablet.** The play log works the same way. **Export play log** saves the file wherever that browser keeps downloads (the Files app on an iPhone or iPad, Downloads on Android); they can send it from there. This was built for and tested in emulated phones only, so a note on how it went on their device is especially useful.
+
+**What to ask them besides the file.** Three questions keep the answers comparable: Where did you get stuck or confused? Was anything too hard or too easy (which stage)? How long did your first life take, and did it feel too long anywhere?
+
 Send them the game link and this short note:
 
 > Before you play, open **Settings** on the title screen, pick the **Play log** tab and switch it **On**. It only records how the game goes (stage times, deaths, settings), stays in your browser and is never sent anywhere. When you've finished, open Play log again, click **Export play log** and send me the file that downloads. Thank you!
@@ -44,7 +52,7 @@ Put the files in a folder (for example `docs/playtests/2026-11/`) and run:
 npm run playlog -- docs/playtests/2026-11 --out docs/playtests/2026-11/SUMMARY.md
 ```
 
-Without `--out` it prints to the terminal. It takes any number of files or folders, skips files that aren't play logs, and counts a life only once if the same person exported twice. The summary has the same rows as the balance report (per-fish death rate by stage and cause, the return split into "sea and nets" and "home river", stage lengths, lives completed), so a column can be set beside the bot column for the same difficulty. It adds a table of every death (where, after how long, fat and energy left, warnings and close calls before it) and the settings used.
+Without `--out` it prints to the terminal. It takes any number of files or folders, skips files that aren't play logs, and counts a life only once if the same person exported twice. The summary has the same rows as the balance report (per-fish death rate by stage and cause, the return split into "sea and nets", "home river" and "across the lake", stage lengths, lives completed, and the leaps at the falls with the reason for each miss), so a column can be set beside the bot column for the same difficulty. It adds a table of every death (where, after how long, fat and energy left, warnings and close calls before it) and the settings used.
 
 Things to keep in mind:
 - A handful of players is a small sample: read the counts in brackets, not only the percentages.

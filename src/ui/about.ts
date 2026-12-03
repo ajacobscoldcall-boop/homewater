@@ -3,7 +3,21 @@
  * Plain UI text, not science captions: the science itself lives in captions.json.
  */
 import { k } from '../input/bindings';
+import { touchActive } from '../input/touchMode';
 import { h } from './dom';
+
+/** The touch table (src/ui/touchControls.ts), shown instead of the keys on a touch screen. */
+function touches(): [string, string][] {
+  return [
+    ['Stick (lower left)', 'Put a thumb anywhere in the lower left. Push up to swim, left or right to steer, pull straight back to ease off and hold against the current'],
+    ['Rise / Dive', 'Rise / dive (in the egg stage, Rise wriggles)'],
+    ['Burst', 'Burst: fast, but burns energy (and fat on the return). Steer and burst at the same time'],
+    ['Act', 'On the return and the spawning grounds: pull free of a hook, dig or cover the redd, charge, or dart in as a jack'],
+    ['i (top right)', 'Show details: energy, fat, growth and depth, and on the return the water temperature, oxygen and heat stress'],
+    ['❚❚ (top right)', 'Pause: settings, the field journal and photo mode'],
+    ['Tap', 'Choose in menus; scroll long pages with a finger'],
+  ];
+}
 
 /** The key table, built when shown so it names the player's own bindings. */
 function keys(): [string, string][] {
@@ -12,7 +26,7 @@ function keys(): [string, string][] {
     [`Mouse or ${k('steer')}`, 'Steer'],
     [k('forward'), 'Swim forward'],
     [k('easeOff'), 'Ease off and hold position against the current'],
-    [`${k('rise')} / ${k('dive')}`, `Rise / dive (in the egg stage, ${k('rise')} wriggles)`],
+    [`${k('rise')} / ${k('dive')}`, `Rise / dive (in the egg stage: up and down in the gravel, and ${k('forward')} crawls)`],
     [k('burst'), 'Burst: fast, but burns energy (and fat on the return)'],
     [k('act'), 'Act: dig or cover the redd, or dart in as a jack'],
     [k('view'), 'Switch between third- and first-person'],
@@ -25,11 +39,11 @@ function keys(): [string, string][] {
 }
 
 const STAGES: [string, string][] = [
-  ['Egg and alevin', 'Hatch in the gravel, face the current, crawl out of still water and silt, keep still when a sculpin probes, then swim up toward the light.'],
-  ['Fry in the lake', 'A year of short scenes: hide in the weeds, feed at dusk, wait out the winter.'],
-  ['The smolt run', 'Leave the lake at night with your school, past char, birds and a seal.'],
-  ['Ocean years', 'Feed where the krill gather, and dodge orca, seal and salmon shark.'],
-  ['The return', 'Follow the magnetic track home, thread the nets, smell your river, slip past bears and anglers.'],
+  ['Egg and alevin', 'Hatch in the gravel, face the current, crawl out of still water and silt, keep still when a sculpin probes, then swim up out of the gravel.'],
+  ['Fry in the lake', 'Lake days: hide in the weeds, keep deep by day and feed at dusk and dawn, wait out the winter, then leave or stay another year.'],
+  ['The smolt run', 'Leave the lake at night with your school, past char, birds and a seal, then wait in the estuary until you are ready for salt water.'],
+  ['Ocean years', 'Season by season, feed in the rich patch or the safer thin one, and swim across the path of a charging orca, seal or salmon shark.'],
+  ['The return', 'Follow the magnetic track home, thread the nets, smell your river, slip past bears and anglers, leap the falls, and wait in the lake until your colours come on.'],
   ['Spawning', 'Dig a redd, fight for a mate, or sneak in as a jack.'],
 ];
 
@@ -47,12 +61,14 @@ export function howToPlayPanel(back: () => void): HTMLElement {
     h(
       'table',
       { class: 'keys' },
-      h('thead', {}, h('tr', {}, h('th', {}, 'Key'), h('th', {}, 'Action'))),
-      h('tbody', {}, ...keys().map(([key, a]) => h('tr', {}, h('td', {}, h('kbd', {}, key)), h('td', {}, a)))),
+      h('thead', {}, h('tr', {}, h('th', {}, touchActive() ? 'Touch' : 'Key'), h('th', {}, 'Action'))),
+      h('tbody', {}, ...(touchActive() ? touches() : keys()).map(([key, a]) => h('tr', {}, h('td', {}, h('kbd', {}, key)), h('td', {}, a)))),
     ),
     h('p', { class: 'label' }, 'The six stages'),
     h('ol', { class: 'stage-list' }, ...STAGES.map(([t, d]) => h('li', {}, h('b', {}, t), ' ', d))),
-    h('p', { class: 'muted' }, 'A whole life takes about 8 to 10 minutes. Best on a desktop or laptop with a keyboard, in Chrome, Edge or Firefox.'),
+    h('p', { class: 'muted' }, touchActive()
+        ? 'A first life takes about 20 minutes; later lives are shorter. On a phone, hold it sideways. Touch controls can be turned off in Settings, Controls, if you use a keyboard or gamepad.'
+        : 'A first life takes about 20 minutes; later lives are shorter. Best on a desktop or laptop with a keyboard, in a recent Chrome, Edge, Firefox or Safari. Tablets and phones held sideways get touch controls.'),
     h('div', { class: 'row' }, h('button', { class: 'primary', id: 'btn-info-back', onclick: back }, 'Back')),
   );
 }

@@ -152,7 +152,8 @@ function stepChar(w: World, c: Entity, dt: number): void {
   const fish = w.body.pos;
   if (c.state === 'lurk') {
     c.vel = v3();
-    if (dist(c.pos, fish) < 11 && fish.x < c.pos.x + 4) {
+    // Not in the first moments after the card: the fish can't have done anything wrong yet (fresh-eyes review).
+    if (w.stageTime >= p.get('smolt.charStartGrace') && dist(c.pos, fish) < 11 && fish.x < c.pos.x + 4) {
       c.state = 'warn';
       c.timer = p.get('smolt.charWarning') * personalityOf(w, c).patience;
       w.emit('warning', 'char');

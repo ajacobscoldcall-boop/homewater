@@ -76,6 +76,11 @@ export class ReddThreats {
     group.add(this.layer, this.film, this.specks);
   }
 
+  /** The parts that start hidden (shown only when silt or the pocket comes), to compile their shaders ahead. */
+  hiddenParts(): THREE.Object3D[] {
+    return [this.layer, this.film, this.specks];
+  }
+
   /** Per frame: the silt and the pocket's look, and the fog's colour and density for them (after the flood's). */
   update(w: World, dt: number, fog: THREE.FogExp2, cam: THREE.Vector3): { dim: number } {
     const v = alevinView(w);

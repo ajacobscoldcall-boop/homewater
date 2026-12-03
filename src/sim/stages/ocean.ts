@@ -26,6 +26,7 @@ import { add, clamp, dist, norm, scale, sub, v3 } from '../vec';
 import type { World } from '../world';
 import { freshwaterScore } from './fry';
 import type { StageDef } from './index';
+import { lifeFor, sightingPending, stepOceanLife, type LifeState } from './oceanLife';
 import { AFTER_REVEAL, firstYearPlan, fullPlan, huntsShallow, laterPlan, seasonCaption, seasonFood, shallowShare, sizeOnRoute, warmthFrom, type Encounter, type SeasonPlan, type Warmth } from './oceanRoute';
 
 export type OceanPhase = 'season' | 'reveal' | 'skip';
@@ -72,6 +73,12 @@ interface OceanState {
   lateExpected: number;
   /** 0..1 feeding so far against a typical fish (drawn size). */
   feed: number;
+  /** Resumed at a checkpoint: that season's turn-of-year roll was already made before the checkpoint. */
+  resumed?: boolean;
+  /** The sea year whose warm or cool water was last mentioned: said once per year, not every season (bug hunt 5). */
+  warmthSaidYear?: number;
+  /** Life between encounters: the hunter's pass at the edge of sight, passing schools (oceanLife.ts). */
+  life?: LifeState;
 }
 
 const st = (w: World) => w.stage as unknown as OceanState;
@@ -157,6 +164,7 @@ function setup(w: World, reveal = false): void {
   }
   const plan = currentPlan(w);
   if (!plan) return;
+  s.life = lifeFor(w, plan.encounter);
   b.pos = v3(0, -12, -8);
   b.yaw = Math.PI / 2;
   const food = seasonFood(p, plan, warmthOf(w, plan), crowdedYear(w));
@@ -211,8 +219,11 @@ function skipTo(w: World, reveal: boolean): void {
   w.emit('caption', seasonCaption(plan), { year: plan.year });
   const warmth = warmthOf(w, plan);
   if (plan.encounter !== 'home') {
-    if (warmth === 'warm') w.emit('caption', 'ocean.warmYear');
-    else if (warmth === 'cool' && plan.season !== 'winter') w.emit('caption', 'ocean.coolYear');
+    if (s.warmthSaidYear !== plan.year) {
+      if (warmth === 'warm') w.emit('caption', 'ocean.warmYear');
+      else if (warmth === 'cool' && plan.season !== 'winter') w.emit('caption', 'ocean.coolYear');
+      if (warmth === 'warm' || (warmth === 'cool' && plan.season !== 'winter')) s.warmthSaidYear = plan.year;
+    }
     if (crowdedYear(w) && plan.encounter === 'pinks') w.emit('caption', 'ocean.crowded');
   }
 }
@@ -262,7 +273,10 @@ function beginSeason(w: World): void {
   const prev = s.plan[s.index - 1];
   // Each extra year at sea is survived only with some chance (advisor: about half). Part of that risk is the
   // predators the player meets in the later seasons; the rest stays an unseen roll at the turn of each year.
-  if (prev && plan.year > prev.year && plan.year >= 2 && plan.encounter !== 'home') {
+  // A fish resumed at this season's checkpoint already survived the roll (the checkpoint is set after it).
+  const resumed = s.resumed === true;
+  if (resumed) delete s.resumed;
+  if (!resumed && prev && plan.year > prev.year && plan.year >= 2 && plan.encounter !== 'home') {
     const survive = Math.pow(Math.min(1, p.get('life.lateOceanSurvival')), p.get('ocean.lateRollShare'));
     if (!w.rng.chance(survive)) {
       w.die('sea');
@@ -616,10 +630,10 @@ export const oceanStage: StageDef = {
       }
       skipTo(w, false);
       s.skipLeft = 0.01;
+      s.resumed = true;
       return;
     }
-    setup(w);
-    w.emit('caption', 'ocean.intro');
+    setup(w); // the stage's intro caption comes from World.startStage
   },
   step(w, intent, dt) {
     const p = w.p;
@@ -652,13 +666,19 @@ export const oceanStage: StageDef = {
     if (!plan) return;
     stepHerring(w, dt);
     if (plan.encounter === 'pinks') stepPinks(w, dt);
+    const dur = p.get(plan.encounter === 'home' ? 'ocean.homeSeconds' : 'ocean.seasonDuration') * lifeScale(w);
+    const hunts = (e: Entity) => e.state !== 'pass';
+    if (s.life) {
+      const hunting = [...w.live('seal'), ...w.live('orca'), ...w.live('shark')].some(hunts);
+      stepOceanLife(w, s.life, dt, { index: s.index, encounter: plan.encounter, phaseTime: s.phaseTime, duration: dur, hunting, rich: richPatch(w).center, light: plan.season === 'winter' ? p.get('ocean.winterLight') : 1 });
+    }
 
     // The season's predator comes for a fish that lingers where it hunts; a fish that keeps out of its way
     // may still meet it late in the season (`ocean.unexposedChance`).
-    const dur = p.get(plan.encounter === 'home' ? 'ocean.homeSeconds' : 'ocean.seasonDuration') * lifeScale(w);
     const hunter = plan.encounter === 'seal' || plan.encounter === 'orca' || plan.encounter === 'shark';
-    if (hunter && !s.predatorSpawned) {
-      if (inHuntZone(w)) s.exposure += dt;
+    // The hunter shows itself once at the edge of sight first (oceanLife.ts); its hunt waits for the pass to end.
+    if (hunter && !s.predatorSpawned && inHuntZone(w)) s.exposure += dt;
+    if (hunter && !s.predatorSpawned && !(s.life && sightingPending(s.life))) {
       const lead = s.phaseTime >= p.get('ocean.predatorLead');
       let come = lead && s.exposure >= p.get('ocean.exposureNeeded');
       if (!come && s.phaseTime >= dur * p.get('ocean.latestShare')) {
@@ -671,17 +691,17 @@ export const oceanStage: StageDef = {
         s.predatorSpawned = true;
       }
     }
-    for (const o of [...w.live('orca'), ...w.live('shark')]) {
+    for (const o of [...w.live('orca'), ...w.live('shark')].filter(hunts)) {
       stepCharger(w, o, dt);
       if (w.status !== 'playing') return;
     }
-    for (const seal of w.live('seal')) {
+    for (const seal of w.live('seal').filter(hunts)) {
       stepSeal(w, seal, dt);
       if (w.status !== 'playing') return;
     }
 
     // The season ends when its time is up and any predator has gone (or vanished, for playtest tools).
-    const active = hunter && s.predatorSpawned && !s.predatorDone && w.live(plan.encounter as 'seal' | 'orca' | 'shark').length > 0;
+    const active = hunter && s.predatorSpawned && !s.predatorDone && w.live(plan.encounter as 'seal' | 'orca' | 'shark').some(hunts);
     if (s.predatorSpawned && !active && s.goneAt < 0) s.goneAt = s.phaseTime;
     const calm = s.predatorSpawned ? s.goneAt >= 0 && s.phaseTime - s.goneAt >= p.get('ocean.settleSeconds') : true;
     if (s.phaseTime >= dur && !active && calm) {

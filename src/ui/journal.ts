@@ -139,8 +139,12 @@ export class FieldJournal {
   }
 
   /** Feed simulation events; returns newly unlocked entries. */
-  recordEvents(events: readonly SimEvent[], ctx: { habitat?: string } = {}): JournalEntry[] {
-    return this.record(events.flatMap((ev) => triggersFor(ev, ctx)));
+  recordEvents(events: readonly SimEvent[], ctx: { habitat?: string } = {}, onlyEntry?: string): JournalEntry[] {
+    const triggers = events.flatMap((ev) => triggersFor(ev, ctx));
+    if (onlyEntry === undefined) return this.record(triggers);
+    // Only that entry's own triggers count (a challenge must not unlock the lineage's entries).
+    const own = new Set(this.data.entries.find((e) => e.id === onlyEntry)?.unlock ?? []);
+    return this.record(triggers.filter((t) => own.has(t)));
   }
 
   get total(): number {

@@ -16,7 +16,7 @@
     <meta property="og:image" content="https://ajacobscoldcall-boop.github.io/homewater/og-image.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="A sockeye salmon swimming toward a pink swarm of krill in the open ocean" />
+    <meta property="og:image:alt" content="Homewater: red spawning sockeye salmon over gravel in a clear river, seen from under the water, with the trees on the bank showing through the surface" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -24,10 +24,10 @@
   </head>
   <body>
     <div id="app">
-      <canvas id="view"></canvas>
+      <canvas id="view" role="img" aria-label="The game: the view around your fish"></canvas>
       <div id="vignette"></div>
       <div id="flash"></div>
-      <div id="hud" hidden>
+      <div id="hud" role="region" aria-label="Your fish" hidden>
         <div id="hud-top">
           <div id="hud-who"></div>
           <div id="hud-objective"></div>
@@ -42,6 +42,8 @@
       </div>
       <div id="screen"></div>
       <div id="debug" hidden></div>
+      <!-- Phones held upright (touch only; src/ui/touch.css). -->
+      <div id="rotate" role="alert"><div><div class="rotate-icon"></div><h2>Turn your device sideways</h2><p>Homewater plays in landscape.</p></div></div>
       <noscript>Homewater needs JavaScript and WebGL.</noscript>
     </div>
     <script type="module" src="/src/main.ts"></script>

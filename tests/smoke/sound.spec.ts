@@ -8,6 +8,8 @@ import { AUDIO } from '../../src/audio/config';
  * speakers, but the Web Audio graph runs all the same.
  */
 test('sound starts on the first click and stays in budget through a life', async ({ page }) => {
+  // Every stage in real time: on a loaded machine or a slow CI runner it can pass 2 minutes.
+  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('console', (m) => {
     if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)/.test(m.text())) errors.push(m.text());

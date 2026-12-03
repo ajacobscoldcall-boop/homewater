@@ -22,6 +22,8 @@ export interface WeatherInput {
   fryPhase?: string | null;
   /** Ocean moment (oceanView): the maturation reveal is autumn. */
   oceanMoment?: string | null;
+  /** The season on the ocean route (oceanView().season.season), if any: winters far out are cloudier. */
+  oceanSeason?: Season | null;
   /** Egg stage flood level 0..1 (alevinView): the flood comes with rain. */
   flood?: number;
 }
@@ -57,7 +59,7 @@ export function weatherHash(a: number, b: number, c: number): number {
 
 const STAGE_INDEX: Record<StageId, number> = { egg: 0, fry: 1, smolt: 2, ocean: 3, return: 4, spawn: 5 };
 
-export function seasonOf(input: Pick<WeatherInput, 'stage' | 'fryPhase' | 'oceanMoment'>): Season {
+export function seasonOf(input: Pick<WeatherInput, 'stage' | 'fryPhase' | 'oceanMoment' | 'oceanSeason'>): Season {
   switch (input.stage) {
     case 'egg':
       return 'winter';
@@ -66,7 +68,7 @@ export function seasonOf(input: Pick<WeatherInput, 'stage' | 'fryPhase' | 'ocean
     case 'smolt':
       return 'spring';
     case 'ocean':
-      return input.oceanMoment === 'reveal' ? 'autumn' : 'summer';
+      return input.oceanMoment === 'reveal' ? 'autumn' : (input.oceanSeason ?? 'summer');
     case 'return':
       return 'summer';
     case 'spawn':
@@ -83,7 +85,8 @@ export function weatherFor(input: WeatherInput): Weather {
   const h3 = weatherHash(input.flow, input.temperature, si * 7 + 3);
   const wet = clamp11((input.flow - 1) / W.flowSpan);
   const warm = clamp11((input.temperature - 1) / W.tempSpan);
-  const overcast = clamp01(W.overcast[input.stage] + W.wetCloud * wet - W.warmClear * warm + W.vary * (h1 - 0.5));
+  const winterSea = input.stage === 'ocean' && season === 'winter' ? W.oceanWinterCloud : 0;
+  const overcast = clamp01(W.overcast[input.stage] + winterSea + W.wetCloud * wet - W.warmClear * warm + W.vary * (h1 - 0.5));
   const ice = input.stage === 'fry' && input.fryPhase === 'winter' ? 1 : 0;
   // Showers: rain only under heavy cloud, coming and going on the stage clock.
   const peak = smooth(W.rainFrom, 1, overcast);

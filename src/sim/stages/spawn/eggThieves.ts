@@ -16,9 +16,9 @@
  *   fresh redds.
  */
 import type { Entity, Intent } from '../../types';
-import { dist, distXZ, v3 } from '../../vec';
+import { distXZ, v3 } from '../../vec';
 import type { World } from '../../world';
-import { clamp01, reddOf, st } from './shared';
+import { clamp01, hint, inChargeReach, reddOf, st } from './shared';
 
 /** Char on the grounds and where they wait: a little downstream of a redd. */
 export function addEggThieves(w: World): void {
@@ -118,7 +118,7 @@ export function stepEggThieves(w: World, intent: Intent, dt: number): void {
         ch.state = 'idle';
     }
     // Driven off by a charge close by.
-    if ((ch.state === 'warn' || ch.state === 'strike') && charging && dist(ch.pos, fish) < p.get('spawn.chargeRadius')) {
+    if ((ch.state === 'warn' || ch.state === 'strike') && charging && inChargeReach(w, ch)) {
       ch.state = 'flee';
       ch.timer = p.get('spawn.char.chaseTime');
       // Away downstream, out of the way.
@@ -129,6 +129,11 @@ export function stepEggThieves(w: World, intent: Intent, dt: number): void {
     ch.pos.x = Math.max(0.5, Math.min(39.5, ch.pos.x));
     ch.pos.z = Math.max(-7.4, Math.min(7.4, ch.pos.z));
     ch.pos.y = w.arena.floor(ch.pos.x, ch.pos.z) + 0.5;
+  }
+
+  // A burst at a char after the eggs that is still out of reach: say so.
+  if (s.role === 'female' && w.body.burst && w.live('trout').some((c) => c.state === 'warn' || c.state === 'strike') && !w.live('trout').some((c) => c.state === 'flee' && c.timer > p.get('spawn.char.chaseTime') - 0.1)) {
+    if (!w.live('rival').some((r) => r.state === 'approach')) hint(w, 'spawn.noCharge.far');
   }
 
   // The gull, over a shallow redd only.

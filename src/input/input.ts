@@ -1,7 +1,8 @@
 /**
  * Keyboard, mouse and gamepad to Intent. Keys go through the player's
  * bindings (bindings.ts); mouse steering uses pointer lock on the canvas;
- * a standard-mapping gamepad is polled every animation frame (gamepad.ts).
+ * a standard-mapping gamepad is polled every animation frame (gamepad.ts);
+ * on a touch screen the on-screen controls hold a TouchPad (touchPad.ts).
  */
 import { NO_INTENT, type Intent } from '../sim/types';
 import { access } from '../ui/accessibility';
@@ -9,6 +10,9 @@ import { actionFor, bindings, FIXED_PAUSE, SWIM_ACTIONS, type Action } from './b
 import { pollPad, readPad, type PadState } from './gamepad';
 // Feel pass: keyboard turn ramp and stick curve (feel.ts); mouse sensitivity and invert from the Controls page.
 import { rampTurn, stickCurve } from './feel';
+// Touch: the on-screen stick and buttons (touchPad.ts, drawn by src/ui/touchControls.ts) feed the same Intent.
+import { TouchPad, type TouchControl } from './touchPad';
+import { touchActive } from './touchMode';
 
 /** Intent is consumed once per fixed 60 Hz sim step. */
 const STEP = 1 / 60;
@@ -32,6 +36,8 @@ export class Input {
   private padPrev = new Set<Action>();
   /** Keyboard turn, ramped toward the held steer keys. */
   private keyTurn = 0;
+  /** The on-screen touch controls' fingers and stick. */
+  readonly touch = new TouchPad();
   locked = false;
   /** Called for one-shot UI keys, with the default code of the action (KeyV, KeyH, Escape...). */
   onKey: (code: string) => void = () => undefined;
@@ -47,7 +53,11 @@ export class Input {
       if (ui) this.onKey(ui);
     });
     window.addEventListener('keyup', (e) => this.down.delete(e.code));
-    window.addEventListener('blur', () => this.down.clear());
+    window.addEventListener('blur', () => {
+      // A window that loses focus never sees the keyup or touchend: nothing stays held.
+      this.down.clear();
+      this.touch.clear();
+    });
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return;
       const o = access();
@@ -92,9 +102,30 @@ export class Input {
     this.padPrev = held;
   }
 
-  /** True while any bound key or the gamepad holds this action. */
+  // ---------- Touch (src/ui/touchControls.ts calls these) ----------
+
+  /** A finger landed on an on-screen control. Buttons press their action like a key; pause and details reach App's handlers. */
+  touchDown(id: number, control: TouchControl, x: number, y: number): void {
+    const a = this.touch.down(id, control, x, y);
+    if (!a) return;
+    this.press(a);
+    const ui = UI_CODE[a];
+    if (ui) this.onKey(ui);
+  }
+
+  touchMove(id: number, x: number, y: number): void {
+    const a = this.touch.move(id, x, y);
+    if (a) this.press(a);
+  }
+
+  touchUp(id: number): void {
+    this.touch.up(id);
+  }
+
+  /** True while any bound key, the gamepad or a touch control holds this action. */
   private held(a: Action): boolean {
     if (this.pad?.held.has(a)) return true;
+    if (this.touch.count > 0 && this.touch.held().has(a)) return true;
     for (const c of bindings()[a]) if (this.down.has(c)) return true;
     return false;
   }
@@ -106,6 +137,7 @@ export class Input {
   }
 
   requestLock(): void {
+    if (touchActive()) return; // fingers steer with the stick; there is no mouse to capture
     try {
       const r = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined;
       r?.catch?.(() => undefined);
@@ -123,9 +155,11 @@ export class Input {
     const o = access();
     const keyWant = (this.keyHeld('steerRight') ? 1 : 0) - (this.keyHeld('steerLeft') ? 1 : 0);
     this.keyTurn = rampTurn(this.keyTurn, keyWant, STEP);
-    const turn = Math.max(-1, Math.min(1, this.keyTurn + stickCurve(this.pad?.turn ?? 0)));
-    const heldForward = this.held('forward') ? Math.max(this.pad?.forward ?? 0, this.forwardKeyDown() ? 1 : 0) : 0;
-    const forward = o.forwardMode === 'toggle' ? (this.latched.forward ? 1 : 0) : heldForward;
+    const stick = this.touch.stick();
+    const turn = Math.max(-1, Math.min(1, this.keyTurn + stickCurve(this.pad?.turn ?? 0) + stick.turn));
+    const heldForward = this.held('forward') ? Math.max(this.pad?.forward ?? 0, this.forwardKeyDown() ? 1 : 0, stick.forward) : 0;
+    // The touch stick is analog like the trigger: it swims while pushed, in either forward mode.
+    const forward = o.forwardMode === 'toggle' ? Math.max(this.latched.forward ? 1 : 0, stick.forward) : heldForward;
     const burst = o.burstMode === 'toggle' ? this.latched.burst : this.held('burst');
     const i: Intent = {
       ...NO_INTENT,
@@ -158,5 +192,6 @@ export class Input {
     this.latched.forward = this.latched.burst = false;
     this.mouseX = this.mouseY = 0;
     this.keyTurn = 0;
+    this.touch.clear();
   }
 }

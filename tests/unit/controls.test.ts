@@ -140,6 +140,14 @@ describe('key names in text', () => {
   it('fills placeholders with the current keys', () => {
     const b = defaultBindings();
     expect(fillKeys('Burst {key:burst} now.', b)).toBe('Burst (Shift) now.');
+    // On touch a control named like the word before it is said once ("a burst (Burst)" read oddly; Running dry
+    // bug hunt screenshot), and only for a whole word.
+    expect(fillKeys('Stranded! Burst {key:burst} to flop.', b, true)).toBe('Stranded! Burst to flop.');
+    expect(fillKeys('Ram him with a burst {key:burst}.', b, true)).toBe('Ram him with a burst.');
+    expect(fillKeys('Hold burst {key:burst}.', b, true)).toBe('Hold burst.');
+    expect(fillKeys('An outburst {key:burst}.', b, true)).toBe('An outburst (Burst).');
+    expect(fillKeys('Swim up {hold:rise}.', b, true)).toBe('Swim up (hold Rise).');
+    expect(fillKeys('Burst {key:burst} now.', b)).toBe('Burst (Shift) now.');
     expect(fillKeys('Swim up {hold:rise}.', b)).toBe('Swim up (hold Space).');
     expect(fillKeys('Turn {key:steer}.', b)).toBe('Turn (A/D or the mouse).');
     const r = rebind(b, 'burst', 0, 'KeyF').bindings;
@@ -152,9 +160,9 @@ describe('key names in text', () => {
   });
 
   it('captions, objectives and guide steps show the rebound key', () => {
-    expect(caption('spawn.rivalFemale')).toBe('Another female wants this spot. Charge her with a burst (Shift).');
+    expect(caption('spawn.rivalFemale')).toBe('Another female wants this spot. Face her and charge with a burst (Shift).');
     setBindings(rebind(bindings(), 'burst', 0, 'KeyF').bindings);
-    expect(caption('spawn.rivalFemale')).toBe('Another female wants this spot. Charge her with a burst (F).');
+    expect(caption('spawn.rivalFemale')).toBe('Another female wants this spot. Face her and charge with a burst (F).');
     setBindings(rebind(bindings(), 'dive', 0, 'KeyX').bindings);
     expect(OBJECTIVES.egg).toContain('Stay low (X)');
     expect(guideText('Dive deep {key:dive}.')).toBe('Dive deep (X).');

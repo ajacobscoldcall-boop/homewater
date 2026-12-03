@@ -174,12 +174,12 @@ describe('guide progression', () => {
     expect(escaped.index).toBe(5);
     // Then the lake days, with the time of day and growth as its progress.
     const dusk = snap({ stage: 'fry', thrust: 1, fryGrowth: 0.4, fryPhase: 'summer', fryTod: 'dusk' });
-    expect(guidePrompt(escaped, dusk)?.progress).toBe('dusk, grown 40%');
+    expect(guidePrompt(escaped, dusk)?.progress).toBe('dusk, grown 40% of a good summer');
     // ...and if no Dolly Varden ever gave chase, the weeds step is passed over once winter comes, and so are the lake days.
     const winter = snap({ stage: 'fry', thrust: 1, fryGrowth: 0.8, fryPhase: 'winter' });
     const grown = advanceGuide(st, winter, 0.1);
     expect(grown.index).toBe(6);
-    expect(guidePrompt(grown, winter)?.progress).toBe('grown 80%');
+    expect(guidePrompt(grown, winter)?.progress).toBe('grown 80% of a good summer');
     // Spring brings the choice to leave or stay.
     const spring = snap({ stage: 'fry', fryPhase: 'decide' });
     expect(guidePrompt(advanceGuide(grown, spring, 0.1), spring)?.text).toMatch(/^Spring/);

@@ -13,6 +13,8 @@ async function state(page: Page): Promise<Record<string, unknown> | null> {
 }
 
 test('a whole life, then the next generation', async ({ page }) => {
+  // A whole life in real time: on a busy machine (or a slow CI runner) it can pass 2 minutes; Firefox and WebKit get 5.
+  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('console', (m) => {
     if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)/.test(m.text())) errors.push(m.text());
@@ -76,9 +78,13 @@ test('a death hands over to a sibling, and the save survives a reload', async ({
   await page.click('#btn-setup-next');
   await page.click('#btn-accept-name');
   await page.click('#btn-play');
-  // An alevin that never reacts dies (washed out, or exhausted if the flow stayed kind).
-  await page.evaluate(() => window.__hw?.step(60 * 90));
-  await expect(page.locator('#screen')).toContainText('A sibling carries on');
+  // An alevin that never reacts dies (washed out, smothered, or exhausted if the flow stayed kind). A first
+  // life's egg stage runs about two minutes and its threats come in turn, so give it all of them; the death
+  // beat before the sibling screen runs in real time.
+  await page.evaluate(() => {
+    for (let i = 0; i < 60 * 240 && window.__hw?.state()?.status === 'playing'; i += 600) window.__hw?.step(600);
+  });
+  await expect(page.locator('#screen')).toContainText('A sibling carries on', { timeout: 30_000 });
   await page.click('#btn-accept-name');
   await expect(page.locator('#btn-play')).toBeVisible();
   const s = await state(page);

@@ -9,10 +9,16 @@
  * the journal's "This life" page instead. Long lines show a short version
  * with "more". A recorded line plays only for the caption actually shown.
  * New journal entries are batched into one small chip.
+ *
+ * Read captions aloud (src/ui/speech.ts): the caption shown is also spoken by
+ * the browser's speech when the player turned it on, unless a recording plays
+ * for it. While speech is on the caption box is not an aria-live region, so a
+ * screen reader and the speech don't read the same line over each other.
  */
 import type { JournalEntry } from '../ui/journal';
 import { $, h } from '../ui/dom';
 import { narrate } from '../ui/narration';
+import { speech } from '../ui/speech';
 import { caption } from '../ui/text';
 import { Guide } from '../ui/tutorial';
 import { k } from '../input/bindings';
@@ -69,6 +75,7 @@ export class Messages {
   private flashTimer = 0;
   private chipTimer = 0;
   private chipCount = 0;
+  private wasPlaying = false;
 
   /**
    * Queue a caption by its stable ID. Returns the text that would be shown
@@ -96,37 +103,69 @@ export class Messages {
   /** Call every frame. The caption clock runs only while `playing`. */
   frame(dtMs: number, playing: boolean): void {
     if (playing) this.clock += dtMs;
+    // Pause, the journal, a card or a death: caption speech stops and does not replay on resume.
+    if (this.wasPlaying && !playing) speech.stopCaptions();
+    speech.frame();
+    this.wasPlaying = playing;
     // Captions wait (hidden) under the pause menu and the journal, and carry on when play resumes.
     const box = document.getElementById('hud-captions');
     if (box && box.hidden === playing) box.hidden = !playing;
+    const live = speech.on ? 'off' : 'polite';
+    if (box && box.getAttribute('aria-live') !== live) box.setAttribute('aria-live', live);
     this.apply(this.queue.tick(this.clock));
   }
 
   /** Narration only, for lines shown on a screen rather than as a caption (death screen, end sequence). */
   narrate(id: string, vars: Record<string, string | number> = {}): void {
     narrate(id, vars);
+    speech.screen(id, null, vars);
+  }
+
+  /** Read a screen's own line aloud (the stage card's place and season), if the player turned speech on. */
+  speakLine(key: string, text: string): void {
+    speech.screen(key, text);
+  }
+
+  /** True when this caption was read aloud to its end this life (a stage card then does not read it again). */
+  heardAloud(id: string, vars: Record<string, string | number> = {}): boolean {
+    return speech.heard(id, vars);
+  }
+
+  /** Stop all speech at once: the tab was hidden (frames, which would stop caption speech, don't run there), or the stage card was left for play. */
+  stopSpeech(): void {
+    speech.stop();
   }
 
   /** Take every caption off screen (a stage card or a menu). Lines still waiting go to the journal. */
   clearCaptions(): void {
     for (const w of this.queue.waiting) this.toJournal(w);
     this.queue.clear();
+    speech.stopCaptions();
     const box = document.getElementById('hud-captions');
     box?.replaceChildren();
+  }
+
+  /** A sibling carries on: its stage card and death screen are read aloud again (review 4). */
+  newFish(): void {
+    speech.newFish();
   }
 
   /** A new life: the "This life" page starts empty. */
   newLife(): void {
     this.clearCaptions();
     this.log = [];
+    speech.newLife();
   }
 
   /** A short flash at the screen's edges: a warning, a jack's opening, or a hit. */
   flash(kind: FlashKind): void {
     const el = $('flash');
-    el.className = kind;
+    // The kind picks the shadow and stays while the flash fades out; `lit` fades it in and its removal fades it out
+    // (styles.css: only opacity changes, so the blurred shadow is painted once, not every frame of the fade).
+    el.dataset.kind = kind;
+    el.classList.add('lit');
     window.clearTimeout(this.flashTimer);
-    this.flashTimer = window.setTimeout(() => (el.className = ''), flashDuration(kind));
+    this.flashTimer = window.setTimeout(() => el.classList.remove('lit'), flashDuration(kind));
   }
 
   /** New journal entries: one small chip, "3 new journal entries", J to open. */
@@ -202,6 +241,7 @@ export class Messages {
   private show(c: ShownCaption): void {
     const shownId = screenId(c.id);
     narrate(shownId, c.vars);
+    speech.caption(shownId, c.vars, c.tier, () => this.queue.current === c);
     const full = caption(c.id, c.vars) ?? c.text;
     this.addLog(c.id, full, 'shown');
     const box = document.getElementById('hud-captions');
@@ -215,6 +255,7 @@ export class Messages {
         more.remove();
         el.classList.add('expanded');
         this.queue.extend(Math.max(0, (full.length - c.text.length) * this.queue.cfg.perCharMs) + 2000);
+        speech.more(c.id, c.vars, () => this.queue.current === c);
       });
       el.append(more);
     }

@@ -50,10 +50,9 @@ test('photo mode pauses, moves, captures a PNG and restores the game', async ({ 
   await page.mouse.move(560, 340, { steps: 6 });
   await page.mouse.up();
   await page.keyboard.down('KeyW');
-  await page.waitForTimeout(300);
+  // Until the camera has moved (polled: a slow runner draws few frames in a fixed wait).
+  await expect.poll(async () => (await snapshot(page)).cam).not.toBe(before.cam);
   await page.keyboard.up('KeyW');
-  await page.waitForTimeout(100);
-  expect((await snapshot(page)).cam).not.toBe(before.cam);
 
   // A look and the letterbox.
   await page.click('[data-look="mono"]');

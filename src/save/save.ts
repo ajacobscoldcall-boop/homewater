@@ -153,17 +153,98 @@ const STORE = 'saves';
 const KEY = 'current';
 const LS_KEY = 'homewater.save';
 
+/** How long to wait for IndexedDB to open before using localStorage instead (some WebKit builds never answer). */
+const OPEN_TIMEOUT_MS = 4000;
+
 function openDb(): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (db: IDBDatabase | null) => {
+      if (settled) {
+        // A connection that opened after we gave up: close it.
+        try {
+          db?.close();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      settled = true;
+      resolve(db);
+    };
+    const timer = setTimeout(() => finish(null), OPEN_TIMEOUT_MS);
     try {
       const req = indexedDB.open(DB, 1);
       req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        clearTimeout(timer);
+        finish(req.result);
+      };
+      req.onerror = () => {
+        clearTimeout(timer);
+        finish(null);
+      };
+      // Another tab holds an older version open: fall back rather than wait.
+      req.onblocked = () => {
+        clearTimeout(timer);
+        finish(null);
+      };
     } catch {
-      resolve(null);
+      clearTimeout(timer);
+      finish(null);
     }
   });
+}
+
+/**
+ * One request in its own transaction; resolves with its result, or `undefined` if it failed. Safari can abort a
+ * transaction (or have lost its connection) without an error event, so abort and a synchronous throw count as
+ * failures too, and the connection is closed when done.
+ */
+function inStore<T>(db: IDBDatabase, mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T | undefined> {
+  return new Promise((resolve) => {
+    let result: T | undefined;
+    const done = (v: T | undefined) => {
+      try {
+        db.close();
+      } catch {
+        // already closed
+      }
+      resolve(v);
+    };
+    try {
+      const tx = db.transaction(STORE, mode);
+      const req = run(tx.objectStore(STORE));
+      req.onsuccess = () => (result = req.result);
+      tx.oncomplete = () => done(result === undefined ? (null as T) : result);
+      tx.onerror = () => done(undefined);
+      tx.onabort = () => done(undefined);
+    } catch {
+      done(undefined);
+    }
+  });
+}
+
+/**
+ * localStorage flag: IndexedDB has held a save in this browser. If IndexedDB later won't open and no other copy
+ * loads, the title warns instead of offering New lineage as if nothing were saved (a save that lived only in
+ * IndexedDB, when the localStorage copy did not fit; review 5). Cleared with the save.
+ */
+const DB_HELD = 'homewater.save.inDb';
+function lsFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+function setLsFlag(key: string, on: boolean): void {
+  try {
+    if (on) localStorage.setItem(key, '1');
+    else localStorage.removeItem(key);
+  } catch {
+    // storage unavailable
+  }
 }
 
 export async function requestPersistence(): Promise<void> {
@@ -177,57 +258,94 @@ export async function requestPersistence(): Promise<void> {
 export async function writeSave(save: SaveFile): Promise<void> {
   const db = await openDb();
   if (db) {
-    await new Promise<void>((resolve) => {
-      const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).put(save, KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    });
-    return;
+    const put = await inStore(db, 'readwrite', (st) => st.put(save, KEY));
+    if (put !== undefined) setLsFlag(DB_HELD, true);
   }
+  // Always keep a copy in localStorage as well (when it fits): if IndexedDB is missing, a write fails, or a later
+  // read fails (Safari can abort a transaction without an error), the newer copy is still found on load.
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(save));
   } catch {
-    // Storage unavailable (private window). The game still runs; export to keep the lineage.
+    // Storage unavailable or full (private window). IndexedDB holds it, or export keeps the lineage.
   }
 }
 
+/**
+ * Why the last readSave found no save it could load, when a save may well be there (the title says so, so
+ * New lineage doesn't quietly replace it; review 4, bug hunt 6):
+ * - `unreadable`: IndexedDB opened but the read failed (twice), and no localStorage copy loaded;
+ * - `unknown`: a saved copy is there but none migrates (a save from a newer version of the game, or damaged);
+ * - `noStorage`: neither IndexedDB nor localStorage can be used, so nothing is kept between visits.
+ * IndexedDB that cannot be opened at all is not a failed read: writes then go to localStorage only, so that
+ * copy (or its absence) is the whole story.
+ */
+export type SaveProblem = 'none' | 'unreadable' | 'unknown' | 'noStorage';
+let problem: SaveProblem = 'none';
+export const saveProblem = (): SaveProblem => problem;
+/** True when the title should warn that a saved lineage could not be loaded. */
+export const saveReadFailed = (): boolean => problem === 'unreadable' || problem === 'unknown';
+
 export async function readSave(): Promise<SaveFile | null> {
-  const db = await openDb();
-  let raw: unknown = null;
-  if (db) {
-    raw = await new Promise((resolve) => {
-      const tx = db.transaction(STORE, 'readonly');
-      const req = tx.objectStore(STORE).get(KEY);
-      req.onsuccess = () => resolve(req.result ?? null);
-      req.onerror = () => resolve(null);
-    });
-  } else {
+  problem = 'none';
+  // Reading the global can itself throw (blocked site data in some browsers): treat that as no IndexedDB (review 5).
+  let hasDb = false;
+  try {
+    hasDb = typeof indexedDB !== 'undefined' && !!indexedDB;
+  } catch {
+    hasDb = false;
+  }
+  let opened = false;
+  // A failed read (undefined) is not "no save" (null): try once more before treating it as missing.
+  const readDb = async (): Promise<unknown> => {
+    if (!hasDb) return null;
+    const db = await openDb();
+    if (db) opened = true;
+    return db ? inStore(db, 'readonly', (st) => st.get(KEY)) : undefined;
+  };
+  let got = await readDb();
+  // Retry only a read that failed after the database opened: one that never opened has already waited out
+  // OPEN_TIMEOUT_MS, and a second wait doubled the blank page at boot and at every return to the title (review 5).
+  if (got === undefined && opened) got = await readDb();
+  const dbFailed = got === undefined && opened;
+  const dbMissing = got === undefined && !opened;
+  const fromDb: unknown = got ?? null;
+  // No IndexedDB, or a write fell back to localStorage: take whichever copy is newer.
+  let fromLs: unknown = null;
+  let lsBlocked = false;
+  try {
+    const s = localStorage.getItem(LS_KEY);
     try {
-      const s = localStorage.getItem(LS_KEY);
-      raw = s ? JSON.parse(s) : null;
+      fromLs = s ? JSON.parse(s) : null;
     } catch {
-      raw = null;
+      fromLs = { damaged: true };
+    }
+  } catch {
+    lsBlocked = true;
+  }
+  const at = (v: unknown) => String((v as { savedAt?: unknown } | null)?.savedAt ?? '');
+  // Newest first; if that copy can't be read (it fails to migrate), the other one still loads.
+  const copies = [fromDb, fromLs].filter((v) => !!v).sort((a, b) => (at(b) > at(a) ? 1 : at(b) < at(a) ? -1 : 0));
+  for (const raw of copies) {
+    try {
+      return migrate(raw);
+    } catch {
+      // try the older copy
     }
   }
-  if (!raw) return null;
-  try {
-    return migrate(raw);
-  } catch {
-    return null;
-  }
+  // A failed IndexedDB read says "reload to try again" even beside an unreadable localStorage copy (review 5: a
+  // damaged copy there made it "a newer version", though a reload may well read IndexedDB). The same holds when
+  // IndexedDB has held a save before and now won't open (`DB_HELD`): its copy may be the only one.
+  const heldBefore = dbMissing && lsFlag(DB_HELD);
+  if (dbFailed || (heldBefore && !copies.length)) problem = 'unreadable';
+  else if (copies.length) problem = 'unknown';
+  else if (lsBlocked && (dbMissing || !hasDb)) problem = 'noStorage';
+  return null;
 }
 
 export async function clearSave(): Promise<void> {
   const db = await openDb();
-  if (db) {
-    await new Promise<void>((resolve) => {
-      const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).delete(KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    });
-  }
+  if (db) await inStore(db, 'readwrite', (st) => st.delete(KEY));
+  setLsFlag(DB_HELD, false);
   try {
     localStorage.removeItem(LS_KEY);
   } catch {

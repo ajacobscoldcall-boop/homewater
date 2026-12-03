@@ -1,9 +1,14 @@
 name: CI
+# Actions minutes are free on the public repository and limited on the private one (owner decision 2 Dec, after the
+# private repo's monthly minutes ran out). So: on the public repository everything runs on every push; on the private
+# repository only on a pull request or when started by hand (Actions tab, CI, "Run workflow"). Skipped jobs use no minutes.
 on:
   push:
   pull_request:
+  workflow_dispatch:
 jobs:
   verify:
+    if: ${{ !github.event.repository.private || github.event_name != 'push' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,4 +26,54 @@ jobs:
         if: always()
         with:
           name: smoke-screenshots
+          path: tests/smoke/screenshots
+
+  # The same smoke suite in Firefox and WebKit (Safari's engine), after the Chromium job. It runs even
+  # when that job failed, so a Chromium-only failure doesn't hide what the other engines do.
+  # Browsers are cached by Playwright version; only their system libraries are installed each run.
+  browsers:
+    needs: verify
+    if: ${{ !cancelled() && (!github.event.repository.private || github.event_name != 'push') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Headless Firefox on Linux has no GL driver (no WebGL at all), so it runs headed in a virtual display.
+          - browser: firefox
+            display: xvfb-run -a
+            headed: --headed
+          - browser: webkit
+            display: ''
+            headed: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ steps.pw.outputs.version }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - if: steps.cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps ${{ matrix.browser }}
+      # Boots the game and plays each stage briefly, logging every step and the page console: if the
+      # browser hangs or crashes, this says where.
+      - run: ${{ matrix.display }} node scripts/browser-boot.mjs ${{ matrix.browser }} ${{ matrix.headed }}
+        timeout-minutes: 12
+      - run: ${{ matrix.display }} npx playwright test --project=${{ matrix.browser }} --trace off --reporter=list ${{ matrix.headed }}
+        timeout-minutes: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-screenshots-${{ matrix.browser }}
           path: tests/smoke/screenshots

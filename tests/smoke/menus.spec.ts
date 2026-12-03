@@ -33,17 +33,28 @@ test('title, settings tabs, first-run content and pause, by mouse, keys and game
       value: () => [{ id: 'Test pad', connected: true, mapping: 'standard', axes: pad.axes, buttons: pad.buttons.map((p) => ({ pressed: p, value: p ? 1 : 0 })) }],
     });
   });
+  // The pad is polled once a frame (menuNav.ts), and frames are slow under software GL on a CI runner: hold
+  // each press for one frame (seen once, never long enough to repeat) and each release for two, not a fixed time.
   const pad = async (i: number) => {
-    await page.evaluate((b) => ((window as unknown as { __pad: { buttons: boolean[] } }).__pad.buttons[b] = true), i);
-    await page.waitForTimeout(120);
-    await page.evaluate((b) => ((window as unknown as { __pad: { buttons: boolean[] } }).__pad.buttons[b] = false), i);
-    await page.waitForTimeout(120);
+    for (const down of [true, false]) {
+      await page.evaluate(
+        ([b, d]) =>
+          new Promise<void>((done) => {
+            (window as unknown as { __pad: { buttons: boolean[] } }).__pad.buttons[b as number] = d as boolean;
+            let n = 0;
+            const f = () => (++n >= (d ? 1 : 2) ? done() : requestAnimationFrame(f));
+            requestAnimationFrame(f);
+          }),
+        [i, down] as const,
+      );
+    }
   };
 
   await page.goto('./?quality=low');
   // The title: no save, so New lineage leads; no content warning or settings on the title itself.
+  await expect(page.locator('#btn-new')).toBeVisible();
   const items = await page.locator('#title .menu-item').evaluateAll((els) => els.map((e) => e.id));
-  expect(items).toEqual(['btn-new', 'btn-lineages', 'btn-journal', 'btn-settings', 'btn-about', 'btn-howto']);
+  expect(items).toEqual(['btn-new', 'btn-lineages', 'btn-challenge', 'btn-journal', 'btn-settings', 'btn-about', 'btn-howto']);
   await expect(page.locator('#title')).not.toContainText('Content warning');
   await expect(page.locator('#title [data-quality]')).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/menus-title.png` });
@@ -54,6 +65,7 @@ test('title, settings tabs, first-run content and pause, by mouse, keys and game
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown'); // past Running dry
   expect(await focused(page)).toBe('btn-settings');
   await page.keyboard.press('Enter');
   await expect(page.locator('#settings')).toBeVisible();

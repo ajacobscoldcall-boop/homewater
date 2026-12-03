@@ -71,6 +71,19 @@ export const CAMERA = {
     chase: { pos: { x: -0.12, y: 0.5, z: 1.2 }, look: { x: 0.04, y: 0, z: -0.05 } },
     high: { pos: { x: 0.35, y: 1.05, z: 0.75 }, look: { x: 0, y: -0.05, z: 0 } },
   },
+  /**
+   * Egg stage, a sculpin within `far` units of the alevin (fully from `near`): the camera eases (rate `ease`) to a
+   * view `back` units beyond the fish on the side away from the sculpin, `up` above it, looking `lookShare` of the
+   * way toward the sculpin (at height `lookY`), so both are framed and the sculpin is seen whole (fresh look).
+   */
+  eggSculpin: { far: 6, near: 3, ease: 2.5, back: 2.0, up: 1.3, lookShare: 0.4, lookY: -0.05 },
   /** The startle (render): when a threat first warns or strikes, the fish flinches away, quick and short. */
   startle: { length: 0.45, yaw: 0.35, roll: 0.5, tail: 0.09 },
 } as const;
+
+/**
+ * Swaying plants (weed beds, sedge) between the camera and the fish fade out by dither (fresh look): within
+ * `outer` rad of the line to the fish (wholly within `inner`), nearer than the fish; and any plant nearer the lens
+ * than `gone` × the camera's distance to the fish, fading back by `full` ×. Plants beside and behind stay.
+ */
+export const PLANT_NEAR = { outer: 0.32, inner: 0.2, gone: 0.3, full: 0.55 } as const;

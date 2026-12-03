@@ -3,7 +3,8 @@
  * rigid meshes built by the env builders (src/render/env/). Terrain is left
  * out (the camera tests the scenery's ground function for that), and so are
  * swaying plants (passing through a weed is fine), transparent decals and
- * anything drawn without depth.
+ * anything drawn without depth, unless flagged `userData.cameraSolid` (a see-through grille the camera must
+ * not pass: the intake screen in "Running dry").
  *
  * One ray per frame, only against meshes whose bounds come near the camera's
  * boom, so it stays cheap on Low.
@@ -44,7 +45,7 @@ export class SceneryProbe {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh || o.userData.terrain || o.userData.cameraPass) return;
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      if (mats.some(soft)) return;
+      if (!o.userData.cameraSolid && mats.some(soft)) return;
       // Skip anything not lying in world space at a fixed spot (the dome follows the camera).
       if (!o.frustumCulled) return;
       if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();

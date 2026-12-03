@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import type { EntityKind } from '../../sim/types';
 import type { World } from '../../sim/world';
 import { buildCoast } from './coast';
+import { buildDryCreek } from './dryCreek';
 import { buildGrounds } from './grounds';
 import { FogCull, type Detail } from './kit';
 import { buildLake } from './lake';
@@ -63,6 +64,9 @@ export function buildEnvironment(w: World, opts: EnvOptions): EnvScene {
       break;
     case 'bayCreek':
       parts = buildCoast(w, opts.detail);
+      break;
+    case 'dryCreek':
+      parts = buildDryCreek(w, opts.detail);
       break;
     default:
       parts = buildGrounds(w, opts.detail);

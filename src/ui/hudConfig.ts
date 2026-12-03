@@ -14,10 +14,20 @@ export const VITALS = {
   burn: { warnSeconds: 75, criticalSeconds: 30, rateFollow: 0.35, minWatch: 3 },
   /** Energy (or yolk, or strength) ring: amber below `low`. */
   energy: { low: 0.3, critical: 0.15 },
-  /** Egg stage: oxygen and strength rings show while either is below `showBelow`; oxygen is amber below `low` (red below alevin.o2Low). */
-  oxygen: { showBelow: 0.97, low: 0.7 },
+  /**
+   * Egg stage: oxygen and strength rings show once either falls below `showBelow` and hide only when both are back
+   * above `hideAbove` (so they don't flicker); oxygen is amber below `low` (red below alevin.o2Low).
+   */
+  oxygen: { showBelow: 0.97, hideAbove: 0.995, low: 0.7 },
+  /** The falls' leap ring stays (at its last value) this long after the reading stops, e.g. while the fish is in the air (s). */
+  leap: { linger: 1.5 },
   /** The water chip shows from this many °C below the heat-stress temperature, or with any heat stress or low oxygen. */
   water: { showBelow: 1.5, stressShown: 0.02 },
+  /**
+   * "Running dry": the water ring is full at full water and empty `range` units lower; it reads falling or rising
+   * when the level moves faster than `trendShown` u/s; the heat ring shows above `heatShown` stress.
+   */
+  dry: { range: 1.1, trendShown: 0.01, heatShown: 0.12 },
   /**
    * The smolt run's estuary: the "salt ready" ring shows from `ringFrom` and the water chip from `chipFrom`
    * (fractions into the estuary; negative is upstream of it, at the river mouth); salinity above `seaAbove`
@@ -30,3 +40,11 @@ export const VITALS = {
 
 /** Documentary view's edge shadow: how dark it gets for a warning and for an attack (0..1). */
 export const EDGE_SHADOW = { warn: 0.45, hot: 0.8 } as const;
+
+/**
+ * Where an off-screen threat's arrow is pinned (fresh look): half-widths of the box round the screen's centre,
+ * as shares of the screen. Narrower at the bottom and top than at the sides, so arrows sit above the caption
+ * box and the key hints at the bottom and below the Field guide box's top rows, never on them. Arrows closer
+ * than `gap` (share of the screen) to one already placed step along the edge.
+ */
+export const MARKER_EDGE = { side: 0.44, top: 0.36, bottom: 0.28, gap: 0.07 } as const;

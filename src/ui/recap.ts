@@ -58,9 +58,24 @@ export function recapPanel(i: RecapInput): HTMLElement {
     'div',
     { class: 'panel wide recap', id: 'recap' },
     h('p', { class: 'label' }, `Generation ${rec.generation} · ${rec.name}`),
-    h('h2', {}, `${r ? r.relativeFitness.toFixed(2) : '0'}× an average spawner`),
+    h('h2', {}, rec.spawned ? `${rec.name} spawned` : `${rec.name} did not spawn`),
+    h('p', { class: 'recap-outcome', id: 'recap-outcome' }, outcomeLine(rec.sex, r)),
     pages.root,
   );
+}
+
+/**
+ * The recap's headline, in plain words (fresh look: a bare "0.04× an average spawner" led the screen after a
+ * whole life with no word of what it meant). Eggs first, then the young left against an average fish of the same sex.
+ */
+export function outcomeLine(sex: 'F' | 'M', r: { eggs: number; relativeFitness: number } | null | undefined): string {
+  if (!r) return 'No eggs this time.';
+  const eggs = `${r.eggs.toLocaleString('en')} eggs ${sex === 'F' ? 'laid' : 'fertilized'}`;
+  const f = r.relativeFitness;
+  // Each sex is measured against its own average (spawn.meanEggShare for females, spawn.meanMaleShare for males).
+  const avg = sex === 'F' ? 'an average female' : 'an average male';
+  const words = f >= 1.25 ? `more young than ${avg}` : f >= 0.8 ? `about as many young as ${avg}` : f >= 0.3 ? `fewer young than ${avg}` : `far fewer young than ${avg}`;
+  return `${eggs}. Young left in the gravel: ${words} (${f.toFixed(2)}×). Your life says why.`;
 }
 
 // ---------- Your life ----------
@@ -173,9 +188,26 @@ function kidCard(i: RecapInput, k: FishIdentity, n: number, suggested: string | 
     if (url) img.src = url;
     else img.classList.add('none');
   });
+  // Screen readers: a short name ("Choose Tundra, female") and the traits and fit as its description.
+  const sexWord = k.sex === 'F' ? 'female' : 'male';
+  const describe = [
+    ...shownTraits(k.sex).map((t) => `${TRAIT_LABELS[t][0]}: ${barWords(t, traitScore(i.p, k.bv, k.habitat, t))}.`),
+    caption(fit.line) ?? '',
+    suggested && suggested !== fit.line ? `Why: ${caption(suggested) ?? ''}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return h(
     'button',
-    { class: `choice kid-card${suggested ? ' suggested' : ''}`, 'data-offspring': String(n), type: 'button', onclick: () => i.onChoose(k) },
+    {
+      class: `choice kid-card${suggested ? ' suggested' : ''}`,
+      'data-offspring': String(n),
+      type: 'button',
+      'aria-label': `Choose ${k.name}, ${sexWord}${suggested ? ', suggested for the coming year' : ''}`,
+      'aria-describedby': `kid-desc-${n}`,
+      onclick: () => i.onChoose(k),
+    },
+    h('span', { class: 'sr-only', id: `kid-desc-${n}` }, describe),
     suggested ? h('span', { class: 'badge', id: 'suggested-badge' }, 'Suggested for the coming year') : null,
     h('span', { class: 'kid-head' }, h('b', {}, k.name), h('span', {}, sexSymbol(k.sex))),
     h('span', { class: 'kid-frame' }, img),

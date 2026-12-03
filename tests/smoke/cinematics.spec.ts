@@ -26,9 +26,9 @@ test('a cinematic moment plays once, a key skips it, and the setting turns it of
   await expect.poll(() => active(page)).toBe('lakeFirstLook');
   await expect(page.locator('#cinema-bars')).toBeAttached();
   await page.screenshot({ path: `${SHOTS}/30-cinematic.png` });
-  // Any key ends it (a short blend back).
+  // Any key ends it (a short blend back, timed in rendered frames: slow under software GL on a CI runner).
   await page.keyboard.press('KeyK');
-  await expect.poll(() => active(page), { timeout: 3000 }).toBeNull();
+  await expect.poll(() => active(page), { timeout: 15_000 }).toBeNull();
 
   // Not again for the same fish: back to the lake start.
   await page.evaluate(() => (window.__hw!.app as unknown as { debugJump(i: number): void }).debugJump(1));

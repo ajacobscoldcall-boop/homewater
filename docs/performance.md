@@ -397,3 +397,271 @@ before (the starting commit, built with `--dir`) and after, three runs each:
 
 Low is no slower: same draw calls, about a third fewer triangles and lower GPU time;
 frame rates are within the usual software-GL noise.
+
+## After the Track 2-4 round (2026-11-28)
+
+The round merged weather and the world above, the falls rework, warm-year realism, egg threats,
+the ocean journey, the changing river, science integrity and the sound pass. Measured with
+`scripts/perf.mjs` under SwiftShader at 1280×720, the build from before the round (`d602f3d`,
+built with `--dir`) against this one, run alternately: four runs of every stage on Low and
+Medium, plus four of each special case. `perf.mjs` gained two options for this:
+`--egg=silt` (the egg stage with the silt settled round the nest) and `--ocean=<marker>`
+(the ocean at a later season: 2 the first winter far out, 4 a later summer). Each run founds
+a new random lineage, so the home river, the year and the weather differ between runs; the
+**GPU ms** per frame (median of the runs) is the steadier number, frame rates swing 2× here.
+
+| Low, GPU ms (fps) | Egg | Fry | Smolt | Ocean | Return | Spawning |
+|---|---|---|---|---|---|---|
+| before the round | 16 (53) | 19 (21) | 16 (19) | 15 (20) | 17.5 (22) | 21 (20) |
+| after the round | 15.5 (48) | 19 (20) | 16 (25) | 9 (32) | **24 (18)** | 21 (18) |
+| after the fix below | | | | | 18 (26) | |
+
+| Medium, GPU ms (fps) | Egg | Fry | Smolt | Ocean | Return | Spawning |
+|---|---|---|---|---|---|---|
+| before the round | 50 (18) | 90 (6.7) | 59 (8.2) | 31 (14) | 61 (8.4) | 84 (4.7) |
+| after the round | 48.5 (17) | 85 (7.1) | 59.5 (8.8) | 24 (20) | 66 (7.8) | 80.5 (6.5) |
+| after the fix below | | | | | 54 (9.0) | |
+
+Special cases (GPU ms on Low / Medium):
+
+| Case | Before the round | After the round | After the fix |
+|---|---|---|---|
+| Egg, silt settled (`--egg=silt`) | (no silt) 16 / 50 | 18.5 / 57.5 | same |
+| Ocean, first winter far out (`--ocean=2`) | (no seasons) 15 / 31 | 10 / 20 | same |
+| Ocean, a later summer (`--ocean=4`) | (no seasons) 15 / 31 | 11.5 / 23 | same |
+| Return in the lake (`--lake`) | 18.5 / 63.5 | **22 / 70.5** | 19 / 61 |
+| Grounds in a big run (`--run=2.4`) | 23 / 83 | 24 / 84 | same |
+| Rain (`--weather=rain`): fry, return, grounds | (no weather) 19, 17.5, 21 | 18.5, **22**, 21 | return 18 |
+
+**What got slower, and the fix.** Only the return, by about a third on Low, at sea and in the lake.
+An A/B script that hides one part of the scene at a time in the same frame (same lineage, seeded)
+found it in the water surface: 2.4 ms a frame before the round, 8.4 after, whatever the weather.
+The surface tested every one of its 14 "bodies above the water" slots (two bears, two gillnet
+skiffs with two crew each) for the shadow they cast on the surface, at every pixel, in a loop
+that stops at the number in use. Software GL can't unroll such a loop, so each pass indexed the
+uniform array at run time, and at the start of the return all 14 slots are in use (the skiffs are
+there, and the two nearest bears are tracked however far off). The shadow now comes only from the
+four bodies big enough to cast one you can see (each bear's torso, each skiff's hull), at fixed
+slots (`SHADOW_CAPSULES` in `above.ts`), so the shader indexes constants: the surface is back to
+2.2 ms. Silhouettes seen through Snell's window still test every slot (only the window's pixels
+pay for that). The look on High is unchanged: `docs/gallery/browsers-shadow-before-after.png`
+(left the weather round's own shot, right now; the water's tint differs only by the year).
+
+**Left as it is.** The egg stage while silt is settled is about 16% slower on Low than the egg
+stage before the round (18.5 against 16 ms; the egg without silt is level). The cost is the
+translucent silt layer over the bed (about 4 ms when it fills the view) and the thicker fog,
+which are the visible point of the event; it lasts about half a minute and the stage stays above
+40 fps on Low here. The ocean is faster than before in every season (fewer krill drawn at once).
+Draw calls changed by at most a few anywhere.
+
+## After the second wave (2026-11-28)
+
+The goal: Low and Medium at least as fast as before the round's merges. Since the numbers above
+merged the fresh look (the you-glow round the player's fish, plants that dither out near the camera,
+the crowd's look), then pacing (seabirds overhead, passing sockeye schools and nearer bait balls at
+sea, the lake wait's faster water clock, the fry's moonlit nights), bug hunt 5 (the idle flash
+hidden) and the refilmed media. Three builds were measured in turn with `scripts/perf-rounds.mjs`
+(which runs `perf.mjs` over each build, round after round, and prints medians), SwiftShader at
+1280×720, three rounds of every stage and case:
+
+- **last measured**: `8669f3b`, where the numbers above were taken (title backdrop and touch already in);
+- **before the round**: `edf9928`, the commit the brief names (the fresh look in, pacing not);
+- **after**: this round's head, before the fixes below (`fe2023e`).
+
+Each `perf.mjs` run founds a new random lineage, so the river, year and weather differ between runs;
+frame rates swing 2× here (the same build gave 16 to 45 fps on Low in the ocean), so the **GPU ms**
+per frame is the number to read. New measuring options: `perf.mjs --fry=night` (the lake at night, the
+moonlit fry and rising plankton), `perf-rounds.mjs` (`stage:<name>` for more runs of one stage).
+
+| Low, GPU ms (fps) | Egg | Fry | Smolt | Ocean | Return | Spawning |
+|---|---|---|---|---|---|---|
+| last measured | 16 (38) | 24 (20) | 19 (20) | 10 (19) | 22 (11.5) | 21 (17) |
+| before the round | 16 (38) | 23 (10) | 17 (14) | 9 (29) | 24 (13) | 24 (13) |
+| after the round | 20 (35.5) | 25 (12) | 18 (16) | 9 (21) | 22 (18) | 25 (16) |
+| five more runs, before / after | 18 / 19 | | | 9 / 8 | | 28 / 28 |
+
+| Medium, GPU ms (fps) | Egg | Fry | Smolt | Ocean | Return | Spawning |
+|---|---|---|---|---|---|---|
+| last measured | 63 (14) | 94 (5.6) | 76 (5.7) | 26 (12) · 16 dc | 75 (6.0) | 84 (5.3) |
+| before the round | 56 (13) | 95 (5.6) | 81 (6.1) | 32 (13) · 16 dc | 90 (5.2) | 82 (6.0) |
+| after the round | 52 (14) | 98 (4.4) | 73 (7.0) | 27 (13) · **28 dc** | 79 (7.3) | 89 (6.7) |
+| five more runs, before / after / after the fix | 61 / 65 | | | 24 / **32** / 26 · 16 / 21 / 19 dc | | 92 / 81 |
+
+Special cases, GPU ms on Low / Medium (last measured, before the round, after):
+
+| Case | Last measured | Before the round | After the round |
+|---|---|---|---|
+| Egg, silt settled (`--egg=silt`) | 24 / 68 | 23 / 71 | 20 / 74 |
+| Ocean, first winter far out (`--ocean=2`) | 10 / 21 | 10 / 26 | 13 / 23 |
+| Ocean, a later summer (`--ocean=4`) | 15 / 31 | 14 / 31 | 13 / 27 (after the fix: 14 / 24) |
+| Return in the lake (`--lake`) | 21 / 69 | 24 / 77 | 21 / 77 |
+| Grounds in a big run (`--run=2.4`) | 30 / 109 | 29 / 88 | 30 / 91 |
+| Rain: fry, return, grounds, Low | 25, 23, 26 | 23, 21, 22 | 24, 21, 30 |
+| Rain: fry, return, grounds, Medium | 109, 70, 83 | 120, 64, 99 | 104, 83, 92 |
+| Fry at night (`--fry=night`) | 23 / 88 | 24 / 100 | 20.5 / 91 |
+
+The title backdrop (`tests/smoke/title-perf.mjs`, creek, river, beach, lake, sea), last measured
+against now: Low 51, 47, 44, 48, 58 fps against 51, 46, 50, 47, 60 (10 to 21 ms GPU both); Medium
+16, 15, 16, 15, 25 against 15, 15, 13, 15, 23 (30 to 64 ms GPU both). Level; still faster than any stage.
+
+**What got slower, and the fix.** Only the ocean on Medium, by draw calls (16 to 28-36) and about a
+quarter in GPU time in five paired runs (24 to 32 ms). Everything else is level within the noise: the
+egg's and the grounds' first-round gaps on Low closed in five more runs each (18 / 19 and 28 / 28 ms),
+and the ocean on Low pooled over ten runs per build is 28.2 fps before and 28.6 after. Hiding parts of
+the ocean's scene one at a time in the same frame (`scripts/perf-layers.mjs`, now with `--repeat` for
+medians) showed the seabirds overhead: each gull is the full five-draw model (body and four wing
+pieces), four on Medium and six on High, while their pixels cost little (the whole flock about 0.2 ms
+on Medium). A resting bird's pose never changes, so `oceanLife.ts` now bakes the gull once in its float
+pose into one geometry (`floatingGull`, mirrored parts' winding reversed so the double-sided shading
+matches) and draws every bird as one instance of one mesh: one draw call for the flock. The look is the
+same on every preset (`docs/gallery/perf2-seabirds-before-after.png`, left before, right after; a
+different lineage, so the birds sit elsewhere); `tests/unit/oceanBirds.test.ts` checks the baked bird
+has every triangle, the same bounds and the same facing as the posed model. After it the ocean on
+Medium is 26 ms and 19 draw calls (the rest are the passing sockeye school's one instanced draw and the
+nearer bait balls, which cost nothing measurable).
+
+**Memory over minutes of play.** `scripts/memwatch.mjs` has the balance bot play one stage for minutes
+in real time (a dead fish carries on as a sibling, a finished stage starts again) and samples the
+renderer and GPU processes' resident memory from `/proc`, the JS heap, three.js's geometry, texture and
+program counts, the DOM's size and the frames since the last sample. Three minutes of each stage on Low
+and on Medium, this round's build:
+
+- **Nothing in the game grows.** The JS heap stays at 15 to 29 MB, geometries, textures and shader
+  programs stay level (a few geometries come and go with animals), the DOM holds 80 to 130 nodes. The
+  GPU process stays at 140 to 215 MB.
+- **The renderer process grows, then mostly levels off.** On Low it rose 200 to 600 MB in the first one to
+  two minutes of each stage and then held (egg about 700 MB, fry 420, ocean 500, return 540, spawning
+  900-1,100), on Medium likewise. Watched for 15 minutes the ocean kept creeping up, about 15 to 20 MB a
+  minute and slowing, to about 800 MB. Bug hunt 5's flash grew it about 85 MB a minute, without end.
+- **What drives it:** see "Overlay memory" below: it was the edge flash's animated blur (fixed), with a
+  headless-only pointer-lock flood on top (the tools no longer take pointer lock). The paragraph that was here
+  put it down to the overlays being repainted in general; hiding parts one at a time could not separate them
+  because the flash's box-shadow and the flood were both in every run.
+- **Frame spikes:** under SwiftShader with the bot playing, 5 to 25% of frames took over 100 ms (worst
+  0.8 to 3 s, mostly the first time an animal appears and its shaders compile, as noted under Still weak).
+  No new kind of spike.
+
+### Overlay memory (wave four)
+
+**Result.** The renderer's memory now holds level. Every stage after 2.5 minutes of bot play on Low: egg 232 MB,
+fry 240, smolt 263, ocean 233, return 256, spawning 254, rising 0 to 13 MB a minute (before: egg about 700,
+ocean 500, return 540, spawning 900-1,100 MB after the same time). Fifteen minutes of the ocean: 233 to 258 MB,
+2 MB a minute, peak 268, and 198 MB after a forced garbage collection (before: about 800 MB, rising 16 to 22 MB a
+minute). Under software rendering only; nothing the player sees changed.
+
+**There were two causes, and neither was the overlays in general.**
+
+1. **The edge flash's animated blur (the creep; fixed).** `#flash` faded in and out by transitioning its
+   `box-shadow`: a full-screen inset shadow blurred over 110 to 140 px, whose blur, spread and colour changed
+   every frame of the quarter-second fade. With software raster (SwiftShader, and any browser without GPU
+   raster), each new full-screen blur mask was kept in the renderer's Skia resource cache, which grew in steps
+   of about 80 MB (a few warnings or near misses each) and in five minutes reached 280 to 460 MB. A memory-infra dump split the
+   growth by allocator: `skia/sk_resource_cache` went 58 to 265 MB in five minutes while everything else stayed
+   level. Switched off one at a time for five minutes each: all shadows and filters off held flat at 231 MB;
+   only text shadows off, or only the rings' drop-shadow off, still grew like the baseline (586 and 605 MB);
+   text shadows and the ring filter both off, box-shadows left on, grew fastest (624 MB, cache to 389 MB).
+   **Fix:** each kind of flash (warning, opening, hit) now has one fixed shadow (`data-kind`), and class `lit`
+   fades only its opacity, which the compositor does without repainting: the blur is painted once per kind.
+   Same colours, sizes and timings; the only difference is that the blur no longer grows from 120 to 140 px
+   during the fade-in, which is not visible (`docs/gallery/memory-flash-before-after.png`, each kind and
+   reduced motion at full strength, left before, right after). Reduced motion keeps its softer shadows.
+2. **A pointer-lock flood in headless Chromium (a test artefact; the tools now avoid it).** The game takes
+   pointer lock when Play is pressed. In headless Chromium a locked pointer makes the browser send the page
+   synthetic mouse moves without end: in 18 seconds of the ocean the page saw 1,617 pointermove events
+   carrying 8.6 million coalesced events (about 5,000 each), the browser's main thread ran about 140,000 tasks
+   a second and the renderer's compositor about 100,000 input events a second. Each event is an object on
+   Blink's garbage-collected heap, so that heap (`blink_gc`) rose by up to 384 MB between collections (20 MB
+   after a forced one). It also took the CPU: the bot's ocean ran at about 20 fps locked and 47 to 50 fps
+   unlocked on the same build. Headed Chromium under a virtual display, with the pointer really locked, saw 6
+   mouse moves in the same time, so a player's browser does not do this. `memwatch.mjs`, `memprobe.mjs` and
+   `frametrace.mjs` now make `requestPointerLock` do nothing unless given `--lock`. With `--lock` the fixed
+   build still grows under the flood (five minutes, two runs side by side: ocean 494 to 713 MB, spawning 408
+   to 691, at 2 to 4 fps), because the garbage comes faster than Blink collects it; it is garbage, not a leak
+   (a forced collection took that heap from 384 to 20 MB and the renderer from 741 to 472 MB). Since no
+   player's browser floods like this, it was left there.
+
+**The egg stage and the vignette.** Bug hunt 6 (docs/bughunt6.md, finding 8) measured the egg growing about
+160 MB a minute, still 97 with `#hud` hidden and 2 with `#vignette` and `#flash` hidden (both are siblings of
+`#hud`), and suspected the vignette, whose opacity HudView changes most frames in the egg (oxygen, strength,
+the sculpin's notice). Measured here, three minutes of the egg on Low, builds side by side:
+
+| Egg, renderer MB, 1 → 3 min | pointer locked | not locked |
+|---|---|---|
+| before both fixes | 637 → 699 | 583 → 685 |
+| flash fix only | 237 → 236 | 240 → 235 |
+| flash fix and vignette layer | 233 → 229 | 236 → 228 |
+
+So the egg's growth was the flash too (its warnings come often there: the pocket, the sculpin, silt).
+The vignette made no measurable difference, but it was still repainted, full screen, at every opacity
+change, so it now has a compositor layer of its own (`will-change: opacity`: an opacity change is then a
+compositing step, not a repaint) and HudView writes its opacity only in hundredths (`screens/play.ts`; each
+write also restarted its 0.4 s fade). Same look. `overlayPaint.test.ts` checks the layer.
+
+**Not the cause:** threat markers and their pulse, the caption box, the rings' SVG, the ocean map, the guide
+box, transforms on markers, `will-change` (none in the HUD), `backdrop-filter` (none). In the ocean the HUD
+writes almost nothing per frame (counted by wrapping every DOM and style setter: two class toggles, one
+`hidden` write and one `getElementById` a frame, all unchanged values), and a 4-second trace of a quiet stretch
+had no style recalculation or paint at all. The rings' drop-shadow and the text shadows are repainted when
+their content changes, but those blurs are small and repeat, so the cache holds them.
+
+**Method and noise.** All runs headless Chromium with SwiftShader, Low, 1280 × 720, the skilled balance bot
+playing through Intent in real time (`scripts/memwatch.mjs`). Pairs to be compared ran at the same time on
+two ports (same CPU load). Two builds side by side, five minutes of the ocean, twice:
+
+| 5 min of the ocean, no pointer lock | renderer MB, 1 min → 5 min (per min) | Skia cache, 1 → 5 min |
+|---|---|---|
+| before, run 1 | 343 → 609 (+65) | 113 → 345 MB |
+| after, run 1 | 229 → 271 (+10) | 1.4 → 1.4 MB |
+| before, run 2 | 315 → 728 (+101) | 86 → 463 MB |
+| after, run 2 | 228 → 233 (+1) | 1.4 → 1.4 MB |
+
+Noise: the same build and settings differed by 100 to 150 MB at five minutes between runs (580 and 728 before
+the fix), because the cache grows in steps at warnings, and when those come depends on the bot's route. A
+rate measured over less than three minutes says little. Growth per minute from `memwatch.mjs` is from the
+second sample to the last, so the first minute's start-up (shaders, textures) is left out.
+
+**Tools.** `scripts/memdump.mjs` takes a Chromium memory-infra dump through CDP and splits each process's
+memory by allocator (malloc, partition_alloc, blink_gc, v8, cc tiles, skia, discardable, …);
+`memwatch.mjs --dumps` takes one with every sample and prints the change per allocator, `--gc-end` forces a
+full collection at the end and dumps again (garbage not yet collected against memory still held).
+`scripts/memprobe.mjs` measures Blink-heap growth per frame with parts of the frame switched off in one page,
+A/B/A/B (`--variants=none,noRender,noHud,noAudio,noFrame+mute+noPads`, `--lock`); between collections it is very
+noisy (a factor of 3 between windows), so it is only good for finding a flood like the one above.
+`scripts/frametrace.mjs` records a short DevTools trace and prints the tasks per thread, the timeline events
+per frame, style and paint invalidations, and the mouse and pointer events the page saw (`--lock`, `--headed`
+under `xvfb-run`). `tests/smoke/flash-shots.mjs` takes the before and after shots of the flash.
+
+**Guards.** `tests/unit/overlayPaint.test.ts` fails if any CSS transition names a shadow, a filter or `all`, if
+a keyframe animates a blurred shadow or filter, or if the lit flash sets a shadow of its own;
+`tests/smoke/memory.spec.ts` checks in the browser that the flash shows for each kind with its own shadow,
+keeps that shadow while it fades out, and is hidden when idle.
+
+**Left open.** Every number on this page measured with `scripts/perf.mjs`, `perf-layers.mjs` and
+`profile.mjs` was taken with the pointer locked, so with the flood eating CPU in the background: headless
+frame rates there are pessimistic, by up to half in the ocean with the bot playing (perf.mjs moves no mouse,
+and how much the idle flood costs there was not measured). Those scripts are outside this stream; adding the
+same one-line `requestPointerLock` stub would make later numbers truer but not comparable with the tables
+above, so it is the coordinator's call.
+
+## Headless fps without the pointer-lock flood (Sat 28 Nov)
+
+`perf.mjs`, `perf-layers.mjs` and `profile.mjs` now stub `requestPointerLock` as `memwatch.mjs` does (pass `--lock` for the old behaviour). Headless Chromium floods a page holding pointer lock with synthetic mouse moves ("Overlay memory" above), so every headless fps figure in the tables above this section was measured under that flood and is low. Same build, Low, three stages, stubbed against `--lock`:
+
+| Stage | Stubbed | `--lock` (as before) |
+|---|---|---|
+| fry | 31.6 fps, 24 ms GPU | 13.7 fps, 25 ms GPU |
+| ocean | 57.2 fps, 13 ms GPU | 38.0 fps, 9 ms GPU |
+| return | 31.1 fps, 27 ms GPU | 16.2 fps, 34 ms GPU |
+
+Frame rates are 1.5-2.3x higher; GPU time per frame is in the same range (draw calls and triangles differ between runs as the scene moves). Compare older tables by GPU ms, or rerun them with `--lock`. One run each; not repeated.
+
+## Running dry: the main game's speed before and after (Sat 28 Nov)
+
+The challenge changed shared render code (the water surface shader's above-water boxes and plume, `uSurf` for caustics, a wet-band option in the scenery material), so every stage was measured before (`d1e9bd8^1`) and after with `scripts/perf-rounds.mjs` (pointer lock stubbed). Two rounds of every stage on Low and Medium were level within the noise except the return's GPU time, about 10% higher in three of four readings; four further rounds of the return and the lake settled it:
+
+| Case | Low before | Low after | Medium before | Medium after |
+|---|---|---|---|---|
+| return | 25.0 ms (32.4 fps) | 23.0 ms (34.1 fps) | 88.5 ms (10.2 fps) | 87.0 ms (10.6 fps) |
+| lake | 24.0 ms (29.7 fps) | 25.5 ms (31.3 fps) | 86.0 ms (10.3 fps) | 87.0 ms (9.8 fps) |
+
+GPU ms per frame, medians of four runs. No slowdown. The challenge itself was not measured on its own.

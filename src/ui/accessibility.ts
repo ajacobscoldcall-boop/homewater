@@ -11,6 +11,8 @@ import type { CameraView } from '../render/cameraConfig';
 
 export type CaptionSize = 'normal' | 'large' | 'largest';
 export type PressMode = 'hold' | 'toggle';
+/** On-screen touch controls: shown on a touch device (Auto), always, or never (Controls page; src/input/touchMode.ts). */
+export type TouchSetting = 'auto' | 'on' | 'off';
 
 export interface AccessOptions {
   captionSize: CaptionSize;
@@ -40,6 +42,8 @@ export interface AccessOptions {
   documentaryView: boolean;
   /** The Field guide's step-by-step guide on a first life (Settings, Gameplay). On by default. */
   guidance: boolean;
+  /** On-screen touch controls (Controls page): Auto shows them once the device is known to be touch. */
+  touchControls: TouchSetting;
 }
 
 /** Mouse sensitivity steps on the Controls page. */
@@ -64,7 +68,7 @@ function systemReducedMotion(): boolean {
 }
 
 export function defaultAccess(): AccessOptions {
-  return { captionSize: 'normal', captionBg: CAPTION_BG.default, highContrast: false, colourBlind: false, reducedMotion: systemReducedMotion(), gameSpeed: 1, forwardMode: 'hold', burstMode: 'hold', cinematics: true, mouseSensitivity: 1, invertY: false, cameraView: 'chase', documentaryView: false, guidance: true };
+  return { captionSize: 'normal', captionBg: CAPTION_BG.default, highContrast: false, colourBlind: false, reducedMotion: systemReducedMotion(), gameSpeed: 1, forwardMode: 'hold', burstMode: 'hold', cinematics: true, mouseSensitivity: 1, invertY: false, cameraView: 'chase', documentaryView: false, guidance: true, touchControls: 'auto' };
 }
 
 /** Rebuild options from stored data; anything malformed falls back to the default. */
@@ -88,6 +92,7 @@ export function parseAccess(raw: unknown): AccessOptions {
     cameraView: s.cameraView === 'high' ? 'high' : 'chase',
     documentaryView: s.documentaryView === true,
     guidance: s.guidance !== false,
+    touchControls: s.touchControls === 'on' || s.touchControls === 'off' ? s.touchControls : 'auto',
   };
 }
 
@@ -187,11 +192,11 @@ export function accessPanel(back: () => void): HTMLElement {
         ].map(([cls, label]) => h('div', { class: `threat ${cls === 'warn' ? '' : cls}` }, h('div', { class: 'ring' }), h('span', {}, label))),
       );
       return [
-        h('p', { class: 'label' }, 'Captions'),
+        h('p', { class: 'label', role: 'heading', 'aria-level': '3' }, 'Captions'),
         choiceRow('Text size', (Object.keys(CAPTION_SIZES) as CaptionSize[]).map((k) => ({ value: k, label: CAPTION_SIZES[k].label })), o.captionSize, (v) => set({ captionSize: v }), 'captionSize'),
         h('label', { class: 'opt-row' }, h('span', { class: 'opt-label' }, 'Background'), bg),
         h('div', { class: 'caption', id: 'caption-sample' }, 'The current is working you loose. Face upstream and sink deeper into the gravel.'),
-        h('p', { class: 'label' }, 'Threat markers'),
+        h('p', { class: 'label', role: 'heading', 'aria-level': '3' }, 'Threat markers'),
         choiceRow('High contrast', onOff, o.highContrast ? 'on' : 'off', (v) => set({ highContrast: v === 'on' }), 'highContrast'),
         choiceRow('Colour-blind-safe colours', onOff, o.colourBlind ? 'on' : 'off', (v) => set({ colourBlind: v === 'on' }), 'colourBlind'),
         threatSample,
@@ -202,7 +207,7 @@ export function accessPanel(back: () => void): HTMLElement {
             ? 'Yellow rings warn, orange dashed rings mean an attack, and a blue square marks an opening.'
             : 'Amber rings warn, red rings mean an attack, and green marks an opening. Colour-blind-safe colours add shapes as well as colours.',
         ),
-        h('p', { class: 'label' }, 'Comfort'),
+        h('p', { class: 'label', role: 'heading', 'aria-level': '3' }, 'Comfort'),
         choiceRow('Reduced motion', onOff, o.reducedMotion ? 'on' : 'off', (v) => set({ reducedMotion: v === 'on' }), 'reducedMotion'),
         h('p', { class: 'muted small' }, 'Softer screen flashes and no pulsing or sliding on-screen markers.'),
         choiceRow('Game speed', GAME_SPEEDS.map((s) => ({ value: s, label: s === 1 ? 'Normal' : `${s}×` })), o.gameSpeed, (v) => set({ gameSpeed: v }), 'gameSpeed'),
@@ -223,7 +228,7 @@ export function gameplayPanel(back: () => void, extra: HTMLElement | null = null
     'gameplay-panel',
     'Gameplay',
     (set, o) => [
-      h('p', { class: 'label' }, 'Aids'),
+      h('p', { class: 'label', role: 'heading', 'aria-level': '3' }, 'Aids'),
       choiceRow('Documentary view', onOff, o.documentaryView ? 'on' : 'off', (v) => set({ documentaryView: v === 'on' }), 'documentaryView'),
       h(
         'p',
@@ -235,7 +240,7 @@ export function gameplayPanel(back: () => void, extra: HTMLElement | null = null
       choiceRow('Field guide steps', onOff, o.guidance ? 'on' : 'off', (v) => set({ guidance: v === 'on' }), 'guidance'),
       h('p', { class: 'muted small' }, 'On a first life at Field guide difficulty, short step-by-step goals teach each stage. Off: no steps, only the captions.'),
       extra,
-      h('p', { class: 'label' }, 'Camera'),
+      h('p', { class: 'label', role: 'heading', 'aria-level': '3' }, 'Camera'),
       choiceRow(
         'Camera view',
         [

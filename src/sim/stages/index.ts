@@ -7,7 +7,7 @@ import { returnStage } from './return';
 import { smoltStage } from './smolt';
 import { spawnStage } from './spawn';
 
-export type ArenaKind = 'gravel' | 'lake' | 'river' | 'ocean' | 'bayCreek' | 'spawnBed' | 'spawnRiver' | 'lakeBeach';
+export type ArenaKind = 'gravel' | 'lake' | 'river' | 'ocean' | 'bayCreek' | 'spawnBed' | 'spawnRiver' | 'lakeBeach' | 'dryCreek';
 
 export interface Box {
   min: Vec3;
@@ -34,6 +34,8 @@ export interface StageDef {
   step(w: World, intent: Intent, dt: number): void;
   /** Finish as a success (playtest tools and tests). */
   debugComplete(w: World): void;
+  /** Caption key for the stage's opening line (default `<stage>.intro`). */
+  intro?: string;
   /** Fill in plausible progress when a stage is skipped. */
   fillProgress?(w: World): void;
 }

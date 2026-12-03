@@ -21,12 +21,26 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 [hidden] { display: none !important; }
 
-#vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.85) 100%); opacity: 0; transition: opacity 0.4s; }
-#flash { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px 30px rgba(240, 179, 90, 0); transition: box-shadow 0.25s; }
-#flash.on { box-shadow: inset 0 0 140px 40px rgba(240, 179, 90, 0.55); }
-#flash.opening { box-shadow: inset 0 0 140px 40px rgba(143, 160, 74, 0.6); }
+/* The vignette and Documentary view's edge shadow are full-screen layers too: hidden whenever they are fully faded (class
+   `shown` from HudView while their opacity is above 0), for the same reason as the flash below (performance after the round:
+   left visible at opacity 0, threat markers moving over them grew the renderer's memory). */
+/* `will-change: opacity` gives the vignette a compositor layer of its own: in the egg stage its opacity changes almost every
+   frame (oxygen, strength, the sculpin's notice), and without its own layer each change repainted the full-screen gradient
+   (overlay-memory stream; bug hunt 6 measured the egg growing about 160 MB a minute with it shown). */
+#vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.85) 100%); opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; will-change: opacity; }
+#vignette.shown, #edge-shadow.shown { visibility: visible; transition-delay: 0s; }
+/* The edge flash (Messages.flash): `data-kind` picks the shadow, class `lit` shows it. Hidden when idle, after its fade: a
+   full-screen blurred inset shadow left visible (even transparent) is repainted under every moving HUD element, and in a
+   software-rasterised browser the renderer's memory grew until the tab crashed (bug hunt 5).
+   Each kind's shadow is fixed and only the opacity fades (overlay-memory stream): transitioning the box-shadow itself drew
+   a new full-screen blur every frame of the fade, and a software-rasterising browser kept each one in its Skia cache,
+   which was most of the renderer's memory creep (docs/performance.md, "Memory over minutes of play"). */
+#flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; box-shadow: inset 0 0 140px 40px rgba(var(--flash-warn), 0.55); }
+#flash.lit { opacity: 1; visibility: visible; transition-delay: 0s; }
+#flash[data-kind='opening'] { box-shadow: inset 0 0 140px 40px rgba(var(--flash-open), 0.6); }
 /* Feel pass: a near miss, a quick pale edge flash. */
-#flash.hit { box-shadow: inset 0 0 110px 26px rgba(235, 240, 245, 0.42); transition: box-shadow 0.06s; }
+#flash[data-kind='hit'] { box-shadow: inset 0 0 110px 26px rgba(235, 240, 245, 0.42); }
+#flash.lit[data-kind='hit'] { transition: opacity 0.06s; }
 
 #hud { position: absolute; inset: 0; pointer-events: none; }
 #hud-top { position: absolute; top: 16px; left: 16px; right: 16px; display: flex; justify-content: space-between; gap: 16px; }
@@ -68,13 +82,18 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 @keyframes vital-pulse { from { opacity: 1; } to { opacity: 0.45; } }
 #hud-water { font: 500 11px var(--f-mono); color: var(--warn); text-shadow: 0 1px 2px #000; padding: 2px 8px; border: 1px solid rgba(240, 179, 90, 0.5); border-radius: 10px; }
 /* Documentary view: a soft shadow at the edge toward a threat off screen (no labels, no arrows). */
-#edge-shadow { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.5s; background: radial-gradient(circle at var(--ex, 50%) var(--ey, 0%), rgba(2, 8, 12, 0.95) 0%, rgba(2, 8, 12, 0.55) 18%, transparent 42%); }
+#edge-shadow { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0s 0.5s; background: radial-gradient(circle at var(--ex, 50%) var(--ey, 0%), rgba(2, 8, 12, 0.95) 0%, rgba(2, 8, 12, 0.55) 18%, transparent 42%); }
 #hud-hint { position: absolute; bottom: 16px; right: 16px; font-family: var(--f-mono); font-size: 12px; color: var(--muted); text-shadow: 0 1px 2px #000; }
 
-#screen { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px 16px; overflow-y: auto; }
+#screen { position: absolute; inset: 0; display: grid; justify-items: center; align-items: start; padding: 24px 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+/* Centred with auto margins, so a panel taller than the window starts at the top and scrolls (place-items: center cut its top off). */
+#screen > * { margin-block: auto; }
 #screen:empty { display: none; }
 .panel { width: min(760px, 100%); background: rgba(10, 32, 38, 0.94); border: 1px solid var(--rule); border-radius: 8px; padding: clamp(20px, 4vw, 36px); display: grid; gap: 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45); }
 .panel.wide { width: min(980px, 100%); }
+/* A panel's main buttons stay in view while it scrolls (fresh look: the stage card's Begin and setup's Next sat
+   below the fold on laptop and phone screens). */
+.sticky-actions { position: sticky; bottom: -24px; z-index: 1; margin: -8px calc(-1 * clamp(20px, 4vw, 36px)) calc(-1 * clamp(20px, 4vw, 36px)); padding: 12px clamp(20px, 4vw, 36px) clamp(16px, 3vw, 28px); background: linear-gradient(to bottom, rgba(10, 32, 38, 0.6), rgba(10, 32, 38, 0.97) 35%); border-radius: 0 0 8px 8px; }
 .panel h1, .panel h2 { font-family: var(--f-display); margin: 0; line-height: 1; text-wrap: balance; }
 .panel h1 { font-size: clamp(48px, 9vw, 96px); font-weight: 800; letter-spacing: -0.035em; }
 .panel h1 span { color: var(--sockeye); }
@@ -94,6 +113,8 @@ button.choice[aria-pressed='true'] { border-color: var(--sockeye); box-shadow: i
 button.choice span { font-weight: 400; font-size: 13px; color: var(--muted); }
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 640px) { .grid3 { grid-template-columns: 1fr; } }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 520px) { .grid2 { grid-template-columns: 1fr; } }
 input[type='text'] { font: 500 18px var(--f-body); color: var(--fg); background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 9px 12px; width: min(280px, 100%); }
 .sliders { display: grid; gap: 8px; }
 .sound .volume { display: flex; gap: 10px; align-items: center; font-size: 14px; color: var(--muted); }
@@ -307,8 +328,6 @@ button.link:hover { background: none; color: #fff; }
 .threat { color: var(--threat-warn); }
 .threat.hot { color: var(--threat-hot); }
 .threat.opening { color: var(--threat-open); }
-#flash.on { box-shadow: inset 0 0 140px 40px rgba(var(--flash-warn), 0.55); }
-#flash.opening { box-shadow: inset 0 0 140px 40px rgba(var(--flash-open), 0.6); }
 #hud-captions { width: min(calc(440px * var(--caption-scale, 1)), calc(100% - 32px)); }
 
 /* Colour-blind-safe threat colours (Okabe-Ito yellow, vermillion, sky blue), plus shape cues. */
@@ -324,11 +343,12 @@ button.link:hover { background: none; color: #fff; }
 :root[data-threats='contrast'] .threat span { background: #000; color: currentColor; padding: 1px 6px; border-radius: 3px; border: 1px solid currentColor; }
 
 /* Reduced motion: softer flashes, no pulsing or sliding. */
-:root[data-motion='reduced'] #flash { transition: box-shadow 0.6s; }
-:root[data-motion='reduced'] #flash.on { box-shadow: inset 0 0 90px 12px rgba(var(--flash-warn), 0.3); }
-:root[data-motion='reduced'] #flash.opening { box-shadow: inset 0 0 90px 12px rgba(var(--flash-open), 0.35); }
-:root[data-motion='reduced'] #flash.hit { box-shadow: inset 0 0 80px 10px rgba(235, 240, 245, 0.25); }
-:root[data-motion='reduced'] #vignette { transition: opacity 1.2s; }
+:root[data-motion='reduced'] #flash { transition: opacity 0.6s, visibility 0s 0.6s; box-shadow: inset 0 0 90px 12px rgba(var(--flash-warn), 0.3); }
+:root[data-motion='reduced'] #flash.lit { transition: opacity 0.6s, visibility 0s 0s; }
+:root[data-motion='reduced'] #flash[data-kind='opening'] { box-shadow: inset 0 0 90px 12px rgba(var(--flash-open), 0.35); }
+:root[data-motion='reduced'] #flash[data-kind='hit'] { box-shadow: inset 0 0 80px 10px rgba(235, 240, 245, 0.25); }
+:root[data-motion='reduced'] #vignette { transition: opacity 1.2s, visibility 0s 1.2s; }
+:root[data-motion='reduced'] #vignette.shown { transition-delay: 0s; }
 :root[data-motion='reduced'] .threat .ring,
 :root[data-motion='reduced'] .vital.critical .arc,
 :root[data-motion='reduced'] .fade-line,
@@ -399,4 +419,18 @@ kbd { font: 500 12px var(--f-mono); background: var(--surface); border: 1px soli
 body.paused #screen { background: rgba(3, 12, 16, 0.62); }
 body.paused #hud-captions, body.paused #journal-toasts, body.paused #guide, body.paused #threats, body.paused #edge-shadow, body.paused #hud-hint, body.paused #flash { visibility: hidden; }
 /* Settings sits at the top, so switching tabs never moves the tab bar. */
-#screen > .settings { align-self: start; }
+#screen > .settings { align-self: start; margin-top: 0; }
+
+/* Text for screen readers only (read captions aloud and screen reader stream). */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Settings, Audio: read captions aloud (src/app/screens/speechControls.ts). */
+#speech-controls { display: grid; gap: 14px; }
+#speech-controls .sound { gap: 18px 28px; }
+#speech-toggle[aria-pressed='true'] { border-color: var(--sockeye); box-shadow: inset 0 0 0 1px var(--sockeye); }
+#speech-voice { font: 500 14px var(--f-body); color: var(--fg); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; max-width: min(360px, 60vw); }
+#speech-voice:focus-visible, #speech-controls select:focus-visible { outline: 2px solid var(--kype); outline-offset: 2px; }
+#speech-controls :disabled { opacity: 0.5; cursor: default; }
+#speech-note { margin: 0; max-width: 62ch; }
+
+/* The title's living backdrop (src/render/title): a soft scrim behind the menu card, darker in the middle, so the card reads over moving water. */
+body.title-backdrop #screen { background: radial-gradient(ellipse 50% 70% at 50% 50%, rgba(3, 14, 18, 0.5), rgba(3, 14, 18, 0.16) 75%, rgba(3, 14, 18, 0)); }

@@ -408,3 +408,54 @@ Track 4. No simulation change; captions were hedged where they stated an open qu
 - **How lines are tagged:** `established` means an applied answer in these notes or a published source on the journal's Sources page supports it; `simplified` means real biology squeezed for play (timescales, round numbers, one cue standing for many); `device` means a game rule, aid or plain instruction. An instruction to the player may describe the game's rules plainly ("Rest near the bottom and let the heat stress ease"); a general statement about salmon or predators that these notes leave open says "in the game", "thought to" or similar. **Open:** is that line drawn in the right place? Are any lines tagged established that you would call simplified?
 - **Published sources cited in the game:** the journal's Sources page lists the published papers in DESIGN.md Sources, each tied to the lines it supports in `claims.json`. **Open:** is any of them misread, or is there a better source for a line (for example for smoltification or carcass nutrients)?
 - **"How true is this?" notes:** each simplified or device journal entry says in a few plain sentences what is supported and what is the game's (`howTrue` in `src/data/journal.json`). **Open:** do any of them overstate or understate the evidence?
+
+## Open questions from the instruction audit stream
+
+The audit made every instruction work when followed literally (docs/instructions.md). Most changes were words; the rule changes are game devices, and these are the ones where the game now teaches an escape or a behaviour the notes do not cover. The captions concerned are tagged `device` in `claims.json`.
+
+- **Escaping a merganser (smolt run).** The game now says to burst on downstream past a merganser that has landed ahead, not back upstream (`smolt.merganser`). **Open:** how do smolts escape a diving merganser, if anything is known?
+- **Escaping a seal's lunge.** On the smolt run, "burst across its path" (`smolt.seal`); at sea, "keep your distance, then turn hard and burst as it lunges" (`ocean.seal`). **Open:** do salmon dodge a seal's lunge by darting sideways?
+- **Holding station on the redd.** In the game a female over her redd (and a guarding male beside her, and a jack in cover) holds her place against the current without visible effort when not swimming (`spawn.settleHold`). **Open:** is that fair, and do females hold position while digging in faster river current?
+- **The jack's dart.** A jack darts in from cover up to 12 units (about 9 m at adult scale) away when the big males fight (`spawn.jackDartReach`). **Open:** how far from the pair do sneakers wait?
+- **Side-on fights.** A ram at 60° now counts as mostly side-on (the sine of the angle). Still the game's rule (question 8 above).
+- **Bears at a riffle.** The game now says to wait in the pool below until a bear has swiped, or dash across fast (`return.bear`), because "cross deep" was impossible in shallow riffles. **Open:** do bears' strikes come in a rhythm a fish could time?
+## Open questions from the title backdrop stream
+
+Render only: the title screen shows a looping scene behind the menu. No captions or journal text were added; nothing in it is stated to the player.
+
+- **Spawners on the grounds:** a few pairs hold in the current over gravel, the males beside the females, and now and then a female turns on her side and beats her tail to dig. This follows the spawning notes. **Open:** do pairs hold this close together on a small creek, or should they be spread further apart?
+- **Young sockeye in the lake at dusk:** fry mill in a loose school over the weed edge with a dusk sky. This is a simplification for the look. **Open:** do sockeye fry school near the weeds at dusk, or is a looser scatter truer?
+- **Adults at sea:** a loose school of silver adults circles near the surface in summer light. A simplification for the look. **Open:** do maturing sockeye travel in schools at sea, or mostly alone?
+
+
+## Open questions from the coordinator's weekend fixes
+
+- **Redds dug over more than once:** a female's eggs lost to other females digging over her redd now approach a cap (`spawn.superimposeMax`, 60%) instead of losing 30% of what is left at every dig: later digs mostly turn over gravel already dug. Without a cap, a female who guarded good gravel for the whole season lost nearly all her eggs. **Open:** roughly how much of a redd can repeated superimposition destroy, and is it mostly after the first female has died?
+- **The "average spawner":** the recap compares the player's young with an average spawner's, now set to about 0.3 of a full clutch surviving to the young the game counts (`spawn.meanEggShare`), what an ordinary female keeps in the game. This is a scoring yardstick, not a claim about real egg survival (the notes' 10-20% egg-to-fry figure is shown separately).
+
+## Open questions from the pacing stream
+
+Things to see in the long stretches of a first life. None of them changes what a fish needs to do to survive, and no new biology is stated to the player beyond what the lines below say.
+
+- **A hunter shows itself first:** in each season at sea, the season's hunter passes once at the edge of sight before it hunts (`ocean.sight*`, captions `ocean.sight.seal`, `ocean.sight.orca`, `ocean.sight.shark`, which say "in the game"). This is a game device that gives the player a warning to act on. **Open:** is it fair to show seals high in the water, orcas near feeding schools and salmon sharks deep, as the passes do?
+- **Other sockeye at sea:** small loose schools of other sockeye cross in the distance between encounters (`ocean.school*`; no caption). **Open:** do maturing sockeye travel in loose groups at sea, or mostly alone (the same question as the title backdrop's)?
+- **Seabirds at the surface:** gulls rest on the sea's surface overhead, seen from below (render only, no caption; seabirds are in the notes as ocean predators, but here they only rest). **Open:** which seabirds would a sockeye see over the open North Pacific (shearwaters, fulmars, murres, kittiwakes)?
+- **The lake wait, resting:** the colours come on three times as fast while the fish rests deep and still in the cool water (`return.lake.rest*`, caption `return.lake.rest`). This only speeds up the game's clock; the waiting itself is the existing game device (`return.lake.ripenTime`). **Open:** do sockeye holding in a lake before spawning mostly hold deep and still, below the warm surface layer?
+- **Fellow migrants waiting:** other returning sockeye mill in the deep water off their own streams or beaches and colour up while they wait, then go in (`return.lake.millUntil`, `millOffset`). **Open:** do sockeye gather off the mouths of their spawning streams before going in?
+- **Plankton rising at night:** in the fry's lake nights, pale zooplankton specks drift up into the shallows from dusk and sink again at dawn with the plankton the fry feed on (render only; the same rise as the existing `fry.dusk` open question). Char eyes catching the light were considered and left out: the notes do not cover it.
+
+## Open questions from bug hunt 5
+
+- **The first lake's teaching char:** in a first life the Dolly Varden at the weed edge now never comes before 15 s (`fry.lessonMinFirst`), so a player has time to try the controls. This is a game device for pacing, not biology; nothing new is said to the player.
+- **Eggs fertilized by a male:** the recap now counts a male's eggs fertilized as his share of one clutch (`spawn.eggCountBase` × share), the same scale as a female's eggs laid. **Open:** is one clutch the right scale for a large male who spawns with one female through the season, given that several males may fertilize parts of a clutch?
+
+## Open questions from the Running dry stream
+
+The "Running dry" challenge (src/sim/challenges/dryRun.ts) is a stand-alone level: a creek drawn down in cycles by a data center's cooling-water intake. The data center, its pump cycles and the intake are the game's scenario, tagged `device` in claims.json, and no line claims anything about real data centers. Questions for round 3:
+
+- **Riffle passage at low water.** The challenge stops an adult sockeye at water shallower than about 0.6 of its body length (45 cm for a 75 cm fish) and strands it in less. Is there a depth below which adult sockeye will not or cannot cross a riffle, and is that a fair simplification? (Affects `dry.closed`, `dry.stranded`, journal `dry.runningDry`.)
+- **Warm, shallow water.** The challenge warms shallow water as the creek drops (`dry.warmPerDrop`, `dry.shallowWarm`) and treats deep pools and spring seeps as cooler; heat stress kills at its top. Is this pattern reasonable for a small late-summer creek? (Affects `dry.warm`, `dry.seep`.)
+- **Stranding.** A stranded fish lasts some seconds and can flop toward deeper water. Do stranded adult salmon really recover by flopping into nearby water, and how long can they survive out of water or in a film of it? (Affects `dry.stranded`, `death.stranded`.)
+- **Intakes and screens.** Fish pressed against an intake screen (impingement) tire and can die. Is this fair to show for adult salmon, which are usually too strong for screened intakes, or would the line be better about smaller fish? (Affects `dry.intake`, `dry.screen`, `death.intake`.)
+- **What the journal may say.** The entry says water taken from a stream lowers its flow, that low, warm water can make riffles hard to pass, and that heat and low oxygen harm migrating fish. Is there anything here the notes don't support, and is there a published source the advisor would point to for flow withdrawals and salmon passage?
+

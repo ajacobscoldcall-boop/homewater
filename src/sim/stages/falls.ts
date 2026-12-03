@@ -86,6 +86,8 @@ export type MissReason = 'slow' | 'deep' | 'close' | 'spot' | 'nearly';
 export type NoLeapReason = 'deep' | 'slow' | 'heading' | 'tired';
 
 export interface FallsState {
+  /** A sibling or reload that started above the falls: the lip bear's grace for a fish that just leapt doesn't apply. */
+  resumedAbove?: boolean;
   /** Across-river offset of the low step in the crest. */
   notchZ: number;
   /** Which bank the side channel runs along. */
@@ -113,6 +115,10 @@ export interface FallsState {
   practiced: boolean;
   /** Practice tries. */
   practiceTries: number;
+  /** Seconds spent pressing at the face of the falls without bursting (for the "burst to leap" hint). */
+  pressT?: number;
+  /** How many times that hint has been given. */
+  pressHints?: number;
 }
 
 export interface FallsLayout {
@@ -491,11 +497,11 @@ export function stepPlayerLeap(w: World, dt: number): boolean {
   return true;
 }
 
-/** Say why a burst in the pool started no leap (not too often). */
-function hint(w: World, f: FallsState, why: NoLeapReason): void {
+/** Say why a burst in the pool started no leap (not too often). At the practice ledge, too slow or too deep says what the ledge needs, not the falls. */
+function hint(w: World, f: FallsState, why: NoLeapReason, practice = false): void {
   if (f.hintT > 0) return;
   f.hintT = w.p.get('return.leapHintGap');
-  w.emit('caption', `return.noLeap.${why}`);
+  w.emit('caption', practice && (why === 'slow' || why === 'deep') ? 'return.practiceMiss' : `return.noLeap.${why}`);
 }
 
 /**
@@ -522,17 +528,19 @@ function tryLeap(w: World, f: FallsState, intent: Intent): boolean {
   // in the white water; bursting while rising (as before) leaps anywhere in the launch zone once moving fast.
   const inWhite = practice ? b.pos.x > PRACTICE_X0 - 1.6 : b.pos.x >= waveX - p.get('return.leapWaveReach');
   const atLine = practice ? b.pos.x > PRACTICE_X0 - 1.2 : b.pos.x >= waveX - 0.25 * p.get('return.leapWaveReach');
-  // Rising while bursting leaps only once moving fast (half way to full speed), so a climb from deep doesn't throw away the run-up.
+  // Rising while bursting leaps only once moving fast (half way to full speed), so a climb from deep doesn't throw away the run-up,
+  // and only in the white water: a fish told to keep just under the surface while it bursts at the falls taps rise on the way,
+  // and should still leap from the standing wave, not from the foot of the pool (instruction audit).
   const fast = p.get('return.leapMinSpeed') + 0.5 * (p.get('return.leapFullSpeed') - p.get('return.leapMinSpeed'));
-  const pitched = (intent.rise || b.pitch > 0.35) && launch >= fast;
+  const pitched = inWhite && (intent.rise || b.pitch > 0.35) && launch >= fast;
   const atFace = !practice && FACE - b.pos.x < p.get('return.leapTooClose') + 0.4;
   const now = (fresh && inWhite) || atLine || pitched || atFace;
   if (!now) return false;
   const explicit = fresh || atFace;
-  if (b.energy < p.get('energy.exhaustedBelow')) return hint(w, f, 'tired'), false;
-  if (!upstream) return explicit && hint(w, f, 'heading'), false;
-  if (depth > p.get('return.leapDepthMax')) return explicit && hint(w, f, 'deep'), false;
-  if (launch < p.get('return.leapStartSpeed')) return explicit && hint(w, f, 'slow'), false;
+  if (b.energy < p.get('energy.exhaustedBelow')) return hint(w, f, 'tired', practice), false;
+  if (!upstream) return explicit && hint(w, f, 'heading', practice), false;
+  if (depth > p.get('return.leapDepthMax')) return explicit && hint(w, f, 'deep', practice), false;
+  if (launch < p.get('return.leapStartSpeed')) return explicit && hint(w, f, 'slow', practice), false;
 
   b.energy = Math.max(0, b.energy - p.get('return.leapEnergy'));
   if (practice) {
@@ -589,6 +597,16 @@ export function afterSwim(w: World, intent: Intent, burst: boolean, dt: number):
   else f.runUp = 0;
 
   if (!f.above && !f.leap && tryLeap(w, f, intent)) return;
+  // Pressing at the falls without a burst does nothing: after a moment, say what does (instruction audit).
+  const pressing = !f.passed && !f.leap && intent.forward > 0 && !intent.burst && FACE - b.pos.x < 1.2 && inLaunchZone(w, b.pos) && Math.cos(b.yaw) > 0.5;
+  f.pressT = pressing ? (f.pressT ?? 0) + dt : Math.min(0, f.pressT ?? 0);
+  // Its own clock, so a burst pressed right after it still gets its own why-not line.
+  // Each repeat waits longer, so a player who has read it is not nagged.
+  if (f.pressT > p.get('return.pressHintAfter')) {
+    f.pressHints = (f.pressHints ?? 0) + 1;
+    f.pressT = -p.get('return.leapHintGap') * 2 ** f.pressHints;
+    w.emit('caption', 'return.noLeap.burst');
+  }
 
   pushOut(w, b.pos, b.vel, r);
 
@@ -614,7 +632,7 @@ export function lipBearHolds(w: World, bear: Entity): boolean {
   const f = fallsState(w);
   if (!f || !isLipBear(bear)) return false;
   const grace = w.p.get(w.difficulty === 'wild' ? 'return.lipBearGrace.wild' : 'return.lipBearGrace.fieldGuide');
-  return f.passed ? grace > 0 && f.leaps <= grace : f.leaps < grace;
+  return f.passed ? !f.resumedAbove && grace > 0 && f.leaps <= grace : f.leaps < grace;
 }
 
 /** The lip bear's warning, as a multiple of the river bears' (longer on Wild, where it is clearer). */

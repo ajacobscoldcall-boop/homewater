@@ -86,6 +86,7 @@ export const LINEUP: Record<ScaleStage, LineupItem[]> = {
     { id: 'sealOcean', label: 'Harbor seal', make: animal('seal'), scale: MODEL_SCALE.sealOcean },
     { id: 'shark', label: 'Salmon shark', make: animal('shark'), scale: MODEL_SCALE.shark },
     { id: 'orca', label: 'Orca', make: animal('orca'), scale: MODEL_SCALE.orca },
+    { id: 'gullSea', label: 'Gull on the sea (wingspan)', make: animal('gull'), scale: MODEL_SCALE.gullSea, measure: 'span' },
   ],
   adult: [
     { id: 'adult', label: 'Large male (player)', make: fishModel('spawnMale', { depth: 1.15, hump: 1, kype: 1 }), scale: STAGE_PLAYER.adult.scale },

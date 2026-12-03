@@ -226,7 +226,7 @@ export interface ReturnWaterView extends WaterReading {
 }
 
 export function returnWaterView(w: World): ReturnWaterView | null {
-  if (w.stageId !== 'return') return null;
+  if (w.stageId !== 'return' || w.challenge) return null;
   const r = waterAt(w, w.body.pos);
   const p = w.p;
   const comfort = p.get('return.water.comfortTemp');

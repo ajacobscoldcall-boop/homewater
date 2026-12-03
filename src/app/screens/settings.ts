@@ -13,6 +13,7 @@ import type { App } from '../App';
 import { saveSettings, type Settings } from '../settings';
 import { graphicsControls, narrationControls, soundControls } from './options';
 import { showScreen } from './screen';
+import { speechControls } from './speechControls';
 
 export type SettingsTab = 'gameplay' | 'controls' | 'readability' | 'graphics' | 'audio' | 'content' | 'playlog';
 
@@ -101,11 +102,13 @@ export function showSettings(app: App, back: () => void, tab: SettingsTab = last
         'audio-panel',
         'Audio',
         back,
-        h('p', { class: 'label' }, 'Sound'),
+        h('p', { class: 'label', role: 'heading', 'aria-level': '3' }, 'Sound'),
         soundControls(app),
-        h('p', { class: 'label' }, 'Narration'),
+        h('p', { class: 'label', role: 'heading', 'aria-level': '3' }, 'Narration'),
         narrationControls(app),
-        h('p', { class: 'muted small' }, hasNarration() ? 'Recorded narration plays under the captions. Music and ambience dip while it speaks.' : 'No narration is recorded yet; this sets its level for when it is.'),
+        h('p', { class: 'muted small' }, hasNarration() ? 'Recorded narration plays under the captions. Music and ambience dip while it speaks.' : 'No narration is recorded yet; this sets its level for when it is, and for captions read aloud.'),
+        h('p', { class: 'label', role: 'heading', 'aria-level': '3' }, 'Read captions aloud'),
+        speechControls(),
       );
       break;
     case 'content':
@@ -114,7 +117,7 @@ export function showSettings(app: App, back: () => void, tab: SettingsTab = last
         'Content',
         back,
         h('p', { class: 'warning-box' }, `Content warning: ${CONTENT_WARNING}`),
-        h('p', { class: 'label' }, 'Gore'),
+        h('p', { class: 'label', role: 'heading', 'aria-level': '3' }, 'Gore'),
         goreChoice(app, again),
         h('p', { class: 'muted small' }, 'Deaths caused by people show scales, never blood, in both.'),
       );
@@ -127,15 +130,15 @@ export function showSettings(app: App, back: () => void, tab: SettingsTab = last
     h(
       'div',
       { class: 'panel wide settings', id: 'settings' },
-      h('p', { class: 'label' }, 'Settings'),
+      h('p', { class: 'label', role: 'heading', 'aria-level': '1', id: 'settings-heading' }, 'Settings'),
       h(
         'div',
         { class: 'tabs', role: 'tablist', 'aria-label': 'Settings' },
         ...SETTINGS_TABS.map((t) =>
-          h('button', { class: 'tab', role: 'tab', id: t.id, 'data-settings-tab': t.tab, 'aria-selected': String(t.tab === tab), 'aria-pressed': String(t.tab === tab), onclick: () => showSettings(app, back, t.tab) }, t.label),
+          h('button', { class: 'tab', role: 'tab', id: t.id, 'data-settings-tab': t.tab, 'aria-selected': String(t.tab === tab), 'aria-controls': 'settings-panel', onclick: () => showSettings(app, back, t.tab) }, t.label),
         ),
       ),
-      h('div', { class: 'settings-body', role: 'tabpanel' }, body),
+      h('div', { class: 'settings-body', role: 'tabpanel', id: 'settings-panel', 'aria-labelledby': SETTINGS_TABS.find((t) => t.tab === tab)?.id ?? 'settings-heading' }, body),
     ),
   );
 }

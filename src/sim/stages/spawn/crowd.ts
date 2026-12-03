@@ -584,6 +584,7 @@ export function stepCrowd(w: World, dt: number): void {
         // At the player's opening, a crowd jack that gets there first takes it.
         if (f && c.openId === f.id && t < s.windowUntil && distXZ(e.pos, f.pos) < 1.2) {
           s.windowUntil = t;
+          s.dartT = 0;
           s.jacksBeat += 1;
           w.emit('caption', 'spawn.jackBeaten');
         }

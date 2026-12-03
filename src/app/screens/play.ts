@@ -14,7 +14,9 @@ import type { World } from '../../sim/world';
 import { hudHint } from '../../ui/controls';
 import { h } from '../../ui/dom';
 import { HudView } from '../../ui/hudView';
-import { OBJECTIVES, sexSymbol, STAGE_TITLES } from '../../ui/text';
+import { caption, OBJECTIVES, sexSymbol, STAGE_TITLES } from '../../ui/text';
+import { dryView } from '../../sim/challenges/dryRun';
+import { VITALS } from '../../ui/hudConfig';
 import { heatTollBar, waterBars } from '../../ui/waterHud';
 import { groundsHeat } from '../../sim/stages/heatToll';
 import type { App } from '../App';
@@ -44,17 +46,26 @@ export class PlayHud {
     app.messages.flash('hit');
   }
 
+  /**
+   * No world is drawn (the title, or a challenge left for it): the vignette, which lies outside the HUD, fades out
+   * instead of staying at the last fish's weakness over the title (Running dry bug hunt).
+   */
+  clear(): void {
+    this.hud.style('vignette', 'opacity', '0');
+    this.hud.edgeShadow('edge-shadow', null);
+  }
+
   update(app: App, w: World, frameDt: number): void {
     // Performance: HudView writes to the DOM only when something shown has changed.
     const hud = this.hud;
     const f = w.fish;
     const sibs = '◆'.repeat(Math.max(0, w.siblingsLeft));
-    const who = ` · ${sexSymbol(f.sex)} · generation ${f.generation} · ${STAGE_TITLES[w.stageId]}`;
-    const sibText = `siblings ${sibs || 'none'}`;
+    const who = w.challenge ? ' · Running dry' : ` · ${sexSymbol(f.sex)} · generation ${f.generation} · ${STAGE_TITLES[w.stageId]}`;
+    const sibText = w.challenge ? (w.difficulty === 'wild' ? 'Wild' : 'Field guide') : `siblings ${sibs || 'none'}`;
     hud.children('hud-who', `${f.name}|${who}|${sibText}`, () => [h('b', {}, f.name), who, h('br'), sibText]);
     const guided = w.firstLife && app.lineage?.difficulty === 'fieldGuide';
     app.messages.guideFrame(w, frameDt, app.mode === 'playing' && w.status === 'playing' && app.guided(w), () => app.skipGuide());
-    hud.text('hud-objective', (guided && !app.guided(w)) || app.hudDetailed ? OBJECTIVES[w.stageId] : '');
+    hud.text('hud-objective', w.challenge ? (app.hudDetailed ? (caption('card.dry.goal') ?? '') : '') : (guided && !app.guided(w)) || app.hudDetailed ? OBJECTIVES[w.stageId] : '');
     hud.text('hud-hint', app.mode === 'playing' ? hudHint(app.input.locked) : '');
 
     // Immersive state: the edges darken as the fish weakens.
@@ -62,7 +73,8 @@ export class PlayHud {
     const fat = w.stageId === 'return' ? w.progress.fat : 1;
     const danger = alevin ? Math.max(alevin.exposure, alevin.drift) : 0;
     const weakness = Math.max(1 - w.body.energy, danger, 1 - fat * 2.2);
-    hud.style('vignette', 'opacity', String(Math.max(0, Math.min(0.95, (weakness - 0.35) * 1.4))));
+    // Rounded to hundredths: written (and its fade restarted) only when it visibly changes (overlay memory).
+    hud.style('vignette', 'opacity', (Math.round(Math.max(0, Math.min(0.95, (weakness - 0.35) * 1.4)) * 100) / 100).toString());
 
     // Markers on threats that are warning or attacking; arrows at the edge for ones off screen (src/render/threats.ts).
     // In Documentary view, a shadow at the edge instead (src/ui/vitals.ts).
@@ -91,7 +103,10 @@ export class PlayHud {
       const smolt = smoltView(w);
       if (smolt) rows.push(['salt ready', smolt.ready], ['salinity', smolt.salinity]);
       // Imprinting (src/sim/imprint.ts): how well the fish has learned the smell of home.
-      if (w.stageId !== 'ocean' && w.stageId !== 'spawn') rows.push(['home scent', imprintOf(w.p, w.progress)]);
+      if (w.stageId !== 'ocean' && w.stageId !== 'spawn' && !w.challenge) rows.push(['home scent', imprintOf(w.p, w.progress)]);
+      // "Running dry": the level, how warm the water is, and heat stress (challenges/dryRun.ts).
+      const dry = dryView(w);
+      if (dry) rows.push(['water level', Math.max(0, Math.min(1, 1 + dry.level / VITALS.dry.range))], ['up the creek', dry.progress], ['heat stress', dry.heat]);
       if (!alevin) rows.push(['depth', Math.min(1, (w.arena.surfaceY - w.body.pos.y) / 8)]);
       const bars = rows.map(([name, value]) => ({ name, value, low: value < 0.25 && name !== 'depth' && name !== 'daylight' && name !== 'salinity' }));
       const water = returnWaterView(w);

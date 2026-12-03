@@ -89,16 +89,21 @@ test('a Wild line dies out: the extinction screen, then a stray from this river'
   await playLife(page);
   await page.click('[data-offspring="0"]');
   await page.click('#btn-accept-name');
-  // Then the whole brood dies: the fish and its three siblings on Wild.
+  // Then the whole brood dies: the fish and its siblings on Wild (lineage.siblings.wild; 2 since 2 Dec).
   // Each death lands in the same tick as Play, before a frame runs, so every sibling dies at the same
   // checkpoint time: each death must still be handled (it once was not, and the test hung in CI).
-  for (let i = 0; i < 4; i++) {
+  const siblings = await page.evaluate(() => (window.__hw!.app as unknown as { params: { get(id: string): number } }).params.get('lineage.siblings.wild'));
+  for (let i = 0; i <= siblings; i++) {
     await page.evaluate(() => {
       (document.getElementById('btn-play') as HTMLButtonElement).click();
       window.__hw?.app.world?.die('bear');
       window.__hw?.step(0);
     });
-    if (i < 3) await page.click('#btn-accept-name');
+    // The death beat plays in wall time: wait for the sibling screen with the time a slow runner needs.
+    if (i < siblings) {
+      await expect(page.locator('#screen')).toContainText('A sibling carries on', { timeout: 30_000 });
+      await page.click('#btn-accept-name', { timeout: 30_000 });
+    }
   }
   const end = page.locator('#extinction');
   await expect(end).toBeVisible();
@@ -106,7 +111,7 @@ test('a Wild line dies out: the extinction screen, then a stray from this river'
   await expect(end.locator('#trait-chart svg')).toHaveCount(7);
   await expect(end.locator('#family-tree li.gen')).toHaveCount(2);
   await expect(end.locator('#family-tree li.gen.died')).toHaveCount(1);
-  await expect(end.locator('#family-tree li[data-gen="2"] .mark')).toHaveCount(3);
+  await expect(end.locator('#family-tree li[data-gen="2"] .mark')).toHaveCount(siblings);
   await expect(end.locator('#years li')).toHaveCount(2);
   await page.setViewportSize({ width: 1280, height: 2200 });
   await page.screenshot({ path: `${SHOTS}/22-extinction.png` });

@@ -17,8 +17,13 @@ export function detectSoftwareGL(): boolean {
   try {
     const gl = document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl');
     if (!gl) return false;
-    const info = gl.getExtension('WEBGL_debug_renderer_info');
-    const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    // Firefox already names the (sanitised) renderer here and warns that the debug extension is deprecated;
+    // Chromium and Safari say only "WebKit WebGL", so ask the extension there.
+    let name = String(gl.getParameter(gl.RENDERER));
+    if (/^webkit webgl$|^mozilla$/i.test(name)) {
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      if (info) name = String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+    }
     gl.getExtension('WEBGL_lose_context')?.loseContext();
     return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
   } catch {
@@ -32,7 +37,7 @@ export function pixelRatioFor(q: Quality, devicePixelRatio: number): number {
 }
 
 /** Instanced kinds that are only scenery around the player: drawing fewer changes nothing in the simulation. */
-const SCHOOL_KINDS = new Set(['herring', 'smolt', 'pink', 'migrant']);
+const SCHOOL_KINDS = new Set(['herring', 'smolt', 'pink', 'migrant', 'sockeye']);
 /** The crowd on the spawning grounds has its own share per preset (crowdConfig.ts `drawn`). */
 const CROWD_KINDS = new Set(['crowdFemale', 'crowdMale', 'crowdJack', 'crowdCarcass']);
 

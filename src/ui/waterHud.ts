@@ -9,7 +9,10 @@ import type { ReturnWaterView } from '../sim/stages/returnWater';
 import type { GroundsHeat } from '../sim/stages/heatToll';
 
 export interface WaterBar {
+  /** Stable row name (the HUD keys rows by it). */
   name: string;
+  /** Shown text with the live reading, if different from the name. */
+  label?: string;
   value: number;
   low: boolean;
 }
@@ -21,8 +24,8 @@ const O2_FULL = 12;
 export function waterBars(p: Params, v: ReturnWaterView): WaterBar[] {
   const stressT = p.get('return.water.stressTemp');
   const rows: WaterBar[] = [
-    { name: `water ${Math.round(v.temp)}°C`, value: (v.temp - TEMP_SCALE[0]) / (TEMP_SCALE[1] - TEMP_SCALE[0]), low: v.temp >= stressT },
-    { name: `O₂ ${v.oxygen.toFixed(1)} mg/L`, value: v.oxygen / O2_FULL, low: v.oxygen < p.get('return.water.o2Low') },
+    { name: 'water', label: `water ${Math.round(v.temp)}°C`, value: (v.temp - TEMP_SCALE[0]) / (TEMP_SCALE[1] - TEMP_SCALE[0]), low: v.temp >= stressT },
+    { name: 'O₂', label: `O₂ ${v.oxygen.toFixed(1)} mg/L`, value: v.oxygen / O2_FULL, low: v.oxygen < p.get('return.water.o2Low') },
   ];
   if (v.stress > 0.005 || v.warmth >= p.get('return.water.refugeWarmth')) rows.push({ name: 'heat stress', value: v.stress, low: v.stress > 0.5 });
   if (v.toll > 0.005) rows.push({ name: 'heat toll', value: v.toll, low: v.toll >= p.get('heat.tollHighCaption') });

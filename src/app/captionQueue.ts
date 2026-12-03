@@ -5,7 +5,7 @@
  * dropped). Pure: time comes in as milliseconds of play, nothing touches the
  * DOM, so it is unit tested (tests/unit/captionQueue.test.ts).
  */
-import { CAPTION_QUEUE, type CaptionQueueConfig, type CaptionTier } from './captionConfig';
+import { CAPTION_QUEUE, SUPERSEDES, type CaptionQueueConfig, type CaptionTier } from './captionConfig';
 
 export interface CaptionItem {
   /** The caption ID the sim sent (the full line). */
@@ -49,8 +49,17 @@ export class CaptionQueue {
   constructor(readonly cfg: CaptionQueueConfig = CAPTION_QUEUE) {}
 
   /** Queue a line. A warning cuts short a lower line on screen. What happened comes out of the next tick. */
-  push(item: CaptionItem, now: number): void {
+  push(item: CaptionItem, now: number, supersedes: Readonly<Record<string, readonly string[]>> = SUPERSEDES): void {
     if ((this.current && sameLine(this.current, item)) || this.waiting.some((w) => sameLine(w, item))) return;
+    // Lines this one makes untrue go: dropped while waiting, cut on screen.
+    const gone = supersedes[item.id];
+    if (gone?.length) {
+      this.waiting = this.waiting.filter((w) => !gone.includes(w.id));
+      if (this.current && gone.includes(this.current.id)) {
+        this.hide(this.current, true);
+        this.nextAt = now;
+      }
+    }
     const cur = this.current;
     if (cur && item.tier === 'warning' && cur.tier !== 'warning') {
       // Cut the line on screen; it comes back first if it had barely been seen.

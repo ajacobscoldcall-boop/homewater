@@ -68,6 +68,10 @@ interface FryState {
   edgeCharId: number;
   /** Growth lost to warm water this summer, for the caption. */
   warmLost: number;
+  /** Bites taken in the weed-edge lesson (a first life's teaching char waits for them). */
+  lessonBites?: number;
+  /** When the lesson's bites reached fry.lessonBites (lesson time, s). */
+  lessonFedAt?: number;
 }
 
 const st = (w: World) => w.stage as unknown as FryState;
@@ -94,6 +98,17 @@ function dur(w: World, id: string): number {
 }
 
 const inWeeds = (x: number): boolean => x < WEED_EDGE;
+
+/** When the teaching char comes, and how long the lesson lasts: a first life has time to try the controls first. */
+const lessonDelay = (w: World): number => {
+  if (!w.firstLife) return w.p.get('fry.lessonDelay');
+  // A first life: the base delay after the fry has fed at the patch, or at the latest after lessonDelayFirst.
+  const fedAt = st(w).lessonFedAt;
+  // Never before lessonMinFirst: bites taken while trying the controls would otherwise bring it mid-onboarding (bug hunt 5).
+  const fed = fedAt === undefined ? Infinity : Math.max(w.p.get('fry.lessonMinFirst'), fedAt + w.p.get('fry.lessonDelay'));
+  return Math.min(w.p.get('fry.lessonDelayFirst'), fed);
+};
+const lessonMax = (w: World): number => (w.firstLife ? w.p.get('fry.lessonMaxFirst') : dur(w, 'fry.lessonMax'));
 
 /** Add (or remove) growth and keep the progress record in step with it. */
 function addGrowth(w: World, g: number, rich = false): void {
@@ -239,7 +254,9 @@ function stepTrout(w: World, t: Entity, dt: number, speedScale: number, forceWar
     const target = v3(home.x + Math.cos(t.yaw) * r, y, home.z + Math.sin(t.yaw) * r);
     const dir = norm(sub(target, t.pos));
     t.vel = v3(dir.x * sp, dir.y * sp, dir.z * sp);
-    if (!hidden && (forceWarn || d < charSight(w))) {
+    // The teaching char comes only when its time has come (forceWarn), never by chance before it.
+    const teaching = s.phase === 'lesson' && t.id === s.lessonTroutId && !s.lessonDone;
+    if (!hidden && (forceWarn || (!teaching && d < charSight(w)))) {
       t.state = 'warn';
       t.timer = t.id === s.lessonTroutId ? p.get('fry.lessonWarning') : p.get('fry.troutWarning');
       w.emit('warning', 'trout');
@@ -270,7 +287,7 @@ function stepTrout(w: World, t: Entity, dt: number, speedScale: number, forceWar
       else if (lost) w.emitOnce('caption', 'fry.charLost');
       if (t.id === s.lessonTroutId && !s.lessonDone) {
         s.lessonDone = true;
-        s.phaseTime = Math.max(s.phaseTime, dur(w, 'fry.lessonMax') - 4);
+        s.phaseTime = Math.max(s.phaseTime, lessonMax(w) - 4);
         if (hidden) w.emit('caption', 'fry.lessonDone');
       }
     }
@@ -512,6 +529,11 @@ function feed(w: World): void {
         if (k >= 1) addGrowth(w, g, rich);
         else addGrowth(w, g * k);
       }
+      const ls = st(w);
+      if (ls.phase === 'lesson') {
+        ls.lessonBites = (ls.lessonBites ?? 0) + 1;
+        if (ls.lessonFedAt === undefined && ls.lessonBites >= w.p.get('fry.lessonBites')) ls.lessonFedAt = ls.phaseTime;
+      }
       w.emit('eat');
     } else if (e.state === 'winter') {
       e.pos.y += Math.sin(w.stageTime * 0.5 + e.id) * 0.002;
@@ -653,6 +675,9 @@ export const fryStage: StageDef = {
       warmLost: 0,
     };
     w.stage = s as unknown as Record<string, unknown>;
+    // The lake's imprint share is per fish across the whole stage; a sibling resumed after the first summer
+    // already holds what was learned then (in its progress), so it can't learn the share a second time (bug hunt 4).
+    if (marker >= 1) w.stage.imprintGain = w.p.get('imprint.fryMax');
     for (let i = 0; i < 46; i++) {
       w.spawn('weed', v3(w.rng.range(-30, WEED_EDGE), -6, w.rng.range(-29, 29)), { radius: 0.3, value: w.rng.range(0.5, 1) });
     }
@@ -695,7 +720,7 @@ export const fryStage: StageDef = {
 
     const speedScale = winter ? p.get('fry.winterPredatorSpeed') : 1;
     for (const t of w.live('trout')) {
-      const force = s.phase === 'lesson' && t.id === s.lessonTroutId && !s.lessonDone && s.phaseTime >= p.get('fry.lessonDelay');
+      const force = s.phase === 'lesson' && t.id === s.lessonTroutId && !s.lessonDone && s.phaseTime >= lessonDelay(w);
       stepTrout(w, t, dt, speedScale, force);
       if (w.status !== 'playing') return;
     }
@@ -709,7 +734,7 @@ export const fryStage: StageDef = {
             w.spawn('plankton', v3(home.x, -4 + home.y, home.z), { radius: 0.15, value: 0, home });
           }
         }
-        if (s.phaseTime >= dur(w, 'fry.lessonMax') && !w.live('trout').some((t) => t.state === 'chase' || t.state === 'warn')) skipTo(w, 'summer', 'fry.summer');
+        if (s.phaseTime >= lessonMax(w) && !w.live('trout').some((t) => t.state === 'chase' || t.state === 'warn')) skipTo(w, 'summer', 'fry.summer');
         break;
       case 'summer':
       case 'second': {

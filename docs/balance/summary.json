@@ -6,14 +6,14 @@
   "lineages": 50,
   "gens": 10,
   "workers": 4,
-  "seconds": 2172.904,
-  "paramsHash": "ed8eb5f1cbc4",
+  "seconds": 2690.404,
+  "paramsHash": "d5b3de84fd37",
   "overrides": {
    "values": {},
    "mults": {}
   },
-  "livesPlayed": 9560,
-  "simSeconds": 3343774.7500001136
+  "livesPlayed": 9587,
+  "simSeconds": 3354780.650000137
  },
  "cells": [
   {
@@ -21,14 +21,14 @@
    "skill": "novice",
    "lives": 800,
    "brood": 6,
-   "completion": 0.80875,
-   "completionCi": 0.0272532905696725,
-   "timeouts": 7,
-   "firstFishCompletion": 0.0575,
-   "siblingsUsedMean": 3.08375,
-   "siblingsUsedCompletedMean": 2.6676970633693973,
-   "playSecondsMean": 775.8829583333667,
-   "playSecondsCompletedMean": 782.1552035033844,
+   "completion": 0.8875,
+   "completionCi": 0.021896339591356364,
+   "timeouts": 16,
+   "firstFishCompletion": 0.10125,
+   "siblingsUsedMean": 2.58,
+   "siblingsUsedCompletedMean": 2.335211267605634,
+   "playSecondsMean": 753.8944583333748,
+   "playSecondsCompletedMean": 760.4908450704655,
    "stages": {
     "egg": {
      "attempts": 852,
@@ -40,83 +40,82 @@
      }
     },
     "fry": {
-     "attempts": 1211,
-     "deaths": 413,
-     "rate": 0.34104046242774566,
-     "ci": 0.026700311502550676,
+     "attempts": 1207,
+     "deaths": 409,
+     "rate": 0.3388566694283347,
+     "ci": 0.026702889948609924,
      "causes": {
-      "trout": 346,
-      "merganser": 67
+      "merganser": 62,
+      "trout": 347
      }
     },
     "smolt": {
-     "attempts": 1207,
-     "deaths": 414,
-     "rate": 0.34299917149958575,
-     "ci": 0.02678131702043766,
+     "attempts": 1200,
+     "deaths": 406,
+     "rate": 0.3383333333333333,
+     "ci": 0.026770560876261625,
      "causes": {
-      "merganser": 64,
-      "gull": 102,
-      "seal": 216,
-      "bird": 29,
-      "char": 3
+      "seal": 235,
+      "gull": 89,
+      "bird": 32,
+      "merganser": 48,
+      "char": 2
      }
     },
     "ocean": {
-     "attempts": 1265,
-     "deaths": 482,
-     "rate": 0.38102766798418974,
-     "ci": 0.026762376935255912,
+     "attempts": 1231,
+     "deaths": 447,
+     "rate": 0.36311941510966694,
+     "ci": 0.02686462513509709,
      "causes": {
-      "seal": 182,
-      "shark": 50,
-      "orca": 210,
-      "sea": 40
+      "orca": 197,
+      "seal": 183,
+      "shark": 39,
+      "sea": 28
      }
     },
     "return:sea": {
-     "attempts": 1074,
-     "deaths": 307,
-     "rate": 0.28584729981378026,
-     "ci": 0.02702193960754062,
+     "attempts": 1136,
+     "deaths": 378,
+     "rate": 0.33274647887323944,
+     "ci": 0.02740116810169075,
      "causes": {
-      "gillnet": 306,
+      "gillnet": 377,
       "exhaustion": 1
      }
     },
     "return:river": {
-     "attempts": 1434,
-     "deaths": 752,
-     "rate": 0.5244072524407253,
-     "ci": 0.025848387279857978,
+     "attempts": 958,
+     "deaths": 216,
+     "rate": 0.2254697286012526,
+     "ci": 0.02646285127172381,
      "causes": {
-      "bear": 185,
-      "angler": 21,
-      "exhaustion": 542,
-      "heat": 4
+      "angler": 6,
+      "bear": 162,
+      "exhaustion": 45,
+      "heat": 3
      }
     },
     "return:lake": {
-     "attempts": 783,
-     "deaths": 116,
-     "rate": 0.14814814814814814,
-     "ci": 0.024883148984155685,
+     "attempts": 871,
+     "deaths": 138,
+     "rate": 0.1584385763490241,
+     "ci": 0.024250481684576785,
      "causes": {
-      "exhaustion": 82,
-      "timeout": 7,
+      "exhaustion": 111,
       "heat": 13,
-      "bear": 21
+      "bear": 14,
+      "timeout": 16
      }
     },
     "spawn": {
-     "attempts": 724,
-     "deaths": 77,
-     "rate": 0.106353591160221,
-     "ci": 0.022456689022712133,
+     "attempts": 802,
+     "deaths": 92,
+     "rate": 0.11471321695760599,
+     "ci": 0.022055535510945697,
      "causes": {
-      "bear": 71,
-      "prespawn": 1,
-      "noSpawn": 5
+      "bear": 89,
+      "noSpawn": 3
      }
     }
    },
@@ -126,48 +125,48 @@
      "all": 54.6336267605616
     },
     "fry": {
-     "ok": 134.6999788494063,
-     "all": 99.92407715792267
+     "ok": 137.68444018731623,
+     "all": 103.4699384787486
     },
     "smolt": {
-     "ok": 58.10159010600501,
-     "all": 49.80741510741354
+     "ok": 57.91631944444244,
+     "all": 50.08443280977156
     },
     "ocean": {
-     "ok": 222.20462622553876,
-     "all": 167.42221629316657
+     "ok": 222.1330133799209,
+     "all": 171.97489293365248
     },
     "return": {
-     "ok": 94.57096399535065,
-     "all": 80.39480136560954
+     "ok": 99.160129310341,
+     "all": 83.03265845070463
     },
     "spawn": {
-     "ok": 90.92475528078035,
-     "all": 87.64187384898439
+     "ok": 90.31873239436337,
+     "all": 86.35022859517596
     }
    },
    "broodLoss": {
     "egg": 0,
     "fry": 0.0025,
-    "smolt": 0.00625,
+    "smolt": 0.005,
     "ocean": 0.0125,
-    "return": 0.15375,
-    "spawn": 0.01625
+    "return": 0.08375,
+    "spawn": 0.00875
    },
    "broodLossGivenReach": {
     "egg": 0,
     "fry": 0.0025,
-    "smolt": 0.006265664160401002,
-    "ocean": 0.012610340479192938,
-    "return": 0.15708812260536398,
-    "spawn": 0.019696969696969695
+    "smolt": 0.005012531328320802,
+    "ocean": 0.012594458438287154,
+    "return": 0.08545918367346939,
+    "spawn": 0.009762900976290097
    },
-   "offscreenShare": 0.015308075009567547,
-   "oceanSeaShare": 0.08298755186721991,
-   "jackShareOfMales": 0.0395778364116095,
-   "malesMatured": 379,
-   "jackPerDecision": 0.037783375314861464,
-   "decisions": 397,
+   "offscreenShare": 0.013096351730589336,
+   "oceanSeaShare": 0.06263982102908278,
+   "jackShareOfMales": 0.037037037037037035,
+   "malesMatured": 378,
+   "jackPerDecision": 0.03598971722365039,
+   "decisions": 389,
    "broodEmerged": 0.18614583333333334
   },
   {
@@ -175,14 +174,14 @@
    "skill": "average",
    "lives": 800,
    "brood": 6,
-   "completion": 0.98375,
-   "completionCi": 0.008761533648568607,
+   "completion": 0.99375,
+   "completionCi": 0.005461219815663886,
    "timeouts": 4,
-   "firstFishCompletion": 0.34875,
-   "siblingsUsedMean": 1.21,
-   "siblingsUsedCompletedMean": 1.167725540025413,
-   "playSecondsMean": 736.669208333377,
-   "playSecondsCompletedMean": 733.7063955951311,
+   "firstFishCompletion": 0.4375,
+   "siblingsUsedMean": 0.825,
+   "siblingsUsedCompletedMean": 0.8213836477987422,
+   "playSecondsMean": 709.0120208333751,
+   "playSecondsCompletedMean": 708.0299580713207,
    "stages": {
     "egg": {
      "attempts": 800,
@@ -192,79 +191,79 @@
      "causes": {}
     },
     "fry": {
-     "attempts": 918,
-     "deaths": 118,
-     "rate": 0.12854030501089325,
-     "ci": 0.0216510043215915,
+     "attempts": 925,
+     "deaths": 125,
+     "rate": 0.13513513513513514,
+     "ci": 0.02203146983834965,
      "causes": {
-      "trout": 104,
-      "merganser": 14
+      "trout": 116,
+      "merganser": 9
      }
     },
     "smolt": {
-     "attempts": 894,
-     "deaths": 94,
-     "rate": 0.10514541387024609,
-     "ci": 0.02010752945021347,
+     "attempts": 878,
+     "deaths": 78,
+     "rate": 0.0888382687927107,
+     "ci": 0.018819435498678257,
      "causes": {
-      "seal": 70,
-      "merganser": 19,
-      "gull": 5
+      "merganser": 10,
+      "seal": 67,
+      "char": 1
      }
     },
     "ocean": {
-     "attempts": 996,
-     "deaths": 197,
-     "rate": 0.19779116465863453,
-     "ci": 0.024738511590765837,
+     "attempts": 1008,
+     "deaths": 208,
+     "rate": 0.20634920634920634,
+     "ci": 0.024982847339318597,
      "causes": {
-      "sea": 28,
-      "orca": 93,
-      "seal": 67,
-      "shark": 9
+      "seal": 78,
+      "orca": 94,
+      "shark": 10,
+      "sea": 26
      }
     },
     "return:sea": {
-     "attempts": 895,
-     "deaths": 90,
-     "rate": 0.1005586592178771,
-     "ci": 0.019703379094743158,
+     "attempts": 852,
+     "deaths": 51,
+     "rate": 0.05985915492957746,
+     "ci": 0.015929348921628287,
      "causes": {
-      "gillnet": 85,
-      "exhaustion": 5
+      "exhaustion": 1,
+      "gillnet": 50
      }
     },
     "return:river": {
-     "attempts": 1179,
-     "deaths": 387,
-     "rate": 0.3282442748091603,
-     "ci": 0.0268042362442516,
+     "attempts": 931,
+     "deaths": 132,
+     "rate": 0.14178302900107412,
+     "ci": 0.022407422609914695,
      "causes": {
-      "bear": 75,
-      "angler": 54,
-      "exhaustion": 252,
-      "heat": 6
+      "bear": 83,
+      "angler": 27,
+      "heat": 8,
+      "exhaustion": 14
      }
     },
     "return:lake": {
-     "attempts": 853,
-     "deaths": 62,
-     "rate": 0.07268464243845252,
-     "ci": 0.017422746235028052,
+     "attempts": 836,
+     "deaths": 37,
+     "rate": 0.04425837320574163,
+     "ci": 0.013941866084088057,
      "causes": {
-      "exhaustion": 48,
+      "exhaustion": 27,
       "bear": 3,
-      "timeout": 4,
-      "heat": 11
+      "heat": 7,
+      "timeout": 4
      }
     },
     "spawn": {
-     "attempts": 814,
-     "deaths": 27,
-     "rate": 0.033169533169533166,
-     "ci": 0.012302367953960888,
+     "attempts": 825,
+     "deaths": 30,
+     "rate": 0.03636363636363636,
+     "ci": 0.012773777296721824,
      "causes": {
-      "bear": 27
+      "bear": 30
      }
     }
    },
@@ -274,48 +273,48 @@
      "all": 57.043104166664676
     },
     "fry": {
-     "ok": 134.62999582811625,
-     "all": 122.74389312976872
+     "ok": 137.59144709326938,
+     "all": 124.83282718727648
     },
     "smolt": {
-     "ok": 63.978893351180176,
-     "all": 61.20721363455984
+     "ok": 64.03401048492557,
+     "all": 61.64135949266521
     },
     "ocean": {
-     "ok": 220.42568027216234,
-     "all": 197.17759689927044
+     "ok": 220.5302268245105,
+     "all": 192.92536482339204
     },
     "return": {
-     "ok": 102.65092415550914,
-     "all": 102.34975791433853
+     "ok": 105.50010147133051,
+     "all": 100.91386932707148
     },
     "spawn": {
-     "ok": 88.11298178737532,
-     "all": 87.14561834561538
+     "ok": 89.16607966456722,
+     "all": 87.60133333333039
     }
    },
    "broodLoss": {
     "egg": 0,
     "fry": 0,
     "smolt": 0,
-    "ocean": 0.00125,
-    "return": 0.015,
+    "ocean": 0,
+    "return": 0.00625,
     "spawn": 0
    },
    "broodLossGivenReach": {
     "egg": 0,
     "fry": 0,
     "smolt": 0,
-    "ocean": 0.00125,
-    "return": 0.015018773466833541,
+    "ocean": 0,
+    "return": 0.00625,
     "spawn": 0
    },
-   "offscreenShare": 0.028717948717948718,
-   "oceanSeaShare": 0.14213197969543148,
-   "jackShareOfMales": 0.030456852791878174,
+   "offscreenShare": 0.039334341906202726,
+   "oceanSeaShare": 0.125,
+   "jackShareOfMales": 0.03299492385786802,
    "malesMatured": 394,
-   "jackPerDecision": 0.029339853300733496,
-   "decisions": 409,
+   "jackPerDecision": 0.03209876543209877,
+   "decisions": 405,
    "broodEmerged": 0.18072916666666658
   },
   {
@@ -323,14 +322,14 @@
    "skill": "skilled",
    "lives": 800,
    "brood": 6,
-   "completion": 0.9975,
-   "completionCi": 0.0034604894884972194,
-   "timeouts": 1,
-   "firstFishCompletion": 0.6875,
-   "siblingsUsedMean": 0.4375,
-   "siblingsUsedCompletedMean": 0.43107769423558895,
-   "playSecondsMean": 712.755437500042,
-   "playSecondsCompletedMean": 712.1470969089813,
+   "completion": 0.99625,
+   "completionCi": 0.004235560396807033,
+   "timeouts": 3,
+   "firstFishCompletion": 0.8025,
+   "siblingsUsedMean": 0.215,
+   "siblingsUsedCompletedMean": 0.21580928481806774,
+   "playSecondsMean": 697.0960833333761,
+   "playSecondsCompletedMean": 696.6242367210804,
    "stages": {
     "egg": {
      "attempts": 800,
@@ -340,78 +339,74 @@
      "causes": {}
     },
     "fry": {
-     "attempts": 854,
-     "deaths": 54,
-     "rate": 0.06323185011709602,
-     "ci": 0.01632341938383501,
+     "attempts": 845,
+     "deaths": 45,
+     "rate": 0.05325443786982249,
+     "ci": 0.015139873913070184,
      "causes": {
-      "merganser": 9,
-      "trout": 45
+      "trout": 36,
+      "merganser": 9
      }
     },
     "smolt": {
-     "attempts": 819,
-     "deaths": 19,
-     "rate": 0.0231990231990232,
-     "ci": 0.010309842070910652,
+     "attempts": 817,
+     "deaths": 17,
+     "rate": 0.0208078335373317,
+     "ci": 0.009787965744176159,
      "causes": {
       "seal": 16,
-      "gull": 2,
       "merganser": 1
      }
     },
     "ocean": {
+     "attempts": 835,
+     "deaths": 35,
+     "rate": 0.041916167664670656,
+     "ci": 0.013592688794190514,
+     "causes": {
+      "sea": 33,
+      "orca": 2
+     }
+    },
+    "return:sea": {
+     "attempts": 806,
+     "deaths": 3,
+     "rate": 0.0037220843672456576,
+     "ci": 0.004204089070071456,
+     "causes": {
+      "gillnet": 3
+     }
+    },
+    "return:river": {
      "attempts": 836,
      "deaths": 36,
      "rate": 0.0430622009569378,
      "ci": 0.013760775166037173,
      "causes": {
-      "orca": 2,
-      "sea": 31,
-      "shark": 2,
-      "seal": 1
-     }
-    },
-    "return:sea": {
-     "attempts": 804,
-     "deaths": 3,
-     "rate": 0.0037313432835820895,
-     "ci": 0.004214527419073873,
-     "causes": {
-      "gillnet": 2,
-      "exhaustion": 1
-     }
-    },
-    "return:river": {
-     "attempts": 940,
-     "deaths": 138,
-     "rate": 0.14680851063829786,
-     "ci": 0.022625126615609142,
-     "causes": {
-      "exhaustion": 116,
-      "heat": 2,
-      "angler": 20
+      "angler": 18,
+      "exhaustion": 12,
+      "heat": 6
      }
     },
     "return:lake": {
-     "attempts": 840,
-     "deaths": 41,
-     "rate": 0.04880952380952381,
-     "ci": 0.014571439594352092,
+     "attempts": 822,
+     "deaths": 22,
+     "rate": 0.0267639902676399,
+     "ci": 0.011033280996162327,
      "causes": {
-      "exhaustion": 31,
-      "heat": 10,
-      "timeout": 1
+      "exhaustion": 17,
+      "heat": 4,
+      "timeout": 3,
+      "bear": 1
      }
     },
     "spawn": {
-     "attempts": 858,
-     "deaths": 60,
-     "rate": 0.06993006993006994,
-     "ci": 0.017064839597772767,
+     "attempts": 811,
+     "deaths": 14,
+     "rate": 0.01726263871763255,
+     "ci": 0.008964332743719713,
      "causes": {
-      "prespawn": 7,
-      "noSpawn": 43,
+      "noSpawn": 4,
       "bear": 10
      }
     }
@@ -422,24 +417,24 @@
      "all": 57.23783333333135
     },
     "fry": {
-     "ok": 134.63758865248016,
-     "all": 130.62606486908717
+     "ok": 137.6773750000029,
+     "all": 134.26236686390803
     },
     "smolt": {
-     "ok": 75.81004246284208,
-     "all": 75.04330431177156
+     "ok": 76.28644247038606,
+     "all": 75.50103519668431
     },
     "ocean": {
-     "ok": 214.7447712418847,
-     "all": 209.5646275489496
+     "ok": 214.38146214104583,
+     "all": 209.41739583338483
     },
     "return": {
-     "ok": 103.30337272279225,
-     "all": 108.53677446102488
+     "ok": 104.69220142602084,
+     "all": 107.70903639371059
     },
     "spawn": {
-     "ok": 90.00808270676397,
-     "all": 91.88877233876929
+     "ok": 91.16672940192092,
+     "all": 91.18725852856252
     }
    },
    "broodLoss": {
@@ -447,7 +442,7 @@
     "fry": 0,
     "smolt": 0,
     "ocean": 0,
-    "return": 0.0025,
+    "return": 0.00375,
     "spawn": 0
    },
    "broodLossGivenReach": {
@@ -455,333 +450,331 @@
     "fry": 0,
     "smolt": 0,
     "ocean": 0,
-    "return": 0.0025,
+    "return": 0.00375,
     "spawn": 0
    },
-   "offscreenShare": 0.08831908831908832,
-   "oceanSeaShare": 0.8611111111111112,
-   "jackShareOfMales": 0.05154639175257732,
+   "offscreenShare": 0.19186046511627908,
+   "oceanSeaShare": 0.9428571428571428,
+   "jackShareOfMales": 0.05670103092783505,
    "malesMatured": 388,
-   "jackPerDecision": 0.04950495049504951,
-   "decisions": 404,
+   "jackPerDecision": 0.054187192118226604,
+   "decisions": 406,
    "broodEmerged": 0.17468750000000008
   },
   {
    "difficulty": "wild",
    "skill": "novice",
    "lives": 800,
-   "brood": 4,
-   "completion": 0.015,
-   "completionCi": 0.00842315558445883,
+   "brood": 3,
+   "completion": 0.1,
+   "completionCi": 0.020788939366884498,
    "timeouts": 0,
-   "firstFishCompletion": 0.00125,
-   "siblingsUsedMean": 2.9875,
-   "siblingsUsedCompletedMean": 2.1666666666666665,
-   "playSecondsMean": 276.23683333333497,
-   "playSecondsCompletedMean": 720.8041666667247,
+   "firstFishCompletion": 0.01,
+   "siblingsUsedMean": 1.95375,
+   "siblingsUsedCompletedMean": 1.5375,
+   "playSecondsMean": 380.3973333333449,
+   "playSecondsCompletedMean": 696.2477083333736,
    "stages": {
     "egg": {
-     "attempts": 1958,
-     "deaths": 1346,
-     "rate": 0.6874361593462717,
-     "ci": 0.020532190317109133,
+     "attempts": 1022,
+     "deaths": 240,
+     "rate": 0.23483365949119372,
+     "ci": 0.02598894948904046,
      "causes": {
-      "scour": 998,
-      "sculpin": 348
+      "scour": 239,
+      "sculpin": 1
      }
     },
     "fry": {
-     "attempts": 1046,
-     "deaths": 547,
-     "rate": 0.5229445506692161,
-     "ci": 0.030269307168202426,
+     "attempts": 1305,
+     "deaths": 658,
+     "rate": 0.5042145593869731,
+     "ci": 0.027127226338896006,
      "causes": {
-      "trout": 417,
-      "merganser": 130
+      "trout": 500,
+      "merganser": 158
      }
     },
     "smolt": {
-     "attempts": 1195,
-     "deaths": 1057,
-     "rate": 0.8845188284518829,
-     "ci": 0.018120962026756667,
+     "attempts": 1188,
+     "deaths": 797,
+     "rate": 0.6708754208754208,
+     "ci": 0.026720768827224517,
      "causes": {
-      "merganser": 331,
-      "char": 217,
-      "seal": 180,
-      "gull": 145,
-      "bird": 184
+      "seal": 328,
+      "gull": 164,
+      "merganser": 233,
+      "char": 31,
+      "bird": 41
      }
     },
     "ocean": {
-     "attempts": 194,
-     "deaths": 100,
-     "rate": 0.5154639175257731,
-     "ci": 0.07032624078183398,
+     "attempts": 540,
+     "deaths": 270,
+     "rate": 0.5,
+     "ci": 0.04217248532536965,
      "causes": {
-      "seal": 70,
-      "sea": 7,
-      "orca": 18,
-      "shark": 5
+      "seal": 123,
+      "shark": 10,
+      "sea": 66,
+      "orca": 71
      }
     },
     "return:sea": {
-     "attempts": 107,
-     "deaths": 33,
-     "rate": 0.308411214953271,
-     "ci": 0.0875091034925832,
+     "attempts": 307,
+     "deaths": 94,
+     "rate": 0.30618892508143325,
+     "ci": 0.051558733019441215,
      "causes": {
-      "gillnet": 33
+      "gillnet": 93,
+      "exhaustion": 1
      }
     },
     "return:river": {
-     "attempts": 103,
-     "deaths": 87,
-     "rate": 0.8446601941747572,
-     "ci": 0.06995517573711733,
+     "attempts": 289,
+     "deaths": 178,
+     "rate": 0.615916955017301,
+     "ci": 0.05607648687367509,
      "causes": {
-      "exhaustion": 24,
-      "bear": 53,
-      "angler": 8,
+      "exhaustion": 88,
+      "bear": 54,
+      "angler": 34,
       "heat": 2
      }
     },
     "return:lake": {
-     "attempts": 17,
-     "deaths": 4,
-     "rate": 0.23529411764705882,
-     "ci": 0.20164356224736518,
+     "attempts": 121,
+     "deaths": 32,
+     "rate": 0.2644628099173554,
+     "ci": 0.07858651109147292,
      "causes": {
-      "bear": 3,
-      "exhaustion": 1
+      "exhaustion": 25,
+      "bear": 7
      }
     },
     "spawn": {
-     "attempts": 15,
-     "deaths": 3,
-     "rate": 0.2,
-     "ci": 0.20242792956177433,
+     "attempts": 94,
+     "deaths": 14,
+     "rate": 0.14893617021276595,
+     "ci": 0.07197361265680319,
      "causes": {
-      "bear": 3
+      "bear": 12,
+      "prespawn": 2
      }
     }
    },
    "seconds": {
     "egg": {
-     "ok": 52.813453159039696,
-     "all": 38.93656792645463
+     "ok": 52.97397698209546,
+     "all": 49.49171559034415
     },
     "fry": {
-     "ok": 134.10813008129972,
-     "all": 82.31456528713402
+     "ok": 137.12015199161522,
+     "all": 87.02062081401336
     },
     "smolt": {
-     "ok": 56.54974358974165,
-     "all": 22.530298742138047
+     "ok": 55.93416666666481,
+     "all": 37.31063458856262
     },
     "ocean": {
-     "ok": 204.7756410256965,
-     "all": 125.01784313728137
+     "ok": 197.71228482008186,
+     "all": 131.64338507024075
     },
     "return": {
-     "ok": 109.87380952380491,
-     "all": 57.35887850467091
+     "ok": 106.43639455781938,
+     "all": 62.40190010857579
     },
     "spawn": {
-     "ok": 70.36666666666449,
-     "all": 67.0088888888868
+     "ok": 92.77499999999705,
+     "all": 84.53173758864979
     }
    },
    "broodLoss": {
-    "egg": 0.235,
-    "fry": 0.14125,
-    "smolt": 0.45125,
-    "ocean": 0.055,
-    "return": 0.10125,
-    "spawn": 0.00125
+    "egg": 0.0225,
+    "fry": 0.16875,
+    "smolt": 0.32,
+    "ocean": 0.15125,
+    "return": 0.22625,
+    "spawn": 0.01125
    },
    "broodLossGivenReach": {
-    "egg": 0.235,
-    "fry": 0.184640522875817,
-    "smolt": 0.7234468937875751,
-    "ocean": 0.3188405797101449,
-    "return": 0.8617021276595744,
-    "spawn": 0.07692307692307693
+    "egg": 0.0225,
+    "fry": 0.17263427109974425,
+    "smolt": 0.3956723338485317,
+    "ocean": 0.309462915601023,
+    "return": 0.6703703703703704,
+    "spawn": 0.10112359550561797
    },
-   "offscreenShare": 0.0022033364809568774,
-   "oceanSeaShare": 0.07,
-   "jackShareOfMales": 0.037037037037037035,
-   "malesMatured": 54,
-   "jackPerDecision": 0.043478260869565216,
-   "decisions": 46,
-   "broodEmerged": 0.19376361655773422
+   "offscreenShare": 0.02890932982917214,
+   "oceanSeaShare": 0.24444444444444444,
+   "jackShareOfMales": 0.06629834254143646,
+   "malesMatured": 181,
+   "jackPerDecision": 0.06779661016949153,
+   "decisions": 177,
+   "broodEmerged": 0.17647058823529427
   },
   {
    "difficulty": "wild",
    "skill": "average",
    "lives": 800,
-   "brood": 4,
-   "completion": 0.69875,
-   "completionCi": 0.03179329326878547,
+   "brood": 3,
+   "completion": 0.6825,
+   "completionCi": 0.03225776476292181,
    "timeouts": 0,
-   "firstFishCompletion": 0.1075,
-   "siblingsUsedMean": 2.05375,
-   "siblingsUsedCompletedMean": 1.6457960644007155,
-   "playSecondsMean": 659.2119375000312,
-   "playSecondsCompletedMean": 707.9790995826227,
+   "firstFishCompletion": 0.1575,
+   "siblingsUsedMean": 1.39625,
+   "siblingsUsedCompletedMean": 1.1153846153846154,
+   "playSecondsMean": 648.1873333333638,
+   "playSecondsCompletedMean": 702.9113247863625,
    "stages": {
     "egg": {
-     "attempts": 860,
-     "deaths": 60,
-     "rate": 0.06976744186046512,
-     "ci": 0.017026642332206413,
+     "attempts": 801,
+     "deaths": 1,
+     "rate": 0.0012484394506866417,
+     "ci": 0.0024454134172815453,
      "causes": {
-      "sculpin": 55,
-      "scour": 5
+      "scour": 1
      }
     },
     "fry": {
-     "attempts": 1004,
-     "deaths": 207,
-     "rate": 0.2061752988047809,
-     "ci": 0.0250247550733544,
+     "attempts": 1014,
+     "deaths": 224,
+     "rate": 0.22090729783037474,
+     "ci": 0.025535048888242342,
      "causes": {
-      "trout": 161,
-      "merganser": 46
+      "merganser": 37,
+      "trout": 187
      }
     },
     "smolt": {
-     "attempts": 1420,
-     "deaths": 673,
-     "rate": 0.47394366197183097,
-     "ci": 0.02597116239246033,
+     "attempts": 1024,
+     "deaths": 255,
+     "rate": 0.2490234375,
+     "ci": 0.02648740405087377,
      "causes": {
-      "seal": 286,
-      "char": 163,
-      "merganser": 120,
-      "gull": 103,
-      "bird": 1
+      "merganser": 49,
+      "seal": 160,
+      "gull": 30,
+      "char": 16
      }
     },
     "ocean": {
-     "attempts": 993,
-     "deaths": 275,
-     "rate": 0.2769385699899295,
-     "ci": 0.027833047940856292,
+     "attempts": 1098,
+     "deaths": 377,
+     "rate": 0.34335154826958103,
+     "ci": 0.02808606319190953,
      "causes": {
-      "orca": 63,
-      "seal": 128,
-      "sea": 71,
-      "shark": 13
+      "sea": 169,
+      "orca": 70,
+      "seal": 130,
+      "shark": 8
      }
     },
     "return:sea": {
-     "attempts": 772,
-     "deaths": 64,
-     "rate": 0.08290155440414508,
-     "ci": 0.019450767233017384,
+     "attempts": 760,
+     "deaths": 50,
+     "rate": 0.06578947368421052,
+     "ci": 0.01762584146115809,
      "causes": {
-      "gillnet": 57,
-      "exhaustion": 7
+      "gillnet": 50
      }
     },
     "return:river": {
-     "attempts": 1072,
-     "deaths": 472,
-     "rate": 0.44029850746268656,
-     "ci": 0.029717380010090125,
+     "attempts": 923,
+     "deaths": 314,
+     "rate": 0.3401950162513543,
+     "ci": 0.030565182284049933,
      "causes": {
-      "exhaustion": 216,
-      "bear": 155,
-      "heat": 29,
-      "angler": 72
+      "bear": 85,
+      "angler": 52,
+      "exhaustion": 159,
+      "heat": 18
      }
     },
     "return:lake": {
-     "attempts": 660,
-     "deaths": 85,
-     "rate": 0.12878787878787878,
-     "ci": 0.02555545120606461,
+     "attempts": 675,
+     "deaths": 115,
+     "rate": 0.17037037037037037,
+     "ci": 0.02836242404124338,
      "causes": {
-      "bear": 62,
-      "exhaustion": 22,
-      "heat": 1
+      "bear": 35,
+      "exhaustion": 80
      }
     },
     "spawn": {
-     "attempts": 603,
-     "deaths": 44,
-     "rate": 0.07296849087893864,
-     "ci": 0.02075928280364764,
+     "attempts": 581,
+     "deaths": 35,
+     "rate": 0.060240963855421686,
+     "ci": 0.01934738243336537,
      "causes": {
-      "bear": 41,
-      "prespawn": 3
+      "bear": 33,
+      "prespawn": 2
      }
     }
    },
    "seconds": {
     "egg": {
-     "ok": 54.47964583333149,
-     "all": 52.50003875968818
+     "ok": 55.13183333333144,
+     "all": 55.10903037869141
     },
     "fry": {
-     "ok": 133.8812632023648,
-     "all": 115.31894701542473
+     "ok": 136.90554841473897,
+     "all": 117.12927478376571
     },
     "smolt": {
-     "ok": 65.07018321512757,
-     "all": 45.71673542354083
+     "ok": 64.60307730181935,
+     "all": 57.000250896055356
     },
     "ocean": {
-     "ok": 198.65153545510447,
-     "all": 161.77109126987878
+     "ok": 198.97242026271468,
+     "all": 157.11459810878043
     },
     "return": {
-     "ok": 115.18517964071505,
-     "all": 97.53471502590449
+     "ok": 108.92097625329394,
+     "all": 93.18519736841756
     },
     "spawn": {
-     "ok": 87.00408467501204,
-     "all": 84.82343836373401
+     "ok": 87.26962759462478,
+     "all": 84.99965576591806
     }
    },
    "broodLoss": {
     "egg": 0,
-    "fry": 0.00375,
-    "smolt": 0.0625,
-    "ocean": 0.03625,
-    "return": 0.17875,
-    "spawn": 0.02
+    "fry": 0.0125,
+    "smolt": 0.02625,
+    "ocean": 0.06,
+    "return": 0.20125,
+    "spawn": 0.0175
    },
    "broodLossGivenReach": {
     "egg": 0,
-    "fry": 0.00375,
-    "smolt": 0.06273525721455459,
-    "ocean": 0.038821954484605084,
-    "return": 0.1991643454038997,
-    "spawn": 0.02782608695652174
+    "fry": 0.0125,
+    "smolt": 0.026582278481012658,
+    "ocean": 0.06241872561768531,
+    "return": 0.22330097087378642,
+    "spawn": 0.025
    },
-   "offscreenShare": 0.03776595744680851,
-   "oceanSeaShare": 0.2581818181818182,
-   "jackShareOfMales": 0.059431524547803614,
-   "malesMatured": 387,
-   "jackPerDecision": 0.05721393034825871,
-   "decisions": 402,
-   "broodEmerged": 0.17458333333333326
+   "offscreenShare": 0.12326768781911014,
+   "oceanSeaShare": 0.4482758620689655,
+   "jackShareOfMales": 0.022556390977443608,
+   "malesMatured": 399,
+   "jackPerDecision": 0.019271948608137045,
+   "decisions": 467,
+   "broodEmerged": 0.17531249999999995
   },
   {
    "difficulty": "wild",
    "skill": "skilled",
    "lives": 800,
-   "brood": 4,
-   "completion": 0.9325,
-   "completionCi": 0.017385507973596864,
+   "brood": 3,
+   "completion": 0.93625,
+   "completionCi": 0.016929615231156315,
    "timeouts": 0,
-   "firstFishCompletion": 0.38375,
-   "siblingsUsedMean": 1.04,
-   "siblingsUsedCompletedMean": 0.8981233243967829,
-   "playSecondsMean": 710.7189583333708,
-   "playSecondsCompletedMean": 717.8208221626847,
+   "firstFishCompletion": 0.4475,
+   "siblingsUsedMean": 0.74875,
+   "siblingsUsedCompletedMean": 0.6635514018691588,
+   "playSecondsMean": 697.6440416667033,
+   "playSecondsCompletedMean": 704.2407432132115,
    "stages": {
     "egg": {
      "attempts": 800,
@@ -791,131 +784,132 @@
      "causes": {}
     },
     "fry": {
-     "attempts": 881,
-     "deaths": 81,
-     "rate": 0.09194097616345062,
-     "ci": 0.019080058928105013,
+     "attempts": 867,
+     "deaths": 68,
+     "rate": 0.0784313725490196,
+     "ci": 0.017895971157704204,
      "causes": {
-      "merganser": 25,
-      "trout": 56
+      "trout": 47,
+      "merganser": 21
      }
     },
     "smolt": {
-     "attempts": 1089,
-     "deaths": 301,
-     "rate": 0.2764003673094582,
-     "ci": 0.0265619899635619,
+     "attempts": 877,
+     "deaths": 80,
+     "rate": 0.09122006841505131,
+     "ci": 0.019055960130800145,
      "causes": {
-      "seal": 118,
-      "merganser": 29,
-      "char": 149,
-      "gull": 5
+      "merganser": 9,
+      "seal": 56,
+      "char": 13,
+      "gull": 2
      }
     },
     "ocean": {
-     "attempts": 894,
-     "deaths": 109,
-     "rate": 0.12192393736017897,
-     "ci": 0.021448546685095986,
+     "attempts": 972,
+     "deaths": 185,
+     "rate": 0.19032921810699588,
+     "ci": 0.02467913333369361,
      "causes": {
-      "sea": 98,
-      "seal": 10,
-      "orca": 1
+      "sea": 168,
+      "seal": 15,
+      "orca": 1,
+      "shark": 1
      }
     },
     "return:sea": {
-     "attempts": 790,
-     "deaths": 6,
-     "rate": 0.007594936708860759,
-     "ci": 0.00605409303993495,
+     "attempts": 791,
+     "deaths": 3,
+     "rate": 0.0037926675094816687,
+     "ci": 0.004283660880204465,
      "causes": {
-      "gillnet": 6
+      "gillnet": 3
      }
     },
     "return:river": {
-     "attempts": 1051,
-     "deaths": 298,
-     "rate": 0.28353948620361563,
-     "ci": 0.027249442251414534,
+     "attempts": 987,
+     "deaths": 222,
+     "rate": 0.22492401215805471,
+     "ci": 0.026048789555593144,
      "causes": {
-      "exhaustion": 220,
-      "angler": 37,
-      "bear": 27,
-      "heat": 14
+      "exhaustion": 160,
+      "angler": 34,
+      "bear": 12,
+      "heat": 16
      }
     },
     "return:lake": {
-     "attempts": 788,
-     "deaths": 37,
-     "rate": 0.046954314720812185,
-     "ci": 0.014770240798729722,
+     "attempts": 826,
+     "deaths": 76,
+     "rate": 0.09200968523002422,
+     "ci": 0.01971167037869848,
      "causes": {
-      "exhaustion": 27,
-      "heat": 9,
-      "bear": 1
+      "exhaustion": 73,
+      "bear": 1,
+      "heat": 2
      }
     },
     "spawn": {
-     "attempts": 800,
-     "deaths": 54,
-     "rate": 0.0675,
-     "ci": 0.017385507973596864,
+     "attempts": 765,
+     "deaths": 16,
+     "rate": 0.02091503267973856,
+     "ci": 0.010140627241269434,
      "causes": {
-      "noSpawn": 38,
-      "prespawn": 4,
-      "bear": 12
+      "bear": 11,
+      "noSpawn": 4,
+      "prespawn": 1
      }
     }
    },
    "seconds": {
     "egg": {
-     "ok": 54.59335416666483,
-     "all": 54.59335416666483
+     "ok": 55.392687499998154,
+     "all": 55.392687499998154
     },
     "fry": {
-     "ok": 133.86553173602255,
-     "all": 126.94105644546036
+     "ok": 136.87043350168366,
+     "all": 131.1530813953488
     },
     "smolt": {
-     "ok": 79.32869875222488,
-     "all": 62.340260565615594
+     "ok": 80.97944812361709,
+     "all": 76.24980039919865
     },
     "ocean": {
-     "ok": 201.65882212690062,
-     "all": 188.06599832920296
+     "ok": 201.08732718899316,
+     "all": 180.4657568238648
     },
     "return": {
-     "ok": 113.9889780154455,
-     "all": 112.64383966244493
+     "ok": 103.90837821663254,
+     "all": 101.48510324483375
     },
     "spawn": {
-     "ok": 91.10491510276731,
-     "all": 92.37385416666355
+     "ok": 92.22238540275619,
+     "all": 92.29006535947404
     }
    },
    "broodLoss": {
     "egg": 0,
-    "fry": 0,
-    "smolt": 0.015,
-    "ocean": 0.00375,
-    "return": 0.0425,
-    "spawn": 0.00625
+    "fry": 0.00125,
+    "smolt": 0.0025,
+    "ocean": 0.0125,
+    "return": 0.04625,
+    "spawn": 0.00125
    },
    "broodLossGivenReach": {
     "egg": 0,
-    "fry": 0,
-    "smolt": 0.015,
-    "ocean": 0.0038071065989847717,
-    "return": 0.04331210191082802,
-    "spawn": 0.006657789613848202
+    "fry": 0.00125,
+    "smolt": 0.0025031289111389237,
+    "ocean": 0.012547051442910916,
+    "return": 0.04701397712833545,
+    "spawn": 0.0013333333333333333
    },
-   "offscreenShare": 0.11060948081264109,
-   "oceanSeaShare": 0.8990825688073395,
-   "jackShareOfMales": 0.06027397260273973,
-   "malesMatured": 365,
-   "jackPerDecision": 0.05365853658536585,
-   "decisions": 410,
-   "broodEmerged": 0.1742708333333332
+   "offscreenShare": 0.25846153846153846,
+   "oceanSeaShare": 0.9081081081081082,
+   "jackShareOfMales": 0.07859078590785908,
+   "malesMatured": 369,
+   "jackPerDecision": 0.06728538283062645,
+   "decisions": 431,
+   "broodEmerged": 0.17520833333333322
   }
  ],
  "roles": [
@@ -924,50 +918,152 @@
    "skill": "novice",
    "role": "female",
    "n": 150,
-   "spawned": 132,
+   "spawned": 134,
    "causes": {
-    "bear": 17,
-    "prespawn": 1
+    "bear": 16
    },
-   "fitnessMean": 0.23684927430807926
+   "fitnessMean": 1.1456529584683581
   },
   {
    "difficulty": "fieldGuide",
    "skill": "novice",
    "role": "largeMale",
    "n": 150,
-   "spawned": 143,
+   "spawned": 139,
    "causes": {
-    "bear": 7
+    "bear": 11
    },
-   "fitnessMean": 0.555950715950716
+   "fitnessMean": 0.9134268754310361
   },
   {
    "difficulty": "fieldGuide",
    "skill": "novice",
    "role": "jack",
    "n": 150,
-   "spawned": 117,
+   "spawned": 115,
    "causes": {
-    "noSpawn": 23,
-    "bear": 8,
-    "prespawn": 2
+    "noSpawn": 27,
+    "prespawn": 3,
+    "bear": 5
    },
-   "fitnessMean": 0.16523890923890933
+   "fitnessMean": 0.30178477474248844
   },
   {
    "difficulty": "fieldGuide",
    "skill": "average",
    "role": "female",
    "n": 150,
-   "spawned": 141,
+   "spawned": 145,
    "causes": {
-    "bear": 9
+    "bear": 5
    },
-   "fitnessMean": 0.08490529130803977
+   "fitnessMean": 0.9611241409351774
   },
   {
    "difficulty": "fieldGuide",
+   "skill": "average",
+   "role": "largeMale",
+   "n": 150,
+   "spawned": 148,
+   "causes": {
+    "bear": 2
+   },
+   "fitnessMean": 1.027776155791101
+  },
+  {
+   "difficulty": "fieldGuide",
+   "skill": "average",
+   "role": "jack",
+   "n": 150,
+   "spawned": 133,
+   "causes": {
+    "bear": 10,
+    "noSpawn": 6,
+    "prespawn": 1
+   },
+   "fitnessMean": 0.4283497412641431
+  },
+  {
+   "difficulty": "fieldGuide",
+   "skill": "skilled",
+   "role": "female",
+   "n": 150,
+   "spawned": 147,
+   "causes": {
+    "bear": 2,
+    "noSpawn": 1
+   },
+   "fitnessMean": 1.0119433094354278
+  },
+  {
+   "difficulty": "fieldGuide",
+   "skill": "skilled",
+   "role": "largeMale",
+   "n": 150,
+   "spawned": 150,
+   "causes": {},
+   "fitnessMean": 1.0792452435891926
+  },
+  {
+   "difficulty": "fieldGuide",
+   "skill": "skilled",
+   "role": "jack",
+   "n": 150,
+   "spawned": 144,
+   "causes": {
+    "bear": 6
+   },
+   "fitnessMean": 0.5996075130101154
+  },
+  {
+   "difficulty": "wild",
+   "skill": "novice",
+   "role": "female",
+   "n": 150,
+   "spawned": 115,
+   "causes": {
+    "bear": 34,
+    "prespawn": 1
+   },
+   "fitnessMean": 1.0091038212468275
+  },
+  {
+   "difficulty": "wild",
+   "skill": "novice",
+   "role": "largeMale",
+   "n": 150,
+   "spawned": 136,
+   "causes": {
+    "bear": 14
+   },
+   "fitnessMean": 0.8847169431620776
+  },
+  {
+   "difficulty": "wild",
+   "skill": "novice",
+   "role": "jack",
+   "n": 150,
+   "spawned": 117,
+   "causes": {
+    "prespawn": 3,
+    "noSpawn": 28,
+    "bear": 2
+   },
+   "fitnessMean": 0.2700539516944634
+  },
+  {
+   "difficulty": "wild",
+   "skill": "average",
+   "role": "female",
+   "n": 150,
+   "spawned": 142,
+   "causes": {
+    "bear": 8
+   },
+   "fitnessMean": 0.9318924874171279
+  },
+  {
+   "difficulty": "wild",
    "skill": "average",
    "role": "largeMale",
    "n": 150,
@@ -975,136 +1071,31 @@
    "causes": {
     "bear": 3
    },
-   "fitnessMean": 0.608964042759961
-  },
-  {
-   "difficulty": "fieldGuide",
-   "skill": "average",
-   "role": "jack",
-   "n": 150,
-   "spawned": 137,
-   "causes": {
-    "bear": 8,
-    "noSpawn": 4,
-    "prespawn": 1
-   },
-   "fitnessMean": 0.32990198123044834
-  },
-  {
-   "difficulty": "fieldGuide",
-   "skill": "skilled",
-   "role": "female",
-   "n": 150,
-   "spawned": 131,
-   "causes": {
-    "bear": 3,
-    "noSpawn": 14,
-    "prespawn": 2
-   },
-   "fitnessMean": 0.02663939025674374
-  },
-  {
-   "difficulty": "fieldGuide",
-   "skill": "skilled",
-   "role": "largeMale",
-   "n": 150,
-   "spawned": 150,
-   "causes": {},
-   "fitnessMean": 0.6274844444444448
-  },
-  {
-   "difficulty": "fieldGuide",
-   "skill": "skilled",
-   "role": "jack",
-   "n": 150,
-   "spawned": 148,
-   "causes": {
-    "bear": 2
-   },
-   "fitnessMean": 0.4260592020592017
+   "fitnessMean": 0.9957970221401863
   },
   {
    "difficulty": "wild",
-   "skill": "novice",
-   "role": "female",
+   "skill": "average",
+   "role": "jack",
    "n": 150,
-   "spawned": 116,
+   "spawned": 141,
    "causes": {
-    "bear": 31,
     "noSpawn": 2,
+    "bear": 6,
     "prespawn": 1
    },
-   "fitnessMean": 0.21692551073943672
+   "fitnessMean": 0.46183051700767214
   },
   {
    "difficulty": "wild",
-   "skill": "novice",
-   "role": "largeMale",
-   "n": 150,
-   "spawned": 134,
-   "causes": {
-    "bear": 16
-   },
-   "fitnessMean": 0.5288614072494668
-  },
-  {
-   "difficulty": "wild",
-   "skill": "novice",
-   "role": "jack",
-   "n": 150,
-   "spawned": 119,
-   "causes": {
-    "prespawn": 3,
-    "bear": 6,
-    "noSpawn": 22
-   },
-   "fitnessMean": 0.1602176870748299
-  },
-  {
-   "difficulty": "wild",
-   "skill": "average",
+   "skill": "skilled",
    "role": "female",
-   "n": 150,
-   "spawned": 138,
-   "causes": {
-    "bear": 12
-   },
-   "fitnessMean": 0.0899843854866883
-  },
-  {
-   "difficulty": "wild",
-   "skill": "average",
-   "role": "largeMale",
    "n": 150,
    "spawned": 144,
    "causes": {
     "bear": 6
    },
-   "fitnessMean": 0.5847539682539683
-  },
-  {
-   "difficulty": "wild",
-   "skill": "average",
-   "role": "jack",
-   "n": 150,
-   "spawned": 142,
-   "causes": {
-    "bear": 7,
-    "prespawn": 1
-   },
-   "fitnessMean": 0.3075278336686785
-  },
-  {
-   "difficulty": "wild",
-   "skill": "skilled",
-   "role": "female",
-   "n": 150,
-   "spawned": 142,
-   "causes": {
-    "bear": 4,
-    "noSpawn": 4
-   },
-   "fitnessMean": 0.03177010746520158
+   "fitnessMean": 0.9856372195655418
   },
   {
    "difficulty": "wild",
@@ -1113,18 +1104,18 @@
    "n": 150,
    "spawned": 150,
    "causes": {},
-   "fitnessMean": 0.625871746031746
+   "fitnessMean": 1.040497107837188
   },
   {
    "difficulty": "wild",
    "skill": "skilled",
    "role": "jack",
    "n": 150,
-   "spawned": 146,
+   "spawned": 147,
    "causes": {
-    "bear": 4
+    "bear": 3
    },
-   "fitnessMean": 0.419538160469667
+   "fitnessMean": 0.629725462680491
   }
  ],
  "lineages": [
@@ -1147,149 +1138,149 @@
    ],
    "meanGenerationsPlayed": 10,
    "completionByGen": [
-    0.78,
-    0.82,
-    0.78,
-    0.74,
-    0.76,
-    0.88,
-    0.7,
     0.86,
-    0.7,
-    0.74
+    0.88,
+    0.96,
+    0.88,
+    0.9,
+    0.86,
+    0.9,
+    0.98,
+    0.92,
+    0.88
    ],
-   "strayRate": 0.198,
-   "jackShareOfMales": 0.03409090909090909,
-   "malesMatured": 264,
+   "strayRate": 0.086,
+   "jackShareOfMales": 0.031746031746031744,
+   "malesMatured": 252,
    "jackByGen": [
     {
      "males": 24,
+     "jacks": 1
+    },
+    {
+     "males": 25,
+     "jacks": 2
+    },
+    {
+     "males": 24,
+     "jacks": 1
+    },
+    {
+     "males": 25,
+     "jacks": 1
+    },
+    {
+     "males": 29,
      "jacks": 0
     },
     {
-     "males": 22,
+     "males": 25,
      "jacks": 1
-    },
-    {
-     "males": 27,
-     "jacks": 1
-    },
-    {
-     "males": 30,
-     "jacks": 1
-    },
-    {
-     "males": 28,
-     "jacks": 0
-    },
-    {
-     "males": 28,
-     "jacks": 3
     },
     {
      "males": 25,
      "jacks": 0
     },
     {
-     "males": 26,
-     "jacks": 1
+     "males": 29,
+     "jacks": 2
     },
     {
-     "males": 24,
-     "jacks": 1
+     "males": 25,
+     "jacks": 0
     },
     {
-     "males": 30,
-     "jacks": 1
+     "males": 21,
+     "jacks": 0
     }
    ],
    "bvByGen": {
     "size": [
      0.09129697254341368,
-     -0.09997490154285579,
-     0.14536999479410556,
-     0.2800623912347007,
-     0.1470939991125878,
-     0.23021220354935906,
-     0.12798793260825733,
-     0.22227347224371738,
-     0.11291038022056349,
-     0.18980147179783743
+     -0.1069759921013737,
+     0.09006440328183903,
+     0.09588856294737194,
+     0.003757795063969529,
+     0.2156213648102845,
+     0.1863368222190843,
+     0.21102812700413934,
+     0.2761917943534222,
+     0.151886668216695
     ],
     "jack": [
      0.016676105741586855,
-     -0.1438133576312356,
-     0.0011018866551480056,
-     -0.030047902623329667,
-     0.13996954909610543,
-     -0.04746780616703089,
-     -0.03881992666620824,
-     0.18990914710617268,
-     -0.016369795323764987,
-     -0.12754485970247945
+     -0.038652237624241886,
+     0.04845080129008386,
+     0.02887014183838649,
+     0.03437793258263439,
+     -0.026606917172927572,
+     -0.08748993495202806,
+     -0.0656169424308754,
+     -0.11033111647235026,
+     -0.1333581743620304
     ],
     "runTiming": [
      0.10160089371265207,
-     0.004758667888345804,
-     -0.08299527944970174,
-     0.05616814744508435,
-     0.060368374926155856,
-     0.029072475820500866,
-     -0.016141870836636495,
-     -0.004913352814607701,
-     0.05952628187543183,
-     0.07418997443775707
+     -0.0364648917317,
+     0.026577720660705025,
+     0.07157556992189841,
+     0.08686253721989377,
+     0.09699549878384653,
+     0.08618719603712434,
+     -0.03933227657686708,
+     -0.1302334221841125,
+     0.10019877248090488
     ],
     "oceanAge": [
      -0.08648409253917513,
-     0.03670699450493499,
-     0.05812294803626223,
-     0.05143930657048756,
-     0.017749310929496987,
-     -0.052745643558784014,
-     0.10818326940817714,
-     -0.028108404746361608,
-     0.09327084097751959,
-     0.016519605365831053
+     0.04308275288783906,
+     0.012529906287791916,
+     0.06668549807524803,
+     -0.043709922351634685,
+     -0.06198622416601827,
+     0.09675023330180922,
+     -0.0987580465039696,
+     -0.08060561479833,
+     -0.09687593989497499
     ],
     "homing": [
      0.09896705947811717,
-     0.10071436132407316,
-     0.012653062902299738,
-     -0.07437087046940327,
-     -0.014563087418626169,
-     0.06382825904790625,
-     -0.015504626562302781,
-     -0.07985990351196005,
-     -0.11158864482540158,
-     -0.06068662645391844
+     0.038603345656224725,
+     -0.04685441648512442,
+     -0.19042221972576434,
+     -0.15630364584565126,
+     -0.13450830039728878,
+     -0.09768559604378586,
+     -0.048680097242071466,
+     -0.1386877928168455,
+     -0.14486729297877823
     ],
     "bodyDepth": [
      -0.05448760586277451,
-     0.11462842807408484,
-     0.139418464166325,
-     0.25670166599820265,
-     0.11457643313840674,
-     0.2701021964754058,
-     0.21732301343099078,
-     0.3515298896601638,
-     0.2184501834551799,
-     0.2790888446508284
+     -0.0026364906895877016,
+     0.08102272416403147,
+     0.10334830387584894,
+     0.2361872808479046,
+     0.30134827825831073,
+     0.3083067663634753,
+     0.4016124271377932,
+     0.21447148295272908,
+     0.4019254238770036
     ],
     "eggTradeoff": [
      -0.10923091555685,
-     -0.03689730473869204,
-     -0.010297824752465252,
-     -0.15913364814856043,
-     0.031458974895363076,
-     -0.011888274892009444,
-     -0.027109725819055776,
-     0.04285514243675035,
-     0.1768831269698909,
-     0.06907913641321092
+     0.03647464536949127,
+     -0.03874159565811636,
+     0.0002408021576476227,
+     0.06059845643314121,
+     0.13388606287993832,
+     0.10106969456362005,
+     -0.0003135978704968956,
+     0.13145342993513107,
+     0.06249115030453617
     ]
    },
-   "timeouts": 8
+   "timeouts": 4
   },
   {
    "difficulty": "fieldGuide",
@@ -1314,28 +1305,28 @@
     1,
     1,
     1,
-    1,
     0.96,
-    1,
-    1,
     0.98,
+    1,
+    1,
+    1,
     1
    ],
    "strayRate": 0.006,
-   "jackShareOfMales": 0.03088803088803089,
-   "malesMatured": 259,
+   "jackShareOfMales": 0.023622047244094488,
+   "malesMatured": 254,
    "jackByGen": [
     {
      "males": 23,
-     "jacks": 0
-    },
-    {
-     "males": 24,
      "jacks": 1
     },
     {
+     "males": 24,
+     "jacks": 0
+    },
+    {
      "males": 23,
-     "jacks": 2
+     "jacks": 1
     },
     {
      "males": 25,
@@ -1350,109 +1341,109 @@
      "jacks": 0
     },
     {
-     "males": 26,
+     "males": 25,
      "jacks": 1
     },
     {
      "males": 29,
-     "jacks": 1
-    },
-    {
-     "males": 27,
      "jacks": 0
     },
     {
-     "males": 28,
+     "males": 25,
+     "jacks": 0
+    },
+    {
+     "males": 26,
      "jacks": 0
     }
    ],
    "bvByGen": {
     "size": [
      0.020568861437720614,
-     0.048161936381401524,
-     0.006792853341160667,
-     -0.07888743274780109,
-     -0.016244803178245816,
-     -0.11636600332935947,
-     -0.09212905805547537,
-     -0.06086832323368828,
-     -0.008182744698327686,
-     0.05390996443091987
+     0.07683664926809369,
+     0.09440298764005403,
+     -0.017579122878854797,
+     -0.013574395811029922,
+     -0.08629430667425708,
+     -0.04323457291953886,
+     -0.04409566860241452,
+     0.0625185454741253,
+     0.03151192287493693
     ],
     "jack": [
      0.13760740755979162,
-     0.07866335432409455,
-     0.0011219563928347009,
-     -0.21176616224305675,
-     -0.1545525549720803,
-     -0.12188062377354893,
-     -0.24575896289180257,
-     -0.15970064809292686,
-     -0.02582535311513321,
-     -0.09648880091844783
+     0.013728405397814796,
+     -0.015123797014018616,
+     -0.19455471547810924,
+     -0.1703675207699424,
+     -0.09644576174885698,
+     -0.1844937791172563,
+     -0.12493842389307411,
+     -0.0175574853426054,
+     -0.07486551352322705
     ],
     "runTiming": [
      0.010263910094379327,
-     -0.012957982045015916,
-     -0.21620671699215077,
-     -0.12401861211172681,
-     -0.015301258823332817,
-     0.09329788511043065,
-     0.0741762780591592,
-     -0.11573675438151115,
-     0.11138443482266687,
-     0.02553861569196696
+     -0.06113005448930533,
+     -0.2672949295589474,
+     -0.18687833640833515,
+     -0.03829366214189798,
+     0.07135267291281773,
+     0.029815196738771893,
+     -0.10768999617504982,
+     0.0008392988814314706,
+     -0.052086103788003
     ],
     "oceanAge": [
      0.06091241814696988,
-     -0.10975572483266541,
-     -0.07415026261597003,
-     -0.1057650014532367,
-     0.005840730363877897,
-     -0.13357414403043963,
-     -0.07569927471220494,
-     0.0011484697354099405,
-     0.01775276609916421,
-     -0.015399967616309858
+     -0.11380620811839735,
+     -0.06957148223124764,
+     -0.10456001050601127,
+     0.04607653502056675,
+     -0.12023494577736242,
+     -0.08210415771410264,
+     -0.014493913864110206,
+     0.05575778090779887,
+     -0.049076843265982883
     ],
     "homing": [
      -0.020277983492165027,
-     0.040126658388865345,
-     -0.0059494195271344,
-     0.01463915836716131,
-     -0.035966270738790884,
-     -0.044497670787724285,
-     0.11406080214104306,
-     -0.03770438400044838,
-     -0.08496210259476764,
-     -0.022212728449331268
+     -0.00517504154940472,
+     -0.003009152217579415,
+     0.00652161132098324,
+     -0.04350096953746694,
+     -0.043327803941757406,
+     0.13126499314165982,
+     0.005510096450224069,
+     -0.06345476133027349,
+     0.005928685479852766
     ],
     "bodyDepth": [
      -0.21541664438013583,
-     -0.12491209308709929,
-     -0.1185093358005068,
-     0.016973429261330344,
-     0.0703853107863312,
-     0.05573308993906103,
-     -0.09770092659405379,
-     -0.11478407252851865,
-     -0.08533016480689926,
-     -0.0055272998894398805
+     -0.09537258265748616,
+     -0.11023227306261127,
+     0.033540683897071266,
+     0.08527480517194755,
+     0.08182875850065197,
+     -0.09004049798652364,
+     -0.008617668247854603,
+     -0.003780374345720201,
+     0.08695615835404952
     ],
     "eggTradeoff": [
      0.03105211030095207,
-     0.04553096931217232,
-     0.07512918343388753,
-     0.11434446504967678,
-     0.19493523385625866,
-     -0.004499642555186934,
-     0.03429980249698414,
-     0.04882665090606661,
-     0.05468301734640282,
-     0.09267719399562356
+     0.022260520730007994,
+     0.06171971628172814,
+     0.08605754043150672,
+     0.1348572024207032,
+     -0.05604268290574552,
+     0.01951185406459646,
+     0.02861853790000524,
+     0.026060950119730534,
+     0.03309521391314942
     ]
    },
-   "timeouts": 1
+   "timeouts": 2
   },
   {
    "difficulty": "fieldGuide",
@@ -1476,29 +1467,29 @@
     1,
     1,
     1,
+    0.98,
     1,
     1,
     1,
     1,
     1,
-    1,
-    1
+    0.98
    ],
-   "strayRate": 0,
-   "jackShareOfMales": 0.038461538461538464,
+   "strayRate": 0.002,
+   "jackShareOfMales": 0.042735042735042736,
    "malesMatured": 234,
    "jackByGen": [
     {
      "males": 23,
+     "jacks": 2
+    },
+    {
+     "males": 24,
      "jacks": 1
     },
     {
      "males": 24,
-     "jacks": 0
-    },
-    {
-     "males": 24,
-     "jacks": 2
+     "jacks": 1
     },
     {
      "males": 25,
@@ -1506,10 +1497,10 @@
     },
     {
      "males": 26,
-     "jacks": 0
+     "jacks": 1
     },
     {
-     "males": 21,
+     "males": 22,
      "jacks": 0
     },
     {
@@ -1517,105 +1508,105 @@
      "jacks": 0
     },
     {
-     "males": 24,
-     "jacks": 3
+     "males": 23,
+     "jacks": 2
     },
     {
-     "males": 23,
+     "males": 22,
      "jacks": 0
     },
     {
-     "males": 26,
+     "males": 27,
      "jacks": 0
     }
    ],
    "bvByGen": {
     "size": [
      0.024143911302607863,
-     0.033505976172674534,
-     0.03590120248122395,
-     0.0509369224944782,
-     0.053883297476500065,
-     -0.1022349594687826,
-     -0.11103699098192463,
-     -0.15780796191218885,
-     -0.0666844540757911,
-     -0.13515500241613249
+     0.04270637154198687,
+     0.04128051126829141,
+     0.05997076349168454,
+     0.05773511645996677,
+     -0.06949761782540664,
+     -0.13700389627184192,
+     -0.1822874496085736,
+     -0.06026817787461775,
+     -0.12264903558604842
     ],
     "jack": [
      0.04955231797522881,
-     0.04504108683815861,
-     0.06310985511825193,
-     -0.016171721961007336,
-     0.09045054517794536,
-     -0.04620714627214034,
-     -0.05690581362111238,
-     -0.007236740169138809,
-     -0.07194492646057084,
-     -0.043331321249067065
+     0.07201547374658629,
+     0.06613800667997859,
+     -0.024311467312870757,
+     0.06313646699111672,
+     -0.0770345366893339,
+     -0.04689767476475776,
+     0.022538146333065584,
+     -0.0624254172888776,
+     -0.04570238116756138
     ],
     "runTiming": [
      0.10262756631257709,
-     0.03321744066717827,
-     0.18010741028114322,
-     0.03763355506217102,
-     -0.06974424412315998,
-     -0.04728910323773681,
-     -0.11754343628207463,
-     -0.006104219435999939,
-     -0.07393592077180798,
-     0.06103704250069052
+     0.02781691415994421,
+     0.16650539588855476,
+     0.0009515643901720483,
+     -0.018647915385560303,
+     -0.04963631943947621,
+     -0.12937913487696162,
+     -0.015043717041810154,
+     -0.09498482731704881,
+     0.05317760753869528
     ],
     "oceanAge": [
      -0.02873719590031597,
-     0.03301943930205559,
-     0.04450151023380115,
-     0.019141291017055865,
-     0.040518882770648613,
-     0.07290832666196032,
-     0.03794262887143739,
-     -0.09327704956356189,
-     -0.059833081437819235,
-     -0.07733314158033285
+     0.04583606892941625,
+     0.03555902813759935,
+     -0.0007921333711794288,
+     0.006686135194394303,
+     0.07555314897406809,
+     0.052305308099146616,
+     -0.13108447287277106,
+     -0.041412981988410265,
+     -0.09979925981597855
     ],
     "homing": [
      0.11176069638493841,
-     0.10078230715856902,
-     0.11957423018537496,
-     0.09598685036908629,
-     -0.0936426172986978,
-     0.020899619583171408,
-     0.029363747246466704,
-     -0.00848331617295898,
-     0.023835880565674972,
-     0.015513361665310081
+     0.0882222586471935,
+     0.0805971467507907,
+     0.06250932006622788,
+     -0.11043689516946963,
+     0.0032124355934370053,
+     0.014547014199462279,
+     0.005440535226073739,
+     0.04616277672620819,
+     0.009884672214619125
     ],
     "bodyDepth": [
      -0.10066915384588716,
-     -0.06375400760883361,
-     0.15605434125884932,
-     0.12042836605517827,
-     0.04744372959235351,
-     -0.11138375197250167,
-     -0.03032649321962645,
-     -0.016216850090807783,
-     0.22696107989796713,
-     0.051196879244237915
+     -0.07862943798982638,
+     0.16576917838949018,
+     0.10844755544200212,
+     0.05423906842149954,
+     -0.09065577918362802,
+     0.008331397478334153,
+     -0.04538112383624386,
+     0.1670702747101638,
+     0.03314555441773848
     ],
     "eggTradeoff": [
      -0.06895298345501473,
-     -0.08675398066362938,
-     -0.047974266767681455,
-     -0.1215129379153749,
-     -0.06495733957043397,
-     0.029586708661170035,
-     0.01953017444351879,
-     -0.03817047297935506,
-     0.013344258599530917,
-     -0.1040560249334147
+     -0.07041079176290761,
+     -0.04782381782604108,
+     -0.12336497941297742,
+     -0.06260208749473482,
+     0.05263575474456699,
+     0.052754100243287534,
+     -0.022288786498581823,
+     0.014460158875946063,
+     -0.08337433671845682
     ]
    },
-   "timeouts": 0
+   "timeouts": 2
   },
   {
    "difficulty": "wild",
@@ -1648,15 +1639,15 @@
     0
    ],
    "strayRate": 0,
-   "jackShareOfMales": 0,
-   "malesMatured": 4,
+   "jackShareOfMales": 0.2857142857142857,
+   "malesMatured": 7,
    "jackByGen": [
     {
-     "males": 3,
-     "jacks": 0
+     "males": 7,
+     "jacks": 2
     },
     {
-     "males": 1,
+     "males": 0,
      "jacks": 0
     },
     {
@@ -1695,7 +1686,7 @@
    "bvByGen": {
     "size": [
      0.10229164795751584,
-     0.3922723922778055,
+     0.9626641540557415,
      0,
      0,
      0,
@@ -1707,7 +1698,7 @@
     ],
     "jack": [
      0.04614758077120427,
-     -1.7662076099210662,
+     -0.3910502951781714,
      0,
      0,
      0,
@@ -1719,7 +1710,7 @@
     ],
     "runTiming": [
      -0.12374739815858271,
-     -0.3186694642480763,
+     -0.43115116726234665,
      0,
      0,
      0,
@@ -1731,7 +1722,7 @@
     ],
     "oceanAge": [
      -0.06280896849399355,
-     0.6894408369559213,
+     0.18610220081740092,
      0,
      0,
      0,
@@ -1743,7 +1734,7 @@
     ],
     "homing": [
      -0.1507179436932377,
-     -0.15052274139730779,
+     -0.15402178938419786,
      0,
      0,
      0,
@@ -1755,7 +1746,7 @@
     ],
     "bodyDepth": [
      0.0833780120194437,
-     -0.9410669383491842,
+     0.26448739615024003,
      0,
      0,
      0,
@@ -1767,7 +1758,7 @@
     ],
     "eggTradeoff": [
      0.05454342991165568,
-     0.7532597618041876,
+     0.6843107545142417,
      0,
      0,
      0,
@@ -1787,48 +1778,44 @@
    "gens": 10,
    "alive": [
     1,
-    0.64,
-    0.34,
-    0.26,
-    0.2,
-    0.14,
-    0.04,
+    0.68,
+    0.5,
+    0.3,
+    0.24,
+    0.18,
+    0.08,
     0.04,
     0.02,
     0.02
    ],
-   "meanGenerationsPlayed": 2.7,
+   "meanGenerationsPlayed": 3.06,
    "completionByGen": [
-    0.64,
-    0.53125,
-    0.7647058823529411,
-    0.7692307692307693,
-    0.7,
-    0.2857142857142857,
-    1,
+    0.68,
+    0.7352941176470589,
+    0.6,
+    0.8,
+    0.75,
+    0.4444444444444444,
+    0.5,
     0.5,
     1,
     1
    ],
    "strayRate": 0,
-   "jackShareOfMales": 0,
-   "malesMatured": 60,
+   "jackShareOfMales": 0.03125,
+   "malesMatured": 64,
    "jackByGen": [
     {
-     "males": 20,
-     "jacks": 0
-    },
-    {
-     "males": 13,
-     "jacks": 0
+     "males": 24,
+     "jacks": 1
     },
     {
      "males": 10,
      "jacks": 0
     },
     {
-     "males": 5,
-     "jacks": 0
+     "males": 14,
+     "jacks": 1
     },
     {
      "males": 5,
@@ -1839,106 +1826,110 @@
      "jacks": 0
     },
     {
-     "males": 2,
+     "males": 5,
      "jacks": 0
     },
     {
-     "males": 2,
-     "jacks": 0
-    },
-    {
-     "males": 1,
+     "males": 3,
      "jacks": 0
     },
     {
      "males": 0,
+     "jacks": 0
+    },
+    {
+     "males": 0,
+     "jacks": 0
+    },
+    {
+     "males": 1,
      "jacks": 0
     }
    ],
    "bvByGen": {
     "size": [
      0.05937849066130682,
-     -0.15168905384704295,
-     -0.09766241068253698,
-     0.09174756144431867,
-     -0.17904244706652,
-     0.037408891663079244,
-     -0.059812829392876896,
-     0.05469407717180738,
-     0.2441143113597789,
-     1.5124872811813765
+     -0.011034923625271413,
+     -0.06591449440265364,
+     0.11529645798992111,
+     0.09659473227292976,
+     -0.042754439132892154,
+     -0.20665170734792276,
+     0.37939460853335616,
+     0.41596845375053915,
+     1.0851137995937539
     ],
     "jack": [
      0.08048228133476831,
-     0.08241206042045862,
-     0.016428193577929847,
-     -0.022089552105305874,
-     0.10469346141854212,
-     -0.03482989956743977,
-     -0.09137400051572869,
-     -0.34788044577854893,
-     -0.5807999242448096,
-     -0.6101784000907529
+     0.06356293575016833,
+     -0.09734425556759753,
+     -0.2064313913520472,
+     -0.022446576031081373,
+     -0.09245896002473639,
+     -0.034269587934458806,
+     -0.07805852183419032,
+     0.4162230092859011,
+     0.18841198661485287
     ],
     "runTiming": [
      -0.002904607287530366,
-     0.10538963681036173,
-     0.11779342133334497,
-     -0.11372744479679348,
-     -0.3355781979058582,
-     -0.22066962045910812,
-     0.6342339620120954,
-     0.4555647015620447,
-     -0.5194454968530053,
-     -0.11668936318918191
+     0.16747187467563504,
+     -0.05589065492965467,
+     -0.26338590169436604,
+     -0.3134200271602893,
+     0.06052529164549811,
+     -0.0855549824053341,
+     -0.6322365214233348,
+     0.9497006232580844,
+     -0.19348229459275784
     ],
     "oceanAge": [
      -0.006232386436633348,
-     0.044529006130036616,
-     0.08513663304854659,
-     0.14766816745335787,
-     0.010760394445990456,
-     0.11630338086861768,
-     0.042942997966516724,
-     -0.019977132030397415,
-     0.4093137597186981,
-     0.0009434858227288512
+     -0.001623122319989368,
+     -0.004978313627878099,
+     0.1654309343296102,
+     0.24730064215871803,
+     0.29484151991002383,
+     0.013924098020506787,
+     0.5558454612854624,
+     -0.18663313564143483,
+     -0.08862801310576796
     ],
     "homing": [
      0.05579779176170107,
-     -0.015915538724220774,
-     0.10748532753841278,
-     0.040764658316491856,
-     0.15932618135661478,
-     -0.039149637896037426,
-     -0.3018599920393389,
-     -0.15339733919909604,
-     -0.6202576991095223,
-     0.3201049079808902
+     -0.14693295106690582,
+     -0.027040663952792306,
+     0.04345709173144366,
+     0.07251568521879684,
+     -0.050312172211026435,
+     0.054301290959183596,
+     0.3513880574221503,
+     0.7332224359228887,
+     0.7073594535266099
     ],
     "bodyDepth": [
      0.003329224948293814,
-     -0.0018857673720105873,
-     0.08414788500523282,
-     -0.28861237881915935,
-     -0.07119066072507638,
-     0.0869968734714941,
-     -0.03448370574751236,
-     0.13300966812953452,
-     1.022810825482435,
-     0.8404844534802761
+     -0.08397529359588544,
+     -0.14139001605159135,
+     -0.1879762324497864,
+     -0.19684369161475504,
+     -0.4979038788385641,
+     -0.46413480181755273,
+     -0.18774411058564683,
+     0.42327382335719277,
+     -0.1840296350562819
     ],
     "eggTradeoff": [
      0.031140688077020178,
-     -0.058833342410037445,
-     -0.15070325591498687,
-     -0.02017282046629518,
-     -0.08070136482123354,
-     -0.05229637992025869,
-     -0.0052495014944947335,
-     -0.31820100563020187,
-     -0.8886504089148592,
-     0.22494836956942948
+     0.08320691659720951,
+     0.04248616034027089,
+     -0.052096914959448216,
+     0.08231484251777145,
+     -0.147643874346399,
+     -0.09953982486598731,
+     0.150838220870123,
+     0.4960329123849257,
+     0.0689772349115079
     ]
    },
    "timeouts": 0
@@ -1950,158 +1941,158 @@
    "gens": 10,
    "alive": [
     1,
-    0.96,
-    0.82,
-    0.82,
+    0.94,
+    0.9,
+    0.9,
+    0.84,
     0.74,
-    0.72,
-    0.62,
-    0.6,
-    0.6,
-    0.6
+    0.66,
+    0.64,
+    0.54,
+    0.5
    ],
-   "meanGenerationsPlayed": 7.48,
+   "meanGenerationsPlayed": 7.66,
    "completionByGen": [
-    0.96,
-    0.8541666666666666,
+    0.94,
+    0.9574468085106383,
     1,
-    0.9024390243902439,
-    0.972972972972973,
-    0.8611111111111112,
-    0.967741935483871,
-    1,
-    1,
-    0.9333333333333333
+    0.9333333333333333,
+    0.8809523809523809,
+    0.8918918918918919,
+    0.9696969696969697,
+    0.84375,
+    0.9259259259259259,
+    0.92
    ],
    "strayRate": 0,
-   "jackShareOfMales": 0.02702702702702703,
-   "malesMatured": 185,
+   "jackShareOfMales": 0.0430622009569378,
+   "malesMatured": 209,
    "jackByGen": [
     {
      "males": 29,
-     "jacks": 0
-    },
-    {
-     "males": 23,
-     "jacks": 0
-    },
-    {
-     "males": 21,
-     "jacks": 0
-    },
-    {
-     "males": 21,
      "jacks": 2
+    },
+    {
+     "males": 26,
+     "jacks": 0
+    },
+    {
+     "males": 24,
+     "jacks": 1
+    },
+    {
+     "males": 25,
+     "jacks": 2
+    },
+    {
+     "males": 17,
+     "jacks": 1
     },
     {
      "males": 18,
      "jacks": 1
     },
     {
+     "males": 20,
+     "jacks": 1
+    },
+    {
+     "males": 18,
+     "jacks": 0
+    },
+    {
+     "males": 17,
+     "jacks": 0
+    },
+    {
      "males": 15,
-     "jacks": 0
-    },
-    {
-     "males": 17,
-     "jacks": 2
-    },
-    {
-     "males": 17,
-     "jacks": 0
-    },
-    {
-     "males": 12,
-     "jacks": 0
-    },
-    {
-     "males": 12,
-     "jacks": 0
+     "jacks": 1
     }
    ],
    "bvByGen": {
     "size": [
      -0.20260426003944831,
-     0.033697884569612084,
-     -0.0513504842401287,
-     0.06064869264426156,
-     0.13725334589272867,
-     0.04753954895993859,
-     0.022860021628047282,
-     -0.11508596489789888,
-     -0.03086367817229681,
-     -0.003908096423577893
+     0.03393406305963677,
+     -0.07311856253378071,
+     0.031187399169264593,
+     0.014141512261547261,
+     0.011870914468277989,
+     -0.032326521708765016,
+     -0.11906014740193523,
+     -0.13131789687575204,
+     -0.08435051539940001
     ],
     "jack": [
      0.087778560150029,
-     0.08896259036094677,
-     -0.015434726866922415,
-     0.09732425768475256,
-     -0.12783635121316367,
-     -0.16127946519534803,
-     -0.10659962131767713,
-     -0.14887647238250729,
-     0.051780539697764076,
-     0.09612500755370582
+     0.10956297978429054,
+     0.019551256195898568,
+     0.10607829200070297,
+     -0.06345122743536061,
+     -0.054929860684787904,
+     -0.1685529523615874,
+     -0.1512638947492366,
+     0.07079969110629206,
+     0.2531148056480499
     ],
     "runTiming": [
      -0.19962681216071096,
-     -0.3116706568089684,
-     -0.07707150647695794,
-     -0.09152866539253421,
-     -0.015492342083509343,
-     0.009615832753029675,
-     -0.10449766237069796,
-     -0.0564619089577895,
-     -0.03991335494642971,
-     0.02917780284476441
+     -0.37806800984179445,
+     -0.06078371425524504,
+     -0.03701854569039364,
+     -0.01581183918888333,
+     -0.007097857404881024,
+     0.1472385858248501,
+     0.2927382258340742,
+     0.0576585840377072,
+     0.03226908737403233
     ],
     "oceanAge": [
      0.04021031241216203,
-     0.017921573594376194,
-     -0.006690486543946401,
-     0.02359623490451064,
-     0.06448011859719814,
-     -0.007412775359073633,
-     0.21828802974605732,
-     0.16287432859874648,
-     0.09897987381582984,
-     0.19237241227936305
+     0.005640140291760775,
+     0.04284397603266772,
+     0.07678370476683732,
+     0.136910888724915,
+     0.053806702825940654,
+     0.16595011295792228,
+     0.08312936816593579,
+     0.03914290761547354,
+     0.1688416345533957
     ],
     "homing": [
      -0.042919172795302024,
-     -0.023293406874708298,
-     0.047888987895932045,
-     -0.14174463019810846,
-     -0.1612863243748817,
-     -0.16004985553342507,
-     -0.08545365339903138,
-     -0.05852794770061255,
-     -0.039654268542185615,
-     -0.0005724870064455916
+     -0.09656531368975041,
+     0.0145710437309796,
+     -0.009318770070081157,
+     -0.05758887839812973,
+     -0.06710040570556389,
+     -0.05254859030759726,
+     -0.0747344701351726,
+     -0.0035149799114486476,
+     -0.07109101089232936
     ],
     "bodyDepth": [
      -0.040528742816887904,
-     0.041805986382014215,
-     0.06878040468774499,
-     -0.03571459238609044,
-     -0.05194526178515435,
-     -0.08798603336381573,
-     -0.06461523760513253,
-     -0.12970319855576481,
-     -0.08686581948506346,
-     0.07122028583599745
+     0.029426935895938415,
+     0.04426729053602122,
+     -0.09234004568186478,
+     -0.052596608977630376,
+     -0.14332090755453605,
+     -0.07578934713054843,
+     0.03448235057839832,
+     -0.04856458150555599,
+     0.056182013485794415
     ],
     "eggTradeoff": [
      -0.02589706594886501,
-     -0.0046631032854870524,
-     0.004137347312824242,
-     0.04161708271640046,
-     0.09745949518298981,
-     0.08551260355448584,
-     0.12322307968549048,
-     0.06543470522418698,
-     -0.10927391113853684,
-     -0.048251054689624255
+     0.04136140385843364,
+     0.001244244417900463,
+     0.06335360732070652,
+     0.09622346048160806,
+     0.08109716356768541,
+     -0.0047610325121907665,
+     0.135796912751334,
+     0.01872466430899976,
+     0.04444118596223463
     ]
    },
    "timeouts": 0

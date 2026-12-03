@@ -6,6 +6,7 @@
 import { makeSibling } from './genetics';
 import type { Difficulty, Params } from './params';
 import { Rng } from './rng';
+import { CHALLENGES, type ChallengeId } from './challenges';
 import { STAGES, type Arena, type StageDef } from './stages';
 import {
   STAGE_IDS,
@@ -52,6 +53,8 @@ export interface LifeSetup {
   seed: number;
   startStage?: number;
   firstLife?: boolean;
+  /** A stand-alone challenge level (challenges/): its StageDef replaces the life's stages; never saved. */
+  challenge?: ChallengeId;
 }
 
 export const freshProgress = (): LifeProgress => ({
@@ -74,6 +77,8 @@ export class World {
   readonly conditions: YearConditions;
   readonly difficulty: Difficulty;
   readonly firstLife: boolean;
+  /** The challenge being played, or null for a life (challenges/). */
+  readonly challenge: ChallengeId | null;
   progress: LifeProgress = freshProgress();
   body: Body = { pos: v3(), vel: v3(), yaw: 0, pitch: 0, energy: 1, scale: 1, burst: false, thrust: 0 };
   stageIndex = 0;
@@ -108,8 +113,10 @@ export class World {
     this.conditions = setup.conditions;
     this.difficulty = setup.difficulty;
     this.firstLife = setup.firstLife ?? false;
-    this.siblingsLeft = setup.siblings;
-    const start = setup.startStage ?? 0;
+    this.challenge = setup.challenge ?? null;
+    this.siblingsLeft = this.challenge ? 0 : setup.siblings;
+    // A challenge plays as the adult stage it is drawn like (the return: an adult fish in fresh water).
+    const start = setup.startStage ?? (this.challenge ? STAGE_IDS.indexOf('return') : 0);
     this.checkpoint = { stageIndex: start, marker: 0, progress: { ...this.progress } };
     this.startStage(start, 0);
   }
@@ -119,6 +126,7 @@ export class World {
   }
 
   get stageDef(): StageDef {
+    if (this.challenge) return CHALLENGES[this.challenge];
     return STAGES[this.stageId];
   }
 
@@ -133,7 +141,9 @@ export class World {
     const def = this.stageDef;
     this.arena = def.arena(this);
     def.init(this, marker);
-    this.emit('caption', `${this.stageId}.intro`);
+    // The stage's opening line describes its start; a sibling or reload at a mid-stage checkpoint starts elsewhere,
+    // and its stage card already says where (bug hunt 4: "Nearing the coast" for a fish starting in the lake).
+    if (marker === 0) this.emit('caption', def.intro ?? `${this.stageId}.intro`);
   }
 
   step(intent: Intent): void {
@@ -196,7 +206,7 @@ export class World {
 
   /** Move to the next stage after a stageComplete. Returns false at the end of life. */
   advance(): boolean {
-    if (this.status !== 'stageComplete') return false;
+    if (this.status !== 'stageComplete' || this.challenge) return false;
     const next = this.stageIndex + 1;
     if (next >= STAGE_IDS.length) return false;
     this.checkpoint = { stageIndex: next, marker: 0, progress: { ...this.progress } };

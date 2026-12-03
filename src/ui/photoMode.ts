@@ -17,6 +17,9 @@ import { DEFAULT_PHOTO_OPTIONS, type PhotoOptions } from '../render/photoRig';
 import { quality } from '../render/quality';
 import type { Renderer } from '../render/Renderer';
 import { h } from './dom';
+import { TOUCH } from '../input/touchConfig';
+import { touchActive } from '../input/touchMode';
+import { pinchStep } from './photoTouch';
 import './photoMode.css';
 
 export const PHOTO_STORAGE_KEY = 'homewater.photo';
@@ -76,6 +79,8 @@ export class PhotoMode {
   private hintLeft = 0;
   private uiHidden = false;
   private drag: { x: number; y: number; pan: boolean } | null = null;
+  /** Fingers on the picture (touch): one orbits, two pinch to zoom. */
+  private fingers = new Map<number, { x: number; y: number }>();
   private padPrev = new Set<number>();
   private lastUrl: string | null = null;
   /** Captures finished this visit (tests read it). */
@@ -96,7 +101,9 @@ export class PhotoMode {
     this.open = true;
     this.held.clear();
     this.drag = null;
-    this.uiHidden = false;
+    this.fingers.clear();
+    // On a small touch screen the panel would cover the picture: it starts folded away (the Options button opens it).
+    this.uiHidden = touchActive() && Math.min(window.innerWidth, window.innerHeight) < 600;
     this.hintLeft = PHOTO.hintTime;
     this.padPrev = padButtons();
     this.build();
@@ -106,7 +113,8 @@ export class PhotoMode {
     this.on(window, 'blur', () => this.held.clear());
     this.on(canvas, 'pointerdown', (e) => this.pointerDown(e as PointerEvent));
     this.on(window, 'pointermove', (e) => this.pointerMove(e as PointerEvent));
-    this.on(window, 'pointerup', () => (this.drag = null));
+    this.on(window, 'pointerup', (e) => this.pointerUp(e as PointerEvent));
+    this.on(window, 'pointercancel', (e) => this.pointerUp(e as PointerEvent));
     this.on(canvas, 'wheel', (e) => this.wheel(e as WheelEvent), { passive: false });
     this.on(canvas, 'contextmenu', (e) => e.preventDefault());
   }
@@ -199,10 +207,34 @@ export class PhotoMode {
   }
 
   private pointerDown(e: PointerEvent): void {
+    if (e.pointerType === 'touch') {
+      this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this.drag = null;
+      return;
+    }
     this.drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey };
   }
 
+  private pointerUp(e: PointerEvent): void {
+    this.fingers.delete(e.pointerId);
+    if (e.pointerType !== 'touch') this.drag = null;
+  }
+
+  /** Touch: one finger orbits, two fingers pinch to zoom (and move together to orbit). */
+  private touchMove(e: PointerEvent): void {
+    const before = [...this.fingers.entries()].map(([id, p]) => ({ id, ...p }));
+    this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const after = [...this.fingers.entries()].map(([id, p]) => ({ id, ...p }));
+    const step = pinchStep(before, after);
+    if (!step) return;
+    this.host.renderer.photo.nudge({ yaw: -step.dx * PHOTO.dragOrbit, pitch: step.dy * PHOTO.dragOrbit, zoom: step.spread * TOUCH.pinchZoom });
+  }
+
   private pointerMove(e: PointerEvent): void {
+    if (e.pointerType === 'touch') {
+      if (this.fingers.has(e.pointerId)) this.touchMove(e);
+      return;
+    }
     const d = this.drag;
     if (!d) return;
     const dx = e.clientX - d.x;
@@ -237,7 +269,17 @@ export class PhotoMode {
     this.hint = h('div', { id: 'photo-hint' }, ...hintLines().map((l) => h('div', {}, l)));
     this.status = h('p', { id: 'photo-status', class: 'muted', 'aria-live': 'polite' });
     this.panel = h('div', { id: 'photo-panel', role: 'dialog', 'aria-label': 'Photo mode' });
-    this.root = h('div', { id: 'photo' }, this.mark, this.hint, this.panel);
+    // Touch: a capture button and the panel's toggle within reach of a thumb.
+    const bar = touchActive()
+      ? h(
+          'div',
+          { id: 'photo-touch' },
+          h('button', { id: 'photo-touch-options', onclick: (e: Event) => (blur(e), this.toggleUi()) }, 'Options'),
+          h('button', { id: 'photo-touch-capture', 'aria-label': 'Take picture', onclick: (e: Event) => (blur(e), void this.capture()) }),
+          h('button', { id: 'photo-touch-leave', onclick: (e: Event) => (blur(e), this.host.leave()) }, 'Leave'),
+        )
+      : null;
+    this.root = h('div', { id: 'photo' }, this.mark, this.hint, this.panel, bar);
     app.append(this.root);
     this.fillPanel();
     this.refreshVisibility();
@@ -394,6 +436,7 @@ function padButtons(): Set<number> {
 
 /** The corner hint, in the player's own keys. */
 function hintLines(): string[] {
+  if (touchActive()) return ['One finger: orbit · Two fingers: pinch to zoom', 'Round button: take picture · Options: look, focus, frame'];
   return [
     'Drag: orbit · Right-drag: move · Wheel: zoom',
     `${k('steer')} ${k('forward')}/${k('easeOff')}: move · ${k('rise')}/${k('dive')}: up/down`,

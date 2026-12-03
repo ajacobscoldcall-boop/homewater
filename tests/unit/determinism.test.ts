@@ -103,23 +103,35 @@ const EXPECTED: Record<string, string[]> = {
   // and silt join the flood in a queue of events, the yolk lasts longer, and oxygen wears down body.energy. The large stones
   // and the event plan come from a copy of the rng state, so the egg init draws no more numbers and adds no entities:
   // every other case hashed exactly as before.
-  egg: ['2efda30e', 'f283f131', 'bd3c9d02', '2a720f35'],
-  fry: ['a22d3271', '4b2ec372', '14cb01b4', '0f20e1b1'], // updated: fry day cycle and birds (lake days with light, plankton, warm water and char sight; mergansers from above). Only fry moved: no other case plays the lake.
+  // Re-recorded for the instruction audit (docs/instructions.md). Every case moved through swimStep: a burst now dashes on
+  // its own without the forward key, and rise or dive swings the pitch back fast when tilted the other way
+  // (swim.pitchReverseRate). With swim.ts as before, smolt and ocean hashed exactly as before (their changes were words
+  // only); egg moved for the earlier, repeating "working you loose" and "not yet" lines (stage scratch), fry for the
+  // first-life weed-edge char that waits for the guide's feeding goal, the return for its repeating lines (returnSay.ts)
+  // and river bears that no longer warn across the land and the magnetic track's glows drawn around the fish's own depth
+  // (return.trackBand), and the four spawn cases for fish that hold their place when
+  // settled, the jack's dart and charge, side-on scoring by the sine of the angle, and the rate-limited hint lines.
+  egg: ['382b45b3', '31cd5d90', '84dee946', '5f0fd2c5'],
+  fry: ['3a4dabb9', '82168055', 'fe95dc0d', 'c7478623'], // fry.lessonDelay 3 -> 6 s (the teaching char comes later; coordinator, 28 Nov)
   // Re-recorded for the estuary (src/sim/stages/estuary.ts): the run is longer, bank cover stops at the estuary (fewer cover
   // dice at init), the stage scratch gained `salt` (readiness and salinity) and the arena's current and floor change seaward.
   // Only the smolt case starts in this stage; every other case hashed exactly as before.
-  smolt: ['94ad2640', '44be812d', '3f64edcc', '70942aab'],
-  ocean: ['ae858e85', 'f876a0b9', 'e5aee7e6', '89d1e35f'], // updated: the ocean as a journey (Track 2.6): seasons with two food patches and a food budget, hunters that come where the food is, warmth rolled per year, the fish's growing size
+  smolt: ['828abd7e', '3bace74b', 'f13e5d7b', '7b7d3d86'], // the outlet char waits out smolt.charStartGrace (coordinator, from the fresh-eyes review)
+  // Pacing stream: the season's hunter shows itself once at the edge of sight before it hunts (its hunt waits for the
+  // pass) and passing schools of other sockeye cross between encounters (oceanLife.ts). Both draw nothing from World.rng,
+  // but they are entities (ids shift, so hunters' personalities change) and the hunt starts later. Only the ocean case
+  // starts in this stage; every other case hashed exactly as before (the return case never reaches the lake).
+  ocean: ['11c89b5c', '357eea40', 'e1d833a5', '7b4d6703'],
   // Re-recorded for the lake crossing (returnLake.ts): the return's init now lays out the lake and its bears (more dice), the
   // arena reaches past the river's end and the stage ends across the lake. Only the return moved; every other hash is as before.
   // Re-recorded for the falls rework (falls.ts): the practice ledge in the rapids changes the floor and pushes the fish
   // out of it, the leap starts on one input (burst) with a remembered run-up, wider tolerances, half-price misses, faster
   // rest in the plunge pool, and the lip bear's Field guide grace. Only the return moved; every other hash is as before.
-  return: ['5e7b3967', 'a14326d8', 'b964fddc', '96dccc7d'], // updated: falls rework and ocean journey (the jump fills progress.oceanBites on the recalibrated scale)
-  'spawn female': ['eb90e44e', 'e3db8fde', '9030a1c4', '4b40c274'], // updated: falls rework and ocean journey (the jump fills progress.oceanBites on the recalibrated scale)
-  'spawn male': ['7d6e7a12', '9d50c36c', 'd4aebb22', '2c2fb1ac'], // updated: falls rework and ocean journey (the jump fills progress.oceanBites on the recalibrated scale)
-  'spawn jack': ['c52271dc', '62459c01', '6dbc689e', '1993a869'], // updated: falls rework and ocean journey (the jump fills progress.oceanBites on the recalibrated scale)
-  'spawn wild': ['67b0a278', 'ee64474c', '9b23d7b4', '9bf0f1eb'], // updated: falls rework and ocean journey (the jump fills progress.oceanBites on the recalibrated scale)
+  return: ['18c9f82c', 'fc0daa7e', '38085106', 'fc80d59c'], // the return starts facing along the magnetic track (coordinator, after the title merge)
+  'spawn female': ['1ac0931c', '43fd5069', 'af1bb514', 'bfaa10cd'],
+  'spawn male': ['fd784ef5', '1ff13861', '03bb63e0', '4916c095'],
+  'spawn jack': ['b8bb7282', 'cb68a57a', 'b83222f4', '88a7b9a6'],
+  'spawn wild': ['edbb3179', 'c02b5bc3', 'fe844a59', '51d6c967'],
 };
 
 describe('simulation determinism', () => {

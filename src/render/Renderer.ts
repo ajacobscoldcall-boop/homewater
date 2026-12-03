@@ -18,7 +18,7 @@ import type { World } from '../sim/world';
 import { animalOf, BEAR_FORE_X, createBear, createChar, createGull, createMerganser, createOrca, createSeal, createShark } from './animals';
 import { buildEnvironment, buildGravelPatch, type Detail, type EnvScene } from './env';
 import { bodyLook } from './bodyChange';
-import { SCENT_FLOOR, SCENT_SCALE } from './bodyConfig';
+import { SCENT_FLOOR, SCENT_LOOK, SCENT_SCALE, scentNearFade } from './bodyConfig';
 import { buildFishGeometry, createFish, setSwim, shapeKey, type FishLook, type FishShape, type FishUniforms } from './fishMesh';
 import { FoodSwarm } from './krill';
 import { LightShafts, MarineSnow, sharedWater, surfaceMaterial } from './water';
@@ -34,6 +34,10 @@ import { softDisc, Splashes } from './splash';
 // Gore: wounds, senescence, death beats and the carcass (render only).
 import { GoreLayer } from './gore';
 import { ScavengerLayer } from './scavengers';
+import { OceanLife } from './oceanLife';
+import { fryNightPlayer, NightPlankton } from './fryNight';
+import { lakeWaitLook } from './lakeWait';
+import { PACING } from './pacingConfig';
 // Cinematic camera moments (render only): see cinematics.ts. Hook is in updateCamera.
 import { Cinematics } from './cinematics';
 // Photo mode (render only): see photoRig.ts. Hooks in render(), after updateCamera.
@@ -54,8 +58,12 @@ import { CameraRig, type CameraAim, type CameraProbe } from './cameraRig';
 import { activeThreats, threatFocus, type ActiveThreat } from './threats';
 import { ThreatCues } from './threatCues';
 import { fallsView } from '../sim/stages/falls';
-import { TrackGlow } from './trackGlow';
-import { CAMERA } from './cameraConfig';
+import { TrackGlow, glowTexture } from './trackGlow';
+import { YouGlow } from './youGlow';
+import { NET_ENDS } from './netConfig';
+import { plantView } from './env/kit';
+import { BROOD_TINT } from './youGlowConfig';
+import { PLANT_NEAR, CAMERA } from './cameraConfig';
 import { SceneryProbe } from './sceneryProbe';
 import { access, setAccess } from '../ui/accessibility';
 // Scale and looks (scaleConfig.ts): every model's drawn size, eggs, plankton swarms, drifting matter, the smolt run's night.
@@ -72,6 +80,9 @@ import { ReddThreats } from './reddThreats';
 import { REDD_FX } from './reddThreatsConfig';
 import { createSculpin } from './sculpin';
 import { SCULPIN_TOP } from '../sim/stages/eggThreats';
+import { DryLook } from './dryLook';
+import { CHALLENGE_UPSTREAM, strandLean } from './dryConfig';
+import { dryView } from '../sim/challenges/dryRun';
 
 export type CameraMode = 'third' | 'first';
 const NO_WALLS: readonly never[] = [];
@@ -87,6 +98,8 @@ const WATER: Record<ArenaKind, { fog: number; density: number; floor: [number, n
   spawnBed: { fog: 0x416c5c, density: 0.06, floor: [0x6a604c, 0x9a8c70], shafts: 0.152, shaftColor: 0xe8f4e2 },
   spawnRiver: { fog: 0x3c665e, density: 0.05, floor: [0x5f5848, 0x8d816a], shafts: 0.13, shaftColor: 0xe4f2e6 },
   lakeBeach: { fog: 0x2f6366, density: 0.04, floor: [0x6e6650, 0xa59a7c], shafts: 0.2, shaftColor: 0xe0f2ee },
+  // "Running dry": a small, clear late-summer creek, a little greener and warmer-looking than the return's river.
+  dryCreek: { fog: 0x46705c, density: 0.05, floor: [0x6a604c, 0x958a6e], shafts: 0.2, shaftColor: 0xeef4dc },
 };
 
 interface InstancedKind {
@@ -103,6 +116,7 @@ const wxGrey = new THREE.Color();
 /** Flood water colour in the redd (silt). */
 const SILT = new THREE.Color(0x6e5c3c);
 const UP = new THREE.Vector3(0, 1, 0);
+const migRipe = new THREE.Color(PACING.lakeWait.migrantRipe);
 /** Ring and circle geometry faces +z. */
 const FACING = new THREE.Vector3(0, 0, 1);
 const tmpTarget = new THREE.Vector3();
@@ -129,6 +143,8 @@ export class Renderer {
   readonly cues = new ThreatCues(this.scene);
   /** The magnetic track's glows (trackGlow.ts). */
   private readonly trackGlow = new TrackGlow();
+  /** "This is you": a soft glow round the player's fish at each stage's start and among the brood (fresh look). */
+  private readonly youGlow = new YouGlow(this.scene);
 
   /** The view key: low chase, high, then through the fish's eyes. The third-person view is kept in access().cameraView. */
   cycleView(): void {
@@ -157,7 +173,8 @@ export class Renderer {
   private camLook = new THREE.Vector3();
   private fog = new THREE.FogExp2(0x2d5c60, 0.05);
   private baseDensity = 0.05;
-  private readonly programs: ProgramKeeper;
+  /** Keeps compiled shader programs alive (programKeeper.ts); the title backdrop frees its materials through it too. */
+  readonly programs: ProgramKeeper;
   /** Third-person camera (cameraRig.ts) and what it must not clip into. */
   readonly rig = new CameraRig();
   private scenery = new SceneryProbe();
@@ -168,6 +185,8 @@ export class Renderer {
   private lastYaw = NaN;
   private yawRate = 0;
   private roll = 0;
+  /** "Running dry": the stranded fish's lean onto its side (dryConfig.ts). */
+  private strandRoll = 0;
   /** Render-only lift keeping the drawn player fish on top of the drawn bed (bedRest.ts). */
   private playerLift = 0;
   /** Gravel patches as drawn this frame, and the frame's dt, for resting fish on the bed. */
@@ -188,7 +207,7 @@ export class Renderer {
     this.sun.position.set(20, 60, 10);
     this.scene.add(this.hemi, this.sun);
     this.scene.add(this.stageGroup, this.entityGroup, this.shafts.group, this.snow.points, this.food.group, this.splash.group);
-    this.scene.add(this.scavengers.group, this.plankton.points, this.boats.group);
+    this.scene.add(this.scavengers.group, this.plankton.points, this.boats.group, this.oceanLife.group, this.nightPlankton.points);
   }
 
   /** Weather now (weather.ts), for the sound of rain and wind (App's weather hook). */
@@ -213,6 +232,7 @@ export class Renderer {
       t: w.stageTime,
       fryPhase: fryView(w)?.phase ?? null,
       oceanMoment: oceanView(w)?.moment ?? null,
+      oceanSeason: oceanView(w)?.season?.season ?? null,
       flood: alevinView(w)?.floodLevel ?? 0,
     }));
     if (this.weatherOverride) Object.assign(wx, this.weatherOverride);
@@ -256,6 +276,10 @@ export class Renderer {
   private splash = new Splashes();
   /** Gulls, the eagle and carcasses on the spawning grounds (src/render/scavengers.ts). */
   private scavengers = new ScavengerLayer();
+  /** Pacing stream: seabirds on the sea overhead (oceanLife.ts), the fry's moonlit plankton (fryNight.ts), the lake wait's days (lakeWait.ts). */
+  private oceanLife = new OceanLife();
+  private nightPlankton = new NightPlankton();
+  private lakeLook = lakeWaitLook(0, 0);
   /** Bears drawn this frame (syncEntities), for their splashes and their shape above the water. */
   private bearsSeen: THREE.Object3D[] = [];
   private migrants = new MigrantLayer();
@@ -295,6 +319,8 @@ export class Renderer {
     const photo = this.photo.active;
     if (photo) frameDt = 0;
     if (this.builtFor !== w || this.builtStage !== w.stageIndex || this.lastArena !== w.arena) this.buildStage(w);
+    // The surface follows the water level ("Running dry"; every other stage keeps it at 0), and the skyline with it.
+    if (this.dryLook.update(w, this.surface, this.surfaceMat, this.above)) this.above.build(w, (x, z) => this.groundAt(w, x, z));
     this.threats = w.status === 'playing' ? activeThreats(w) : [];
     this.cues.update(w, this.threats, frameDt, access().documentaryView, (x, z) => this.groundAt(w, x, z));
     this.cues.applyLook(this.instanced);
@@ -307,8 +333,13 @@ export class Renderer {
     this.food.update(w.stageId === 'ocean' ? w.live('herring') : [], w.stageTime, px, this.fog.density);
     this.plankton.update(w.stageId === 'fry' ? w.live('plankton') : [], w.stageTime, px, this.fog, sharedWater.uLight.value);
     this.syncPlayer(w, frameDt);
-    if (photo) this.photo.place(this.camera, w, this.player);
+    if (photo) {
+      plantView.fish.value.w = 0;
+      this.photo.place(this.camera, w, this.player);
+    }
     else this.updateCamera(w, frameDt);
+    this.player?.updateMatrixWorld();
+    this.youGlow.update(w, this.player, photo || this.cues.doc);
     this.gore.update(w, frameDt, this.player, this.objects, this.camera);
     // Scavengers: after the gore layer has laid the carcass down at the end of a life.
     const end = this.gore.endScene;
@@ -322,7 +353,14 @@ export class Renderer {
     this.migrants.update(w, frameDt, this.splash, this.player);
     if (w.stageId === 'fry') this.mergSplashes(w, frameDt);
     this.splash.update(frameDt, w.arena.surfaceY);
-    sharedWater.uTime.value += frameDt;
+    // The lake wait: the weeks pass as days, faster while the fish rests (lakeWait.ts); the water's clock runs with it.
+    const lake = w.stageId === 'return' ? lakeView(w) : null;
+    const waiting = !!lake && lake.entered && lake.inside && lake.ripe < 1;
+    lakeWaitLook(waiting ? lake.ripe : 0, waiting ? lake.rest : 0, this.lakeLook, access().reducedMotion);
+    sharedWater.uTime.value += frameDt * this.lakeLook.lapse;
+    this.oceanLife.update(w, frameDt, this.camera);
+    const nightK = this.nightPlankton.update(w, this.camera);
+    if (w.stageId === 'fry' && this.player) fryNightPlayer(this.player.material as THREE.MeshStandardMaterial, nightK);
     this.env?.update(w, frameDt, this.camera);
     this.updateAlevin(w, frameDt);
     this.applyWeather(w);
@@ -382,6 +420,9 @@ export class Renderer {
     });
   }
   private waterFeel = new WaterFeel(this.scene);
+  /** "Running dry": the moving level, the wet band, the data center above (dryLook.ts). */
+  private readonly dryLook = new DryLook();
+  private surface: THREE.Mesh | null = null;
   private dawnL: DawnLight | undefined;
   private halocline: THREE.Mesh | null = null;
   private hemi!: THREE.HemisphereLight;
@@ -391,12 +432,15 @@ export class Renderer {
   private flowPts: THREE.Vector3[] = [];
 
   private seaLook = oceanLook({ season: null, warmth: 'typical', moment: null });
+  /** A new stage starts on its own look, not eased from the last life's last season. */
+  private seaSnap = true;
   private seaTarget = oceanLook({ season: null, warmth: 'typical', moment: null });
   /** The ocean's look for this frame, eased toward the season's (sets the base fog, shafts and far schools). */
   private oceanLookNow(sea: OceanView, frameDt: number): OceanLook {
     oceanLook(sea, this.seaTarget);
     // Cut straight to the new look while a skip has the screen dark; ease otherwise.
-    const L = sea.fade > 0.85 ? easeLook(this.seaLook, this.seaTarget, 10) : easeLook(this.seaLook, this.seaTarget, frameDt);
+    const L = sea.fade > 0.85 || this.seaSnap ? easeLook(this.seaLook, this.seaTarget, 10) : easeLook(this.seaLook, this.seaTarget, frameDt);
+    this.seaSnap = false;
     this.baseFog.copy(L.fog);
     this.shafts.setStrength(WATER.ocean.shafts * L.shafts, WATER.ocean.shaftColor);
     oceanSchools.uAmount.value = L.schools;
@@ -413,7 +457,7 @@ export class Renderer {
       const fry = fryView(w);
       const sea = oceanView(w);
       const moment = fry ?? sea;
-      const dim = moment?.light ?? 1;
+      const dim = (moment?.light ?? 1) * this.lakeLook.light;
       // The sky above: night for the smolt run; dusk and winter in the lake; an autumn evening for the maturation reveal.
       const skyLight = 1 - 0.9 * (moment?.fade ?? 0);
       if (night) {
@@ -452,7 +496,7 @@ export class Renderer {
         const L = this.oceanLookNow(sea, frameDt);
         if (L.sky === 'winter') this.above.setSky('winter', 'winter', 0, skyLight);
         else this.above.setSky('day', L.sky === 'autumn' ? 'dusk' : 'day', L.sky === 'autumn' ? 0.4 : 0, skyLight);
-      } else this.above.setSky('day', 'day', 0, skyLight);
+      } else this.above.setSky('day', 'dusk', this.lakeLook.dusk, skyLight);
       this.hemi.intensity = (night ? 0.55 : 1.1) * dim;
       this.sun.intensity = (night ? 0.45 : 1.3) * dim;
       // Time skips close in with dark water, then open on the next moment.
@@ -517,6 +561,8 @@ export class Renderer {
     for (const child of [...g.children]) {
       g.remove(child);
       child.traverse((o) => {
+        // Long-lived resources the Renderer owns and reuses every stage (e.g. the track glow's material).
+        if (o.userData.shared) return;
         const m = o as THREE.Mesh;
         if (m.geometry) m.geometry.dispose();
         const mat = m.material as THREE.Material | THREE.Material[] | undefined;
@@ -532,6 +578,7 @@ export class Renderer {
   }
 
   private buildStage(w: World): void {
+    this.seaSnap = true;
     this.builtFor = w;
     this.builtStage = w.stageIndex;
     this.lastArena = w.arena;
@@ -573,7 +620,8 @@ export class Renderer {
     this.halocline = buildHalocline(w);
     if (this.halocline) this.stageGroup.add(this.halocline);
 
-    // The surface, seen from below, and the world above it seen through Snell's window.
+    // The surface, seen from below, and the world above it seen through Snell's window ("Running dry" adds its data center).
+    this.dryLook.build(w, this.above);
     this.above.build(w, (x, z) => this.groundAt(w, x, z));
     // Gillnet skiffs at the ends of the return's net lines (boats.ts).
     this.boats.build(w, (x, z) => w.arena.floor(x, z));
@@ -587,6 +635,7 @@ export class Renderer {
     surf.rotation.x = -Math.PI / 2;
     surf.position.set((a.min.x + a.max.x) / 2, a.surfaceY, (a.min.z + a.max.z) / 2);
     this.stageGroup.add(surf);
+    this.surface = surf;
 
     // Gillnets are static: build them once.
     for (const net of w.live('netLine')) this.buildNet(w, net);
@@ -594,7 +643,8 @@ export class Renderer {
     // Instanced kinds.
     // Plankton is drawn as small swarms (midwater.ts), not one ball per bite.
     // Scent: a soft glimmer in the water, not a solid ball.
-    this.makeInstanced('scent', new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshBasicMaterial({ color: 0xbfeedd, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false }), 200);
+    // Scent specks: soft camera-facing glows (fresh look: the old low-poly spheres showed as hard-edged discs up close).
+    this.makeInstanced('scent', new THREE.PlaneGeometry(SCENT_LOOK.size, SCENT_LOOK.size), new THREE.MeshBasicMaterial({ color: SCENT_LOOK.colour, map: glowTexture(), transparent: true, opacity: SCENT_LOOK.opacity, blending: THREE.AdditiveBlending, depthWrite: false }), 200);
     // Eggs: translucent, eyed, each a little different (eggMesh.ts); the player's own egg uses the same model.
     const eggGeo = buildEggGeometry(quality.fishDetail);
     const eggMat = eggMaterial();
@@ -607,15 +657,25 @@ export class Renderer {
       this.stageGroup.add(this.ownEgg);
     }
     // Brood-mates after hatching: alevin with their yolk sacs, one draw call for the nest.
-    this.makeInstanced('brood', buildFishGeometry({ depth: 0.8, hump: 0, kype: 0, yolk: 1 }, 'alevin', { lod: 'low' }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }), 20);
+    this.makeInstanced('brood', buildFishGeometry({ depth: 0.8, hump: 0, kype: 0, yolk: 1 }, 'alevin', { lod: 'low' }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, color: BROOD_TINT }), 20);
     // The magnetic track: soft glows, clearly visible at every preset (trackGlow.ts).
     this.makeInstanced('track', this.trackGlow.geometry, this.trackGlow.material, 200);
+    // The glow's geometry, material and texture live as long as the Renderer: freeing them each stage deleted its shader.
+    const trackKind: EntityKind = 'track';
+    this.instanced.get(trackKind)!.mesh.userData.shared = true;
     this.makeInstanced('smolt', buildFishGeometry({ depth: 0.95, hump: 0, kype: 0, yolk: 0 }, 'smolt', { lod: 'low' }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.3, emissive: new THREE.Color(NIGHT.schoolGlow) }), 80);
     // Pink salmon in a crowded ocean year: silver at sea, a little smaller than the player.
     // Other returning sockeye travelling the home river with the player (migrants.ts).
     const mig = this.migrants.make();
     this.makeInstanced('migrant', mig.geo, mig.mat, 40);
-    for (const [kind, inst] of this.instanced) if (kind === 'migrant') inst.mesh.renderOrder = 2; // after the surface: see migrants.ts
+    // Tinted as their colours come on in the lake (pacing stream); set up front so the shader is compiled with it.
+    const migMesh = this.instanced.get('migrant' as EntityKind)!.mesh;
+    for (let i = 0; i < 40; i++) migMesh.setColorAt(i, tmpC.setRGB(1, 1, 1));
+    // Other sockeye at sea, passing in loose schools between encounters (sim: oceanLife.ts).
+    if (w.stageId === 'ocean') this.makeInstanced('sockeye', buildFishGeometry({ depth: 0.95, hump: 0, kype: 0, yolk: 0 }, 'ocean', { lod: 'low' }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 }), 40);
+    // After the surface: the surface (renderOrder 1, no depth write) paints over anything drawn before it whose view ray
+    // goes on to meet it, which hid the track's glows and the scent specks whenever they were above the fish (instruction audit).
+    for (const [kind, inst] of this.instanced) if (kind === 'migrant' || kind === 'track' || kind === 'scent') inst.mesh.renderOrder = 2; // migrants: see migrants.ts
     this.makeInstanced('pink', buildFishGeometry({ depth: 0.95, hump: 0, kype: 0, yolk: 0 }, 'pink', { lod: quality.fishDetail }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 }), 60);
     if (w.stageId === 'spawn') {
       // The crowd: one instanced draw per kind (crowd.ts).
@@ -638,6 +698,11 @@ export class Renderer {
       this.flow = flow;
       this.stageGroup.add(flow);
       this.reddThreats = new ReddThreats(this.stageGroup, w);
+      // Compile the silt and pocket shaders now, not on the warning's frame (an 18 ms stall under software GL).
+      const parts = this.reddThreats.hiddenParts();
+      for (const o of parts) o.visible = true;
+      this.renderer.compile(this.scene, this.camera);
+      for (const o of parts) o.visible = false;
     }
   }
 
@@ -698,6 +763,28 @@ export class Renderer {
     floatsAt.forEach((fz, i) => floatMesh.setMatrixAt(i, tmpM.makeTranslation(x, -0.02, fz)));
     floatMesh.computeBoundingSphere();
     this.stageGroup.add(floatMesh);
+    // Fresh look: each gap's edges get a big end buoy and a pale rope down the net's end, as real net ends have,
+    // so the gaps read from a distance (the mesh alone greys out into a solid-looking wall far off).
+    const ends: number[] = [];
+    for (const [g0, g1] of gaps) {
+      if (g0 > -half) ends.push(g0);
+      if (g1 < half) ends.push(g1);
+    }
+    if (ends.length) {
+      const N = NET_ENDS;
+      const buoys = new THREE.InstancedMesh(new THREE.SphereGeometry(MODEL_SCALE.netFloat * N.buoy, 10, 8), new THREE.MeshStandardMaterial({ color: N.buoyColour, roughness: 0.6 }), ends.length);
+      const rope: number[] = [];
+      ends.forEach((ez, i) => {
+        buoys.setMatrixAt(i, tmpM.makeTranslation(x, -0.04, ez));
+        rope.push(x, -0.02, ez, x, -depth, ez);
+      });
+      buoys.computeBoundingSphere();
+      const ropeGeo = new THREE.BufferGeometry();
+      ropeGeo.setAttribute('position', new THREE.Float32BufferAttribute(rope, 3));
+      const ropes = new THREE.LineSegments(ropeGeo, new THREE.LineBasicMaterial({ color: N.ropeColour, transparent: true, opacity: N.ropeOpacity }));
+      ropes.frustumCulled = false;
+      this.stageGroup.add(buoys, ropes);
+    }
   }
 
   private syncEntities(w: World): void {
@@ -764,9 +851,20 @@ export class Renderer {
         tmpS.setScalar(smoltMateScale(w.body.scale, e.id) * (0.98 + 0.04 * Math.sin(w.time * (10 + sp * 1.5) + e.id)));
         break;
       }
-      case 'migrant':
+      case 'migrant': {
         this.migrants.pose(e, tmpP, tmpQ, tmpS);
+        // In the lake their colours come on with the player's (pacing stream).
+        const lk = w.stageId === 'return' ? lakeView(w) : null;
+        const ripe = lk && e.pos.x > lk.layout.start ? lk.ripe : 0;
+        mesh.setColorAt(i, tmpC.setRGB(1, 1, 1).lerp(migRipe, ripe));
         break;
+      }
+      case 'sockeye': {
+        // Same kind and cohort as the player: drawn at its size, never bigger.
+        tmpQ.setFromAxisAngle(UP, -e.yaw);
+        tmpS.setScalar(w.body.scale * Math.min(1, e.value ?? 1));
+        break;
+      }
       case 'crowdFemale':
       case 'crowdMale':
       case 'crowdJack':
@@ -819,6 +917,9 @@ export class Renderer {
         // Home scent on the return and the lake's home-water plume: size shows how clear the smell is (imprint.ts).
         if (w.stageId === 'return' || e.state === 'plume') tmpS.setScalar(Math.max(0.3, (e.timer ?? 1) / 9) * SCENT_SCALE * (SCENT_FLOOR + (1 - SCENT_FLOOR) * (e.value ?? 1)));
         else tmpS.setScalar(Math.max(0.3, (e.timer ?? 1) / 9) * (e.value ?? 1));
+        // Face the camera, and shrink away right in front of the lens so no speck fills the screen.
+        tmpQ.copy(this.camera.quaternion);
+        tmpS.multiplyScalar(scentNearFade(this.camera.position.distanceTo(tmpP)));
         break;
       default:
         tmpS.setScalar(Math.max(0.3, (e.timer ?? 1) / 9) * (e.value ?? 1));
@@ -1180,9 +1281,11 @@ export class Renderer {
       default: {
         // Silver at sea, a blush once in fresh water that deepens up the river, full spawning colours only on the grounds;
         // thinner as fat drains (bodyChange.ts).
-        const place = w.stageId === 'spawn' ? 'grounds' : w.body.pos.x > (returnLayout(w)?.coast ?? 90) ? 'river' : 'sea';
+        const place = w.stageId === 'spawn' ? 'grounds' : w.challenge || w.body.pos.x > (returnLayout(w)?.coast ?? 90) ? 'river' : 'sea';
         const lake = lakeView(w);
-        return bodyLook({ role, bodyDepth: z.bodyDepth, fat: w.progress.fat, place, upstream: returnUpstream(w), ...(lake ? { lake: lake.ripe } : {}) });
+        // "Running dry": a fish well up its home water, its spawning colours coming on (bodyConfig.ts).
+        const upstream = w.challenge ? CHALLENGE_UPSTREAM : returnUpstream(w);
+        return bodyLook({ role, bodyDepth: z.bodyDepth, fat: w.progress.fat, place, upstream, ...(lake ? { lake: lake.ripe } : {}) });
       }
     }
   }
@@ -1220,7 +1323,9 @@ export class Renderer {
     this.lastYaw = b.yaw;
     const wantRoll = Math.max(-bank.max, Math.min(bank.max, this.yawRate * bank.perYawRate));
     this.roll += (wantRoll - this.roll) * (1 - Math.exp(-bank.follow * frameDt));
-    p.rotateX(this.roll + st.roll);
+    // "Running dry": stranded on the stones, the fish lies over on its side.
+    this.strandRoll = w.challenge ? strandLean(this.strandRoll, !!dryView(w)?.stranded, frameDt) : 0;
+    p.rotateX(this.roll + st.roll + this.strandRoll);
     p.scale.setScalar(b.scale);
     const speed = Math.hypot(b.vel.x, b.vel.y, b.vel.z);
     this.swimPhase += frameDt * (w.stageId === 'egg' ? 2 : 4 + speed * 2.5 + (b.burst ? 6 : 0));
@@ -1271,8 +1376,36 @@ export class Renderer {
     if (w.stageId === 'egg') {
       // Chase: low among the stones, side-on to the flow; high: looking down on the alevin (cameraConfig.ts egg).
       const v = CAMERA.egg[access().cameraView];
-      want.set(b.pos.x + v.pos.x, b.pos.y + v.pos.y, b.pos.z + v.pos.z);
-      look.set(b.pos.x + v.look.x, b.pos.y + v.look.y, b.pos.z + v.look.z);
+      // A sculpin near the fish (fresh look): ease to a view from the far side of the fish, higher and farther,
+      // looking past the fish toward the sculpin, so it reads as a fish on the stones and not a brown wall across
+      // the lens. Eased both ways so the view never snaps.
+      let near = Infinity;
+      let sx = 0;
+      let sz = 0;
+      for (const sc of w.live('sculpin')) {
+        const dd = Math.hypot(sc.pos.x - b.pos.x, sc.pos.z - b.pos.z);
+        if (dd < near) [near, sx, sz] = [dd, sc.pos.x, sc.pos.z];
+      }
+      const E = CAMERA.eggSculpin;
+      const goal = near < E.far ? Math.min(1, (E.far - near) / (E.far - E.near)) : 0;
+      const ease = w.stageTime < 0.05 ? 1 : 1 - Math.exp(-frameDt * E.ease);
+      this.eggPull += (goal - this.eggPull) * ease;
+      if (goal > 0) {
+        const len = Math.max(1e-3, near);
+        this.eggAway.x += ((b.pos.x - sx) / len - this.eggAway.x) * ease;
+        this.eggAway.z += ((b.pos.z - sz) / len - this.eggAway.z) * ease;
+        this.eggToward = near;
+      }
+      const t = this.eggPull;
+      const ax = this.eggAway.x;
+      const az = this.eggAway.z;
+      const al = Math.hypot(ax, az) || 1;
+      const ex = b.pos.x + (ax / al) * E.back;
+      const ez = b.pos.z + (az / al) * E.back;
+      const lx = b.pos.x - (ax / al) * this.eggToward * E.lookShare;
+      const lz = b.pos.z - (az / al) * this.eggToward * E.lookShare;
+      want.set(b.pos.x + v.pos.x + (ex - b.pos.x - v.pos.x) * t, b.pos.y + v.pos.y + (E.up - v.pos.y) * t, b.pos.z + v.pos.z + (ez - b.pos.z - v.pos.z) * t);
+      look.set(b.pos.x + v.look.x + (lx - b.pos.x - v.look.x) * t, b.pos.y + v.look.y + (E.lookY - v.look.y) * t, b.pos.z + v.look.z + (lz - b.pos.z - v.look.z) * t);
       want.y = Math.max(want.y, this.groundAt(w, want.x, want.z) + 0.12);
     } else if (this.cameraMode === 'first') {
       const h = headingVec(b.yaw, b.pitch);
@@ -1309,6 +1442,11 @@ export class Renderer {
     this.placeCamera(w, frameDt);
   }
 
+  /** The egg camera's pull back from a sculpin near the fish (0..1, eased). */
+  private eggPull = 0;
+  /** Unit direction from the nearest sculpin to the alevin (eased), and how far it was. */
+  private eggAway = { x: 0, z: 1 };
+  private eggToward = 3;
   private aim: CameraAim = {};
   private aimCentre = { x: 0, y: 0, z: 0 };
   private aimThreat = { x: 0, y: 0, z: 0 };
@@ -1366,14 +1504,21 @@ export class Renderer {
   }
 
   /** What the play camera must stay clear of: the surface, the scenery's ground, the sim's walls, solid scenery. */
+  private probeWorld: World | null = null;
   private cameraProbe(w: World): CameraProbe {
     const a = w.arena;
+    this.probeWorld = w;
     if (!this.probe || this.probe.walls !== (a.walls ?? NO_WALLS) || this.probe.surfaceY !== a.surfaceY) {
       const scenery = this.scenery;
       this.probe = {
         surfaceY: a.surfaceY,
-        ground: (x, z) => Math.max(a.floor(x, z), this.env ? this.env.ground(x, z) : -Infinity),
+        // On the grounds the drawn bed stands higher by its cobble (bedRest.ts); keep the camera above that too (fresh look).
+        ground: (x, z) => {
+          const g = Math.max(a.floor(x, z), this.env ? this.env.ground(x, z) : -Infinity);
+          return this.patches.length && this.probeWorld ? Math.max(g, this.bedTop(this.probeWorld, x, z)) : g;
+        },
         walls: a.walls ?? NO_WALLS,
+        dryBed: !!w.challenge,
         rayHit: (from, dir, max) => scenery.rayHit(from, dir, max),
       };
     }
@@ -1391,6 +1536,11 @@ export class Renderer {
       this.camera.lookAt(shotLook);
       if (this.player && !(w.stageId === 'egg' && alevinView(w)?.phase === 'egg')) this.player.visible = true;
     }
+    // Plants between the camera and the fish fade out (kit.ts plantView); not in first person or photo mode.
+    const d = this.camera.position.distanceTo(camFish.set(w.body.pos.x, w.body.pos.y, w.body.pos.z));
+    const on = this.cameraMode !== 'first' && !this.photo.active;
+    plantView.fish.value.set(w.body.pos.x, w.body.pos.y, w.body.pos.z, on ? 1 : 0);
+    plantView.cone.value.set(Math.cos(PLANT_NEAR.outer), Math.cos(PLANT_NEAR.inner), d * PLANT_NEAR.gone, d * PLANT_NEAR.full);
   }
 }
 

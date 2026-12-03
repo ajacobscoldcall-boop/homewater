@@ -34,7 +34,33 @@ export function recordingUrl(id: string): string {
   return `${base()}audio/${id}.mp3`;
 }
 
-const notify = (): void => speaking(!!current && !current.paused && !current.ended);
+/** True while the browser's speech is reading a caption aloud (src/ui/speech.ts); ducks like a recording. */
+let speechActive = false;
+
+const notify = (): void => speaking((!!current && !current.paused && !current.ended) || speechActive);
+
+/** The browser's speech started or stopped a line: music and ambience duck for it as for a recording. */
+export function setSpeechActive(on: boolean): void {
+  if (speechActive === on) return;
+  speechActive = on;
+  notify();
+}
+
+/** The level a narration line plays at, 0..1 (0 when muted): what read-aloud speech uses too. */
+export function narrationLevel(): number {
+  return NARRATION_LEVEL * volume;
+}
+
+/** The recording file a caption would play (its variant for values), without the extension. */
+function fileFor(id: string, vars: Record<string, string | number>): string {
+  const values = Object.values(vars);
+  return values.length ? `${id}--${values.join('-')}` : id;
+}
+
+/** True if `narrate(id, vars)` would play a recording now. A recording always wins over read-aloud speech. */
+export function willNarrate(id: string, vars: Record<string, string | number> = {}): boolean {
+  return enabled && !!available && available.has(fileFor(id, vars));
+}
 
 const base = (): string => import.meta.env.BASE_URL ?? '/';
 
@@ -65,8 +91,7 @@ export function hasNarration(): boolean {
 /** Play the recording for a caption, interrupting any line already playing. */
 export function narrate(id: string, vars: Record<string, string | number> = {}): void {
   if (!enabled || !available) return;
-  const values = Object.values(vars);
-  const file = values.length ? `${id}--${values.join('-')}` : id;
+  const file = fileFor(id, vars);
   if (!available.has(file)) return;
   current?.pause();
   const el = new Audio(recordingUrl(file));

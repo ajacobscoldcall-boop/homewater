@@ -176,3 +176,28 @@ describe('the toll on the spawning grounds', () => {
     expect(groundsHeat(a)).toBeNull();
   });
 });
+
+describe('heat toll across the start of the return (review fix)', () => {
+  it('a fish that never strains reaches the grounds with no toll, not the year\'s typical one', () => {
+    const w = world(HOT, 4);
+    const s = seeps(w)[0]!;
+    run(w, 20 * SEC, (ww) => {
+      clearThreats(ww);
+      ww.body.pos = { x: s.x, y: ww.arena.floor(s.x, s.z) + 0.4, z: s.z };
+      ww.progress.fat = 1;
+      return intent({ hold: true });
+    });
+    expect(heatToll(w)).toBe(0);
+    expect(arrivingToll(w)).toBe(0);
+  });
+
+  it('a fish resuming further up starts with part of the year\'s typical toll (the river below it)', () => {
+    const w = world(HOT, 4);
+    const typical = params().get('heat.yearToll') * groundsWarmth(w);
+    expect(typical).toBeGreaterThan(0);
+    w.restore({ stageIndex: 4, marker: 2, progress: { ...w.progress } });
+    expect(heatToll(w)).toBeGreaterThan(0);
+    expect(heatToll(w)).toBeLessThan(typical);
+    expect(arrivingToll(w)).toBeCloseTo(heatToll(w), 6);
+  });
+});

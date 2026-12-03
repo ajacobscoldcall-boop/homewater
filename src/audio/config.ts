@@ -190,6 +190,8 @@ export const AUDIO = {
   falls: { range: 45, curve: 1.7, level: 0.42, cutoffLow: 500, cutoffHigh: 2600, washBoost: 0.6, bubbleRate: 4 },
   /** The smolt run's river mouth hears the sea; the estuary's surf rises toward the sea end. */
   smoltMouth: { washCutoff: 0.6, droneLevel: 1.8, swellLevel: 0.07 },
+  /** "Running dry": the creek's wash, texture and bubbles fall to `thinTo` of the river's at the lowest water; the pumps' hum (the drone) adds `humLevel` and rises from `humFrom` to `humTo` Hz as they draw. */
+  dryRun: { thinTo: 0.35, humLevel: 0.09, humFrom: 46, humTo: 92, fullRange: 1.1 },
   estuary: { swellLevel: 0.26, swellCutoffFrom: 380, swellCutoffTo: 900, swellRate: 0.11, swellDepth: 0.85, riverFade: 0.65, plopRate: 0.2 },
   /** The egg stage's flood (0..1 from the sim's flood level): a deep, rising rumble and rolling stones. */
   flood: { wash: 1.6, washCutoff: 0.9, drone: 2.5, texture: -0.5, gravelRate: 7, muffle: -0.35 },

@@ -391,7 +391,11 @@
         "return.rapids",
         "return.falls",
         "return.firstLeap",
-        "return.leapFail",
+        "return.leapMiss.slow",
+        "return.leapMiss.deep",
+        "return.leapMiss.close",
+        "return.leapMiss.spot",
+        "return.leapMiss.nearly",
         "return.practiceLeap",
         "return.sideChannel",
         "return.migrants",
@@ -423,6 +427,20 @@
         "death.heat"
       ],
       "howTrue": "Heat and low oxygen killing fish in warm, low-water years is supported. Where the cool water is, how much it helps and how fast a fish recovers are the game's choices. In real warm years, much of the harm may come later, as disease or fish that die on the grounds before spawning."
+    },
+    {
+      "id": "dry.runningDry",
+      "stage": "return",
+      "title": "Running dry",
+      "text": "Water taken from a stream, for any use, leaves less flowing in it. In low, warm water, shallow riffles can become hard for big salmon to pass, and heat stress and low oxygen harm fish on their way to spawn: warm water holds less oxygen. The data center and its pumps in this challenge are the game's own story, not a real place.",
+      "unlock": [
+        "dry.intro",
+        "dry.stranded",
+        "dry.drawComing",
+        "death.stranded",
+        "death.intake"
+      ],
+      "howTrue": "That low, warm water stresses and kills migrating salmon is supported, as in the game's warm years. The rest is the game's: the pumping cycles, how fast the creek drops and recovers, how long a stranded fish lasts and the intake's pull are made up for play. The game makes no claim about any real data center, and how much water any real one takes from any stream varies widely."
     },
     {
       "id": "return.heatToll",

@@ -9,9 +9,10 @@ import { AUDIO, type AmbienceProfile, type Cue, type MusicSlot } from './config'
 export type { Cue } from './config';
 
 /** Predators, and the states in which they are a threat (as in App.updateThreats). */
-export const PREDATORS: ReadonlySet<EntityKind> = new Set<EntityKind>(['trout', 'birdShadow', 'merganser', 'seal', 'orca', 'shark', 'bear', 'lure']);
+export const PREDATORS: ReadonlySet<EntityKind> = new Set<EntityKind>(['trout', 'birdShadow', 'merganser', 'seal', 'orca', 'shark', 'bear', 'lure', 'sculpin', 'gull']);
 export const HOT_STATES: ReadonlySet<string> = new Set(['chase', 'strike', 'lunge', 'charge', 'dive', 'hooked']);
-export const WARN_STATES: ReadonlySet<string> = new Set(['warn']);
+// A sculpin probing the gravel is a warning-level danger (it strikes from 'strike'); bug hunt 4.
+export const WARN_STATES: ReadonlySet<string> = new Set(['warn', 'probe']);
 
 type EntityLike = Pick<Entity, 'kind' | 'state' | 'alive'>;
 
@@ -72,6 +73,9 @@ export interface Place {
   depth?: number;
   /** Spawn: how many other spawners are on the grounds. */
   crowd?: number;
+  /** "Running dry": 0..1 how hard the pumps draw (the hum rises with it), and 0..1 how full the creek is. */
+  pump?: number;
+  full?: number;
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -91,8 +95,21 @@ export function crowdSplashRate(n: number): number {
 /** The ambience profile for a place. Writes into `out` to avoid allocating every frame. */
 export function ambienceFor(place: Place, out: AmbienceProfile): AmbienceProfile {
   const st = place.stage;
-  const base = st === 'return' && place.lake ? AUDIO.returnLake : st === 'return' && place.inRiver ? AUDIO.returnRiver : AUDIO.ambience[st];
+  const dry = place.pump !== undefined;
+  const base = dry ? AUDIO.returnRiver : st === 'return' && place.lake ? AUDIO.returnLake : st === 'return' && place.inRiver ? AUDIO.returnRiver : AUDIO.ambience[st];
   Object.assign(out, base);
+  if (dry) {
+    // "Running dry": the creek's sound thins as it drops; the pumps' hum rises with each draw.
+    const d = AUDIO.dryRun;
+    const k = d.thinTo + (1 - d.thinTo) * clamp01(place.full ?? 1);
+    out.washLevel *= k;
+    out.textureLevel *= k;
+    out.bubbleRate *= k;
+    out.gravelRate *= k;
+    const p = clamp01(place.pump ?? 0);
+    out.droneLevel = out.droneLevel + d.humLevel * p;
+    out.droneFreq = d.humFrom + (d.humTo - d.humFrom) * p;
+  }
   if (st === 'return' && place.inRiver && !place.lake) {
     const r = place.rapids ? AUDIO.rapids : place.riffle ? AUDIO.returnRiffle : null;
     if (r) {
@@ -165,6 +182,7 @@ export function cueForWarning(key: string | undefined): Cue {
   switch (key) {
     case 'trout':
     case 'char':
+    case 'sculpin': // a fish below the stones: the char's figure (bug hunt 4)
       return 'warnChar';
     case 'bird':
       return 'warnBird';
@@ -188,7 +206,12 @@ export function cueForWarning(key: string | undefined): Cue {
       return 'opening';
     case 'flow':
     case 'flood':
+    case 'silt':
+    case 'pumps': // "Running dry": the pumps starting up
       return 'surge';
+    case 'stranded':
+    case 'intake':
+      return 'warnHook';
     default:
       return 'sting';
   }

@@ -135,8 +135,10 @@ export class MenuNav {
     }
     const t = e.target as HTMLElement | null;
     const type = t instanceof HTMLInputElement ? t.type : '';
-    // Sliders and text fields keep left and right for themselves.
-    if ((type === 'range' || type === 'text') && (dir === 'left' || dir === 'right')) return;
+    // Sliders, text fields and drop-downs (the voice picker) keep left and right for themselves;
+    // up and down still move between rows. Enter or Space opens a drop-down's list.
+    const keepsSides = type === 'range' || type === 'text' || t instanceof HTMLSelectElement;
+    if (keepsSides && (dir === 'left' || dir === 'right')) return;
     e.preventDefault();
     this.move(dir);
   }

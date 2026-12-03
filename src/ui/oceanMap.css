@@ -10,9 +10,13 @@
   color: #e6eef2;
   text-align: center;
   pointer-events: none;
-  transition: opacity 0.4s ease;
+  transition: opacity 0.4s ease, visibility 0s linear 0s;
 }
-#hud-oceanmap[hidden] { display: block; opacity: 0; }
+/* Fade out, then leave the layout and the accessibility tree (visibility flips after the fade).
+   !important: the global [hidden] rule (styles.css) is !important too, and would cut the fade-out short. */
+#hud-oceanmap[hidden] { display: block !important; opacity: 0; visibility: hidden; transition: opacity 0.4s ease, visibility 0s linear 0.4s; }
+/* The Field guide box sits top left too: while it shows, the map moves to the top right (the guided HUD has no objective there). */
+#hud:has(#guide:not([hidden])) #hud-oceanmap { left: auto; right: 16px; }
 .om-svg { width: 100%; height: auto; display: block; }
 .om-sea { fill: #123d5a; }
 .om-land { fill: #3c4a36; stroke: #6f7e5c; stroke-width: 1; }

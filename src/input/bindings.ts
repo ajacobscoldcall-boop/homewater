@@ -6,6 +6,7 @@
  * browser. A small store at the bottom keeps the player's bindings in
  * localStorage under `homewater.controls` (per browser, not in the save).
  */
+import { touchActive } from './touchMode';
 
 export const ACTIONS = ['steerLeft', 'steerRight', 'forward', 'easeOff', 'rise', 'dive', 'burst', 'act', 'view', 'details', 'sound', 'journal', 'guide', 'photo', 'pause'] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -205,14 +206,51 @@ export function hintFor(b: Bindings, a: Action | 'steer'): string {
  * Narration strips these placeholders (see scripts/recording-script.mjs), so a
  * recorded line never names a key.
  */
-export function fillKeys(text: string, b: Bindings): string {
-  return text.replace(/\{(key|hold):(\w+)\}/g, (_, kind: string, a: string) => {
-    const name = a === 'steer' ? hintFor(b, 'steer') : (ACTIONS as readonly string[]).includes(a) ? hintFor(b, a as Action) : a;
-    const mouse = a === 'steer' ? ' or the mouse' : '';
-    if (kind === 'hold') return `(hold ${name}${mouse})`;
-    return `(${name}${mouse})`;
+export function fillKeys(text: string, b: Bindings, touch = false): string {
+  return text.replace(/(\s*)\{(key|hold):(\w+)\}/g, (_, space: string, kind: string, a: string, at: number) => {
+    const name = touch ? touchHint(kind, a) : keyHint(kind, a, b);
+    // On touch the control's name is often the word just before it ("a burst (Burst)"): say it once.
+    if (touch && name && echoes(text.slice(0, at), name)) return '';
+    return name ? `${space}${name}` : ''; // a control touch doesn't have drops out with its space
   });
 }
+
+/** Whether the text before a placeholder already ends with the touch control's name, e.g. "burst" before "(Burst)". */
+function echoes(before: string, hint: string): boolean {
+  const name = hint.replace(/^\(|\)$/g, '').toLowerCase();
+  const tail = before.trimEnd().toLowerCase();
+  return tail.endsWith(name) && !/[a-z]/.test(tail.charAt(tail.length - name.length - 1));
+}
+
+function keyHint(kind: string, a: string, b: Bindings): string {
+  const name = a === 'steer' ? hintFor(b, 'steer') : (ACTIONS as readonly string[]).includes(a) ? hintFor(b, a as Action) : a;
+  const mouse = a === 'steer' ? ' or the mouse' : '';
+  if (kind === 'hold') return `(hold ${name}${mouse})`;
+  return `(${name}${mouse})`;
+}
+
+function touchHint(kind: string, a: string): string {
+  const t = TOUCH_NAMES[a as Action | 'steer'];
+  return t ? `(${kind === 'hold' ? t.hold : t.key})` : '';
+}
+
+/**
+ * What a key placeholder says on a touch screen: the on-screen control
+ * (src/ui/touchControls.ts). Actions with no touch control are left out of the text.
+ */
+export const TOUCH_NAMES: Partial<Record<Action | 'steer', { key: string; hold: string }>> = {
+  steer: { key: 'the stick', hold: 'hold the stick to one side' },
+  steerLeft: { key: 'stick left', hold: 'hold the stick left' },
+  steerRight: { key: 'stick right', hold: 'hold the stick right' },
+  forward: { key: 'push the stick up', hold: 'hold the stick up' },
+  easeOff: { key: 'pull the stick back', hold: 'pull the stick back' },
+  rise: { key: 'Rise', hold: 'hold Rise' },
+  dive: { key: 'Dive', hold: 'hold Dive' },
+  burst: { key: 'Burst', hold: 'hold Burst' },
+  act: { key: 'Act', hold: 'hold Act' },
+  details: { key: 'Details', hold: 'Details' },
+  pause: { key: 'Pause', hold: 'Pause' },
+};
 
 /** The same text with key placeholders removed, as narration speaks it. */
 export function stripKeys(text: string): string {
@@ -259,7 +297,13 @@ export function k(a: Action | 'steer'): string {
   return hintFor(current, a);
 }
 
-/** fillKeys with the current bindings. */
+/** fillKeys with the current bindings, or the touch controls' names while they are in use. */
 export function withKeys(text: string): string {
-  return fillKeys(text, current);
+  return fillKeys(text, current, touchActive());
+}
+
+/** A key hint for a button label, e.g. "Resume (Esc)": the key, the touch control's name, or '' when touch has none. */
+export function keyLabel(a: Action | 'steer'): string {
+  if (touchActive()) return TOUCH_NAMES[a]?.key ?? '';
+  return hintFor(current, a);
 }

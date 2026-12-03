@@ -1,0 +1,6788 @@
+{
+ "meta": {
+  "lives": 600,
+  "lineages": 100,
+  "gens": 10,
+  "seed": 20261119,
+  "seed2": 7,
+  "seconds": 6858.6,
+  "options": {
+   "current": {
+    "label": "The game as it is now.",
+    "mults": {}
+   },
+   "fat": {
+    "label": "The fish burns its fat faster on the way home.",
+    "mults": {
+     "return.fatDrainBase": 1.5,
+     "return.fatDrainSwim": 1.5
+    }
+   },
+   "sea": {
+    "label": "The later years at sea are as dangerous as the science says.",
+    "mults": {
+     "life.lateOceanSurvival": 1,
+     "ocean.lateWarningScale": 0.75
+    }
+   },
+   "bears": {
+    "label": "Bears come to the spawning grounds more often and pick out your fish more.",
+    "mults": {
+     "spawn.bearInterval": 0.6,
+     "spawn.crowd.bearAttention": 1.6,
+     "spawn.bearWarning": 0.85
+    }
+   },
+   "mix": {
+    "label": "One fewer brother or sister to carry on, a somewhat faster fat burn on the way home, and the real later-years-at-sea odds.",
+    "mults": {
+     "return.fatDrainBase": 1.3,
+     "return.fatDrainSwim": 1.3,
+     "life.lateOceanSurvival": 1
+    },
+    "values": {
+     "lineage.siblings.wild": 2
+    }
+   },
+   "easeFat": {
+    "label": "Gentler nest and longer warnings on the run to sea and from bears, paid for by a much faster fat burn on the way home.",
+    "mults": {
+     "alevin.driftRate": 1,
+     "alevin.floodWarning": 1,
+     "alevin.pulseWarning": 1,
+     "alevin.floodScour": 1,
+     "alevin.floodWobble": 1,
+     "alevin.sculpinNotice": 1,
+     "smolt.birdWarning": 1.3,
+     "smolt.sealWarning": 1.3,
+     "smolt.mergWarning": 1.2,
+     "smolt.strikeDilution": 1,
+     "smolt.nearMissGrace": 1,
+     "smolt.schoolShield": 1,
+     "return.bearWarning": 1.3,
+     "return.fatDrainBase": 1.8,
+     "return.fatDrainSwim": 1.8
+    }
+   }
+  },
+  "wildNow": {
+   "spawn.bearInterval": 0.85,
+   "fry.troutSpeed": 1.15,
+   "fry.mergInterval": 0.85,
+   "fry.mergSpeed": 1.1,
+   "fry.detectFloor": 0.7,
+   "fry.chaseSight": 0.85,
+   "ocean.orcaSpeed": 1.1,
+   "alevin.driftRate": 1.6,
+   "smolt.schoolShield": 0.85,
+   "smolt.strikeDilution": 0.4,
+   "smolt.nearMissGrace": 0.5,
+   "estuary.readyBrackishRate": 0.9,
+   "estuary.saltDrain": 1.2,
+   "life.lateOceanSurvival": 1.4,
+   "alevin.pulseWarning": 0.65,
+   "alevin.floodWarning": 0.7,
+   "alevin.floodScour": 1.3,
+   "alevin.floodWobble": 0.8,
+   "alevin.o2Drain": 1.25,
+   "alevin.pocketWarning": 0.75,
+   "alevin.sculpinWarning": 0.9,
+   "alevin.sculpinNotice": 1.3,
+   "return.water.stressRate": 1.2,
+   "return.leapNeed": 1.2,
+   "return.lipBearWarning": 1.4,
+   "heat.tollRate": 1.15,
+   "heat.prespawnRate": 1.2,
+   "return.rapidsCurrent": 1.08,
+   "return.fallsSideAfter": 1.25,
+   "return.migrantShield": 0.6,
+   "return.migrantDilution": 0.6,
+   "return.fatDrainBase": 0.8,
+   "return.fatDrainSwim": 0.8
+  }
+ },
+ "cells": [
+  {
+   "option": "current",
+   "seed": 20261119,
+   "skill": "novice",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "novice",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.03333333333333333,
+    "completionCi": 0.014363430932341624,
+    "timeouts": 0,
+    "firstFishCompletion": 0.0016666666666666668,
+    "siblingsUsedMean": 2.986666666666667,
+    "siblingsUsedCompletedMean": 2.6,
+    "playSecondsMean": 309.04869444444887,
+    "playSecondsCompletedMean": 722.4616666667055,
+    "stages": {
+     "egg": {
+      "attempts": 1480,
+      "deaths": 1025,
+      "rate": 0.6925675675675675,
+      "ci": 0.023508836161487457,
+      "causes": {
+       "scour": 775,
+       "sculpin": 250
+      }
+     },
+     "fry": {
+      "attempts": 788,
+      "deaths": 418,
+      "rate": 0.5304568527918782,
+      "ci": 0.034846225925419576,
+      "causes": {
+       "trout": 324,
+       "merganser": 94
+      }
+     },
+     "smolt": {
+      "attempts": 808,
+      "deaths": 657,
+      "rate": 0.8131188118811881,
+      "ci": 0.026878819360575547,
+      "causes": {
+       "seal": 210,
+       "bird": 95,
+       "gull": 178,
+       "merganser": 154,
+       "char": 20
+      }
+     },
+     "ocean": {
+      "attempts": 215,
+      "deaths": 107,
+      "rate": 0.49767441860465117,
+      "ci": 0.06683472232806595,
+      "causes": {
+       "sea": 19,
+       "orca": 31,
+       "shark": 9,
+       "seal": 48
+      }
+     },
+     "return:sea": {
+      "attempts": 128,
+      "deaths": 42,
+      "rate": 0.328125,
+      "ci": 0.08134202645960259,
+      "causes": {
+       "gillnet": 41,
+       "exhaustion": 1
+      }
+     },
+     "return:river": {
+      "attempts": 141,
+      "deaths": 114,
+      "rate": 0.8085106382978723,
+      "ci": 0.0649473910589704,
+      "causes": {
+       "bear": 96,
+       "exhaustion": 9,
+       "heat": 3,
+       "angler": 6
+      }
+     },
+     "return:lake": {
+      "attempts": 29,
+      "deaths": 7,
+      "rate": 0.2413793103448276,
+      "ci": 0.15574690851530607,
+      "causes": {
+       "bear": 5,
+       "exhaustion": 2
+      }
+     },
+     "spawn": {
+      "attempts": 22,
+      "deaths": 2,
+      "rate": 0.09090909090909091,
+      "ci": 0.12013015731163222,
+      "causes": {
+       "bear": 2
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 53.23816849816673,
+      "all": 38.997173423422545
+     },
+     "fry": {
+      "ok": 134.12579473206074,
+      "all": 82.32526539278031
+     },
+     "smolt": {
+      "ok": 56.5417910447742,
+      "all": 31.767871794871198
+     },
+     "ocean": {
+      "ok": 213.823593073653,
+      "all": 136.18256704983864
+     },
+     "return": {
+      "ok": 112.92564102563618,
+      "all": 55.27291666666495
+     },
+     "spawn": {
+      "ok": 93.50666666666407,
+      "all": 86.82045454545215
+     }
+    },
+    "broodLoss": {
+     "egg": 0.24166666666666667,
+     "fry": 0.14166666666666666,
+     "smolt": 0.365,
+     "ocean": 0.07166666666666667,
+     "return": 0.14333333333333334,
+     "spawn": 0.0033333333333333335
+    },
+    "broodLossGivenReach": {
+     "egg": 0.24166666666666667,
+     "fry": 0.18681318681318682,
+     "smolt": 0.5918918918918918,
+     "ocean": 0.2847682119205298,
+     "return": 0.7962962962962963,
+     "spawn": 0.09090909090909091
+    },
+    "offscreenShare": 0.008010118043844857,
+    "oceanSeaShare": 0.17757009345794392,
+    "jackShareOfMales": 0.046153846153846156,
+    "malesMatured": 65,
+    "jackPerDecision": 0.04838709677419355,
+    "decisions": 62,
+    "broodEmerged": 0.19065934065934062
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "novice",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.03,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "meanGenerationsPlayed": 1.03,
+    "completionByGen": [
+     0.03,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0,
+    "malesMatured": 11,
+    "jackByGen": [
+     {
+      "males": 10,
+      "jacks": 0
+     },
+     {
+      "males": 1,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      -0.03417848042355323,
+      -0.27272458911436437,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "jack": [
+      -0.008172760137723006,
+      0.24269419148306634,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "runTiming": [
+      -0.1143749033344636,
+      0.2572089089318157,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "oceanAge": [
+      -0.021117561734355448,
+      -0.07585227458308486,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "homing": [
+      -0.06956039904067951,
+      -0.30549580896421474,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bodyDepth": [
+      0.027855999485561278,
+      -0.2719163475905109,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "eggTradeoff": [
+      0.032290004249269345,
+      -0.3828549589692418,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "current",
+   "seed": 20261119,
+   "skill": "average",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "average",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.8233333333333334,
+    "completionCi": 0.030517264573304025,
+    "timeouts": 0,
+    "firstFishCompletion": 0.14833333333333334,
+    "siblingsUsedMean": 1.8083333333333333,
+    "siblingsUsedCompletedMean": 1.5526315789473684,
+    "playSecondsMean": 683.8610000000343,
+    "playSecondsCompletedMean": 715.6670040486206,
+    "stages": {
+     "egg": {
+      "attempts": 640,
+      "deaths": 40,
+      "rate": 0.0625,
+      "ci": 0.018753905843183705,
+      "causes": {
+       "sculpin": 35,
+       "scour": 5
+      }
+     },
+     "fry": {
+      "attempts": 757,
+      "deaths": 158,
+      "rate": 0.20871862615587847,
+      "ci": 0.02895037587825631,
+      "causes": {
+       "trout": 118,
+       "merganser": 40
+      }
+     },
+     "smolt": {
+      "attempts": 956,
+      "deaths": 378,
+      "rate": 0.39539748953974896,
+      "ci": 0.0309941015807792,
+      "causes": {
+       "gull": 82,
+       "seal": 249,
+       "merganser": 35,
+       "char": 11,
+       "bird": 1
+      }
+     },
+     "ocean": {
+      "attempts": 789,
+      "deaths": 230,
+      "rate": 0.2915082382762991,
+      "ci": 0.03171103292075243,
+      "causes": {
+       "orca": 48,
+       "sea": 58,
+       "seal": 115,
+       "shark": 9
+      }
+     },
+     "return:sea": {
+      "attempts": 603,
+      "deaths": 43,
+      "rate": 0.07131011608623548,
+      "ci": 0.020540373879563922,
+      "causes": {
+       "gillnet": 42,
+       "exhaustion": 1
+      }
+     },
+     "return:river": {
+      "attempts": 748,
+      "deaths": 235,
+      "rate": 0.3141711229946524,
+      "ci": 0.03326567101924849,
+      "causes": {
+       "angler": 51,
+       "exhaustion": 59,
+       "bear": 96,
+       "heat": 29
+      }
+     },
+     "return:lake": {
+      "attempts": 577,
+      "deaths": 78,
+      "rate": 0.13518197573656845,
+      "ci": 0.02789908279854925,
+      "causes": {
+       "bear": 48,
+       "exhaustion": 30
+      }
+     },
+     "spawn": {
+      "attempts": 523,
+      "deaths": 29,
+      "rate": 0.055449330783938815,
+      "ci": 0.01961399279664701,
+      "causes": {
+       "bear": 27,
+       "prespawn": 1,
+       "noSpawn": 1
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 54.70772222222034,
+      "all": 52.955963541664914
+     },
+     "fry": {
+      "ok": 133.880808080807,
+      "all": 114.76835106382863
+     },
+     "smolt": {
+      "ok": 65.30608108107867,
+      "all": 53.36254658384916
+     },
+     "ocean": {
+      "ok": 203.31024774780082,
+      "all": 164.1590557275914
+     },
+     "return": {
+      "ok": 115.78734756097231,
+      "all": 98.66241017136373
+     },
+     "spawn": {
+      "ok": 86.52246963562473,
+      "all": 85.06131293817437
+     }
+    },
+    "broodLoss": {
+     "egg": 0,
+     "fry": 0.0016666666666666668,
+     "smolt": 0.035,
+     "ocean": 0.03166666666666667,
+     "return": 0.1,
+     "spawn": 0.008333333333333333
+    },
+    "broodLossGivenReach": {
+     "egg": 0,
+     "fry": 0.0016666666666666668,
+     "smolt": 0.035058430717863104,
+     "ocean": 0.0328719723183391,
+     "return": 0.1073345259391771,
+     "spawn": 0.01002004008016032
+    },
+    "offscreenShare": 0.04869857262804366,
+    "oceanSeaShare": 0.25217391304347825,
+    "jackShareOfMales": 0.046511627906976744,
+    "malesMatured": 301,
+    "jackPerDecision": 0.043209876543209874,
+    "decisions": 324,
+    "broodEmerged": 0.1790277777777778
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "average",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.77,
+     0.62,
+     0.51,
+     0.44,
+     0.3,
+     0.24,
+     0.18,
+     0.12,
+     0.12
+    ],
+    "meanGenerationsPlayed": 4.3,
+    "completionByGen": [
+     0.77,
+     0.8051948051948052,
+     0.8225806451612904,
+     0.8627450980392157,
+     0.6818181818181818,
+     0.8,
+     0.75,
+     0.6666666666666666,
+     1,
+     0.8333333333333334
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0.046153846153846156,
+    "malesMatured": 195,
+    "jackByGen": [
+     {
+      "males": 50,
+      "jacks": 1
+     },
+     {
+      "males": 35,
+      "jacks": 4
+     },
+     {
+      "males": 38,
+      "jacks": 2
+     },
+     {
+      "males": 22,
+      "jacks": 0
+     },
+     {
+      "males": 19,
+      "jacks": 2
+     },
+     {
+      "males": 10,
+      "jacks": 0
+     },
+     {
+      "males": 5,
+      "jacks": 0
+     },
+     {
+      "males": 8,
+      "jacks": 0
+     },
+     {
+      "males": 4,
+      "jacks": 0
+     },
+     {
+      "males": 4,
+      "jacks": 0
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      0.07869719260784729,
+      -0.025314952735123263,
+      -0.18583426244880902,
+      -0.08806554873417745,
+      -0.08105262819267334,
+      -0.1346559809473239,
+      0.019003377522954966,
+      -0.06522560032711153,
+      -0.09039636249402355,
+      -0.3273640034292143
+     ],
+     "jack": [
+      -0.0434205645063564,
+      0.03914230321281837,
+      0.06966588584777775,
+      0.016153538067072003,
+      0.20958727852725564,
+      0.007199939380209047,
+      0.09761997962461198,
+      -0.05853225266878029,
+      -0.2510519195841882,
+      -0.04629804132441314
+     ],
+     "runTiming": [
+      -0.0008624213995152158,
+      0.1364404110425071,
+      0.17554788337994512,
+      0.10748184913725085,
+      0.06318682724021461,
+      0.05203725698383554,
+      -0.17207358648940918,
+      -0.17847909253109945,
+      0.2389525341665196,
+      0.1169899402728818
+     ],
+     "oceanAge": [
+      0.01132104085878487,
+      0.08136760875902234,
+      0.03375719887057987,
+      -0.10376486788448802,
+      -0.1517794415594325,
+      -0.019705538630906193,
+      0.20562327073457187,
+      -0.018392893390873608,
+      0.1354240855636769,
+      -0.16382136516736132
+     ],
+     "homing": [
+      0.05454592996804826,
+      -0.06473521607375006,
+      0.10099177478932428,
+      0.09094868745727513,
+      0.12995627191448966,
+      0.0672179592182741,
+      -0.0047794333056887656,
+      0.11290269379236968,
+      0.22028036149682398,
+      -0.06672858600613174
+     ],
+     "bodyDepth": [
+      0.040503505259316695,
+      0.04622930207040667,
+      -0.16618376071207963,
+      -0.04951378053545047,
+      -0.15512991727690484,
+      -0.06772351774758417,
+      -0.20938748031286888,
+      -0.15660098229924294,
+      -0.1735957871467392,
+      -0.04577019472990976
+     ],
+     "eggTradeoff": [
+      0.030442647798855766,
+      0.0280520920157691,
+      -0.018836545233841005,
+      -0.0018715334365710194,
+      0.0068109273206221005,
+      -0.14510785342450896,
+      -0.11406524226991288,
+      -0.22407164574429533,
+      -0.08778750590138505,
+      -0.10905585791248439
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "current",
+   "seed": 20261119,
+   "skill": "skilled",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "skilled",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.9583333333333334,
+    "completionCi": 0.01598943516941849,
+    "timeouts": 0,
+    "firstFishCompletion": 0.4766666666666667,
+    "siblingsUsedMean": 0.7666666666666667,
+    "siblingsUsedCompletedMean": 0.6695652173913044,
+    "playSecondsMean": 711.3213611111493,
+    "playSecondsCompletedMean": 710.936521739169,
+    "stages": {
+     "egg": {
+      "attempts": 600,
+      "deaths": 0,
+      "rate": 0,
+      "ci": 0.000002530349119522179,
+      "causes": {}
+     },
+     "fry": {
+      "attempts": 667,
+      "deaths": 67,
+      "rate": 0.10044977511244378,
+      "ci": 0.02281289213454964,
+      "causes": {
+       "merganser": 19,
+       "trout": 48
+      }
+     },
+     "smolt": {
+      "attempts": 735,
+      "deaths": 135,
+      "rate": 0.1836734693877551,
+      "ci": 0.027994168488950606,
+      "causes": {
+       "gull": 5,
+       "seal": 113,
+       "merganser": 7,
+       "char": 9,
+       "bird": 1
+      }
+     },
+     "ocean": {
+      "attempts": 669,
+      "deaths": 70,
+      "rate": 0.10463378176382661,
+      "ci": 0.02319419616594268,
+      "causes": {
+       "sea": 61,
+       "seal": 7,
+       "shark": 1,
+       "orca": 1
+      }
+     },
+     "return:sea": {
+      "attempts": 601,
+      "deaths": 2,
+      "rate": 0.0033277870216306157,
+      "ci": 0.0046043971070595146,
+      "causes": {
+       "gillnet": 2
+      }
+     },
+     "return:river": {
+      "attempts": 748,
+      "deaths": 166,
+      "rate": 0.22192513368983957,
+      "ci": 0.029779624061170944,
+      "causes": {
+       "angler": 28,
+       "heat": 25,
+       "exhaustion": 91,
+       "bear": 22
+      }
+     },
+     "return:lake": {
+      "attempts": 606,
+      "deaths": 30,
+      "rate": 0.04950495049504951,
+      "ci": 0.017271060447532082,
+      "causes": {
+       "exhaustion": 24,
+       "heat": 5,
+       "bear": 1
+      }
+     },
+     "spawn": {
+      "attempts": 590,
+      "deaths": 15,
+      "rate": 0.025423728813559324,
+      "ci": 0.012701575842132684,
+      "causes": {
+       "noSpawn": 1,
+       "bear": 12,
+       "prespawn": 2
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 54.679638888887055,
+      "all": 54.679638888887055
+     },
+     "fry": {
+      "ok": 133.8674817313087,
+      "all": 126.63131313131194
+     },
+     "smolt": {
+      "ok": 79.7371402877666,
+      "all": 71.05713941147818
+     },
+     "ocean": {
+      "ok": 203.26567534082145,
+      "all": 191.2505785124444
+     },
+     "return": {
+      "ok": 112.6384587813586,
+      "all": 110.86985579589327
+     },
+     "spawn": {
+      "ok": 92.22550724637378,
+      "all": 91.88999999999696
+     }
+    },
+    "broodLoss": {
+     "egg": 0,
+     "fry": 0,
+     "smolt": 0,
+     "ocean": 0.0016666666666666668,
+     "return": 0.03833333333333333,
+     "spawn": 0.0016666666666666668
+    },
+    "broodLossGivenReach": {
+     "egg": 0,
+     "fry": 0,
+     "smolt": 0,
+     "ocean": 0.0016666666666666668,
+     "return": 0.038397328881469114,
+     "spawn": 0.001736111111111111
+    },
+    "offscreenShare": 0.12577319587628866,
+    "oceanSeaShare": 0.8714285714285714,
+    "jackShareOfMales": 0.0695970695970696,
+    "malesMatured": 273,
+    "jackPerDecision": 0.06375838926174497,
+    "decisions": 298,
+    "broodEmerged": 0.17402777777777775
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "skilled",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.97,
+     0.97,
+     0.95,
+     0.95,
+     0.9,
+     0.88,
+     0.87,
+     0.84,
+     0.8
+    ],
+    "meanGenerationsPlayed": 9.13,
+    "completionByGen": [
+     0.97,
+     1,
+     0.979381443298969,
+     1,
+     0.9473684210526315,
+     0.9777777777777777,
+     0.9886363636363636,
+     0.9655172413793104,
+     0.9523809523809523,
+     0.9375
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0.03125,
+    "malesMatured": 448,
+    "jackByGen": [
+     {
+      "males": 50,
+      "jacks": 2
+     },
+     {
+      "males": 48,
+      "jacks": 1
+     },
+     {
+      "males": 50,
+      "jacks": 1
+     },
+     {
+      "males": 52,
+      "jacks": 3
+     },
+     {
+      "males": 42,
+      "jacks": 2
+     },
+     {
+      "males": 40,
+      "jacks": 0
+     },
+     {
+      "males": 43,
+      "jacks": 2
+     },
+     {
+      "males": 43,
+      "jacks": 1
+     },
+     {
+      "males": 39,
+      "jacks": 0
+     },
+     {
+      "males": 41,
+      "jacks": 2
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      -0.12612458920910355,
+      -0.005758994065205112,
+      -0.07261830900416684,
+      0.005288230431891688,
+      0.021514784226186558,
+      0.05116243710344632,
+      -0.014025295798323898,
+      -0.029541345463117336,
+      -0.05449370036002469,
+      -0.020728897114684352
+     ],
+     "jack": [
+      0.03624784475522768,
+      0.04101408035087558,
+      -0.0026750422675891495,
+      0.052021359511174266,
+      -0.02430175348365192,
+      -0.019128981155335102,
+      0.0007610321219836528,
+      -0.023291597871562427,
+      0.08029866562326125,
+      0.08514342284312937
+     ],
+     "runTiming": [
+      -0.0769581911022473,
+      -0.08095600530944022,
+      0.09942649792555876,
+      0.055985077672809615,
+      0.044493431537806674,
+      0.066017827251016,
+      0.0433361080849737,
+      0.07356226914402343,
+      -0.025704742561007642,
+      0.08832438534537933
+     ],
+     "oceanAge": [
+      0.020035388490584328,
+      0.03013441662927311,
+      -0.018297601523407796,
+      -0.02186411678526673,
+      -0.020537841057644522,
+      -0.011048324071894057,
+      -0.023653115426655248,
+      -0.05891609283413319,
+      0.023865891823885516,
+      0.13108923902847625
+     ],
+     "homing": [
+      -0.014624205942687572,
+      -0.08172532214943116,
+      0.0230846005284177,
+      -0.028357413069261834,
+      0.002198808002754728,
+      -0.01580013771029898,
+      0.005505993566632767,
+      -0.027438796049888317,
+      -0.03966346775700589,
+      0.08623326166315047
+     ],
+     "bodyDepth": [
+      -0.12232225991529397,
+      -0.01609470578108568,
+      0.08741967977114656,
+      0.01764662873015054,
+      0.021835960256148836,
+      0.03432273490135856,
+      0.014858954127423578,
+      0.11593343373966894,
+      0.04226094634005047,
+      0.06361147279515982
+     ],
+     "eggTradeoff": [
+      -0.09510852410622894,
+      0.047406347100025135,
+      0.013746013166361256,
+      0.10920310815827541,
+      0.11463195890094777,
+      0.06474726241436567,
+      0.00375543254300939,
+      0.04137597803418581,
+      0.009793749995217524,
+      0.017745333928396747
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "fat",
+   "seed": 20261119,
+   "skill": "novice",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "novice",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.01,
+    "completionCi": 0.007961557636543241,
+    "timeouts": 0,
+    "firstFishCompletion": 0.0016666666666666668,
+    "siblingsUsedMean": 2.993333333333333,
+    "siblingsUsedCompletedMean": 2.3333333333333335,
+    "playSecondsMean": 304.9222777777822,
+    "playSecondsCompletedMean": 709.8111111111638,
+    "stages": {
+     "egg": {
+      "attempts": 1480,
+      "deaths": 1025,
+      "rate": 0.6925675675675675,
+      "ci": 0.023508836161487457,
+      "causes": {
+       "scour": 775,
+       "sculpin": 250
+      }
+     },
+     "fry": {
+      "attempts": 788,
+      "deaths": 418,
+      "rate": 0.5304568527918782,
+      "ci": 0.034846225925419576,
+      "causes": {
+       "trout": 324,
+       "merganser": 94
+      }
+     },
+     "smolt": {
+      "attempts": 808,
+      "deaths": 657,
+      "rate": 0.8131188118811881,
+      "ci": 0.026878819360575547,
+      "causes": {
+       "merganser": 154,
+       "gull": 178,
+       "seal": 210,
+       "bird": 95,
+       "char": 20
+      }
+     },
+     "ocean": {
+      "attempts": 215,
+      "deaths": 107,
+      "rate": 0.49767441860465117,
+      "ci": 0.06683472232806595,
+      "causes": {
+       "sea": 19,
+       "shark": 9,
+       "seal": 48,
+       "orca": 31
+      }
+     },
+     "return:sea": {
+      "attempts": 128,
+      "deaths": 42,
+      "rate": 0.328125,
+      "ci": 0.08134202645960259,
+      "causes": {
+       "gillnet": 41,
+       "exhaustion": 1
+      }
+     },
+     "return:river": {
+      "attempts": 144,
+      "deaths": 126,
+      "rate": 0.875,
+      "ci": 0.05401742260090206,
+      "causes": {
+       "bear": 84,
+       "exhaustion": 36,
+       "angler": 4,
+       "heat": 2
+      }
+     },
+     "return:lake": {
+      "attempts": 20,
+      "deaths": 14,
+      "rate": 0.7,
+      "ci": 0.20084023501280815,
+      "causes": {
+       "exhaustion": 7,
+       "bear": 7
+      }
+     },
+     "spawn": {
+      "attempts": 6,
+      "deaths": 0,
+      "rate": 0,
+      "ci": 0.00002530349119522179,
+      "causes": {}
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 53.238168498166736,
+      "all": 38.99717342342252
+     },
+     "fry": {
+      "ok": 134.12579473206065,
+      "all": 82.32526539278034
+     },
+     "smolt": {
+      "ok": 56.541791044774186,
+      "all": 31.767871794871187
+     },
+     "ocean": {
+      "ok": 213.82359307365294,
+      "all": 136.18256704983867
+     },
+     "return": {
+      "ok": 87.73333333332964,
+      "all": 47.892708333331775
+     },
+     "spawn": {
+      "ok": 104.11944444444208,
+      "all": 104.11944444444208
+     }
+    },
+    "broodLoss": {
+     "egg": 0.24166666666666667,
+     "fry": 0.14166666666666666,
+     "smolt": 0.365,
+     "ocean": 0.07166666666666667,
+     "return": 0.17,
+     "spawn": 0
+    },
+    "broodLossGivenReach": {
+     "egg": 0.24166666666666667,
+     "fry": 0.18681318681318682,
+     "smolt": 0.5918918918918918,
+     "ocean": 0.2847682119205298,
+     "return": 0.9444444444444444,
+     "spawn": 0
+    },
+    "offscreenShare": 0.00795311845960653,
+    "oceanSeaShare": 0.17757009345794392,
+    "jackShareOfMales": 0.046153846153846156,
+    "malesMatured": 65,
+    "jackPerDecision": 0.04838709677419355,
+    "decisions": 62,
+    "broodEmerged": 0.1906593406593408
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "novice",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.02,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "meanGenerationsPlayed": 1.02,
+    "completionByGen": [
+     0.02,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0,
+    "malesMatured": 11,
+    "jackByGen": [
+     {
+      "males": 10,
+      "jacks": 0
+     },
+     {
+      "males": 1,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      -0.034178480423553224,
+      -0.29293403239887267,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "jack": [
+      -0.008172760137723003,
+      -0.44942838078116093,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "runTiming": [
+      -0.11437490333446367,
+      0.42836212710181887,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "oceanAge": [
+      -0.021117561734355434,
+      0.09491439375001415,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "homing": [
+      -0.0695603990406795,
+      -0.8742613166848704,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bodyDepth": [
+      0.027855999485561268,
+      -0.2733577720024321,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "eggTradeoff": [
+      0.03229000424926933,
+      -0.30139448427540516,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "fat",
+   "seed": 20261119,
+   "skill": "average",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "average",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.59,
+    "completionCi": 0.03935486077559755,
+    "timeouts": 0,
+    "firstFishCompletion": 0.021666666666666667,
+    "siblingsUsedMean": 2.4616666666666664,
+    "siblingsUsedCompletedMean": 2.0875706214689265,
+    "playSecondsMean": 666.3423888889199,
+    "playSecondsCompletedMean": 723.8799905838426,
+    "stages": {
+     "egg": {
+      "attempts": 640,
+      "deaths": 40,
+      "rate": 0.0625,
+      "ci": 0.018753905843183705,
+      "causes": {
+       "sculpin": 35,
+       "scour": 5
+      }
+     },
+     "fry": {
+      "attempts": 757,
+      "deaths": 158,
+      "rate": 0.20871862615587847,
+      "ci": 0.02895037587825631,
+      "causes": {
+       "trout": 118,
+       "merganser": 40
+      }
+     },
+     "smolt": {
+      "attempts": 956,
+      "deaths": 378,
+      "rate": 0.39539748953974896,
+      "ci": 0.0309941015807792,
+      "causes": {
+       "gull": 82,
+       "seal": 249,
+       "merganser": 35,
+       "char": 11,
+       "bird": 1
+      }
+     },
+     "ocean": {
+      "attempts": 789,
+      "deaths": 230,
+      "rate": 0.2915082382762991,
+      "ci": 0.03171103292075243,
+      "causes": {
+       "orca": 48,
+       "sea": 58,
+       "seal": 115,
+       "shark": 9
+      }
+     },
+     "return:sea": {
+      "attempts": 603,
+      "deaths": 43,
+      "rate": 0.07131011608623548,
+      "ci": 0.020540373879563922,
+      "causes": {
+       "gillnet": 42,
+       "exhaustion": 1
+      }
+     },
+     "return:river": {
+      "attempts": 1071,
+      "deaths": 663,
+      "rate": 0.6190476190476191,
+      "ci": 0.029084306374218834,
+      "causes": {
+       "exhaustion": 479,
+       "angler": 50,
+       "bear": 114,
+       "heat": 20
+      }
+     },
+     "return:lake": {
+      "attempts": 551,
+      "deaths": 191,
+      "rate": 0.3466424682395644,
+      "ci": 0.03973714005961994,
+      "causes": {
+       "exhaustion": 151,
+       "bear": 40
+      }
+     },
+     "spawn": {
+      "attempts": 374,
+      "deaths": 20,
+      "rate": 0.053475935828877004,
+      "ci": 0.02280159864352914,
+      "causes": {
+       "bear": 18,
+       "noSpawn": 1,
+       "prespawn": 1
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 54.70772222222034,
+      "all": 52.955963541664914
+     },
+     "fry": {
+      "ok": 133.880808080807,
+      "all": 114.76835106382863
+     },
+     "smolt": {
+      "ok": 65.30608108107867,
+      "all": 53.36254658384916
+     },
+     "ocean": {
+      "ok": 203.31024774780082,
+      "all": 164.1590557275914
+     },
+     "return": {
+      "ok": 104.29166666666212,
+      "all": 75.739994472081
+     },
+     "spawn": {
+      "ok": 86.91605461393343,
+      "all": 85.54095365418644
+     }
+    },
+    "broodLoss": {
+     "egg": 0,
+     "fry": 0.0016666666666666668,
+     "smolt": 0.035,
+     "ocean": 0.03166666666666667,
+     "return": 0.33166666666666667,
+     "spawn": 0.01
+    },
+    "broodLossGivenReach": {
+     "egg": 0,
+     "fry": 0.0016666666666666668,
+     "smolt": 0.035058430717863104,
+     "ocean": 0.0328719723183391,
+     "return": 0.3559928443649374,
+     "spawn": 0.016666666666666666
+    },
+    "offscreenShare": 0.03366221706326175,
+    "oceanSeaShare": 0.25217391304347825,
+    "jackShareOfMales": 0.046511627906976744,
+    "malesMatured": 301,
+    "jackPerDecision": 0.043209876543209874,
+    "decisions": 324,
+    "broodEmerged": 0.1790277777777778
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "average",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.51,
+     0.3,
+     0.2,
+     0.11,
+     0.06,
+     0.03,
+     0.02,
+     0.01,
+     0
+    ],
+    "meanGenerationsPlayed": 2.24,
+    "completionByGen": [
+     0.51,
+     0.5882352941176471,
+     0.6666666666666666,
+     0.55,
+     0.5454545454545454,
+     0.5,
+     0.6666666666666666,
+     0.5,
+     0,
+     0
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0.04672897196261682,
+    "malesMatured": 107,
+    "jackByGen": [
+     {
+      "males": 50,
+      "jacks": 1
+     },
+     {
+      "males": 25,
+      "jacks": 3
+     },
+     {
+      "males": 17,
+      "jacks": 1
+     },
+     {
+      "males": 9,
+      "jacks": 0
+     },
+     {
+      "males": 3,
+      "jacks": 0
+     },
+     {
+      "males": 2,
+      "jacks": 0
+     },
+     {
+      "males": 1,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      0.07869719260784726,
+      -0.04124579594774574,
+      -0.1944488342523544,
+      -0.056861861387859994,
+      -0.09606911403984121,
+      0.293505702706836,
+      0.2752198139897688,
+      0.2114761956948582,
+      0.5815259780481914,
+      0
+     ],
+     "jack": [
+      -0.04342056450635638,
+      0.0320501702244862,
+      0.192623679770962,
+      -0.034413038196669556,
+      0.04704281630220197,
+      0.007547521400413463,
+      -0.9919528977469233,
+      -0.6903243813727505,
+      -0.11583858760165555,
+      0
+     ],
+     "runTiming": [
+      -0.0008624213995152241,
+      0.08015679787629566,
+      0.19875817869018567,
+      0.0022676335592633117,
+      -0.18822740168285906,
+      -0.09001483039205697,
+      -0.9860573488848413,
+      -0.7946472844951873,
+      0.5020065778725287,
+      0
+     ],
+     "oceanAge": [
+      0.011321040858784865,
+      0.10474333364743693,
+      0.05484230875603537,
+      -0.012027849502347731,
+      -0.0003970045872724277,
+      -0.4354242885520397,
+      -0.5632377737588411,
+      -0.9714286401523831,
+      -0.9317033062820099,
+      0
+     ],
+     "homing": [
+      0.05454592996804828,
+      -0.03520943578913642,
+      0.15902352452483887,
+      0.09752545524803932,
+      -0.029257960540366803,
+      -0.21740760213863228,
+      -0.4040978493245008,
+      -0.1768080341655461,
+      0.47544975331707107,
+      0
+     ],
+     "bodyDepth": [
+      0.04050350525931669,
+      0.0384417742392721,
+      -0.08121101590400523,
+      -0.12739860789060198,
+      -0.06867987945812246,
+      0.1626566025230157,
+      -0.6020130826491,
+      -0.5283537813085558,
+      -0.1536217098665315,
+      0
+     ],
+     "eggTradeoff": [
+      0.03044264779885574,
+      -0.06413198889662539,
+      0.0026808124330578932,
+      0.16177983282980626,
+      -0.1571657458010538,
+      -0.20558863779559622,
+      -0.4096969494195036,
+      -0.18069626717701842,
+      -0.24238980580535036,
+      0
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "fat",
+   "seed": 20261119,
+   "skill": "skilled",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "skilled",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.8283333333333334,
+    "completionCi": 0.03017352175028322,
+    "timeouts": 0,
+    "firstFishCompletion": 0.11666666666666667,
+    "siblingsUsedMean": 1.7666666666666666,
+    "siblingsUsedCompletedMean": 1.511066398390342,
+    "playSecondsMean": 713.5934722222589,
+    "playSecondsCompletedMean": 726.0288732394757,
+    "stages": {
+     "egg": {
+      "attempts": 600,
+      "deaths": 0,
+      "rate": 0,
+      "ci": 0.000002530349119522179,
+      "causes": {}
+     },
+     "fry": {
+      "attempts": 667,
+      "deaths": 67,
+      "rate": 0.10044977511244378,
+      "ci": 0.02281289213454964,
+      "causes": {
+       "merganser": 19,
+       "trout": 48
+      }
+     },
+     "smolt": {
+      "attempts": 735,
+      "deaths": 135,
+      "rate": 0.1836734693877551,
+      "ci": 0.027994168488950606,
+      "causes": {
+       "gull": 5,
+       "seal": 113,
+       "merganser": 7,
+       "char": 9,
+       "bird": 1
+      }
+     },
+     "ocean": {
+      "attempts": 669,
+      "deaths": 70,
+      "rate": 0.10463378176382661,
+      "ci": 0.02319419616594268,
+      "causes": {
+       "sea": 61,
+       "seal": 7,
+       "shark": 1,
+       "orca": 1
+      }
+     },
+     "return:sea": {
+      "attempts": 603,
+      "deaths": 2,
+      "rate": 0.003316749585406302,
+      "ci": 0.00458915088544439,
+      "causes": {
+       "gillnet": 2
+      }
+     },
+     "return:river": {
+      "attempts": 1205,
+      "deaths": 674,
+      "rate": 0.5593360995850623,
+      "ci": 0.02803191126934558,
+      "causes": {
+       "exhaustion": 601,
+       "heat": 17,
+       "bear": 26,
+       "angler": 30
+      }
+     },
+     "return:lake": {
+      "attempts": 704,
+      "deaths": 204,
+      "rate": 0.2897727272727273,
+      "ci": 0.0335117547090084,
+      "causes": {
+       "exhaustion": 203,
+       "bear": 1
+      }
+     },
+     "spawn": {
+      "attempts": 506,
+      "deaths": 9,
+      "rate": 0.017786561264822136,
+      "ci": 0.011516744847411622,
+      "causes": {
+       "noSpawn": 1,
+       "bear": 8
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 54.679638888887055,
+      "all": 54.679638888887055
+     },
+     "fry": {
+      "ok": 133.8674817313087,
+      "all": 126.63131313131194
+     },
+     "smolt": {
+      "ok": 79.7371402877666,
+      "all": 71.05713941147818
+     },
+     "ocean": {
+      "ok": 203.26567534082145,
+      "all": 191.2505785124444
+     },
+     "return": {
+      "ok": 101.12591036414119,
+      "all": 84.29527363183732
+     },
+     "spawn": {
+      "ok": 92.10905432595275,
+      "all": 92.19239130434484
+     }
+    },
+    "broodLoss": {
+     "egg": 0,
+     "fry": 0,
+     "smolt": 0,
+     "ocean": 0.0016666666666666668,
+     "return": 0.165,
+     "spawn": 0.005
+    },
+    "broodLossGivenReach": {
+     "egg": 0,
+     "fry": 0,
+     "smolt": 0,
+     "ocean": 0.0016666666666666668,
+     "return": 0.1652754590984975,
+     "spawn": 0.006
+    },
+    "offscreenShare": 0.05254091300602928,
+    "oceanSeaShare": 0.8714285714285714,
+    "jackShareOfMales": 0.0695970695970696,
+    "malesMatured": 273,
+    "jackPerDecision": 0.06375838926174497,
+    "decisions": 298,
+    "broodEmerged": 0.17402777777777775
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "skilled",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.84,
+     0.7,
+     0.61,
+     0.47,
+     0.4,
+     0.28,
+     0.25,
+     0.2,
+     0.17
+    ],
+    "meanGenerationsPlayed": 4.92,
+    "completionByGen": [
+     0.84,
+     0.8333333333333334,
+     0.8714285714285714,
+     0.7704918032786885,
+     0.851063829787234,
+     0.7,
+     0.8928571428571429,
+     0.8,
+     0.85,
+     0.8823529411764706
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0.027559055118110236,
+    "malesMatured": 254,
+    "jackByGen": [
+     {
+      "males": 50,
+      "jacks": 2
+     },
+     {
+      "males": 41,
+      "jacks": 0
+     },
+     {
+      "males": 33,
+      "jacks": 2
+     },
+     {
+      "males": 32,
+      "jacks": 1
+     },
+     {
+      "males": 23,
+      "jacks": 2
+     },
+     {
+      "males": 24,
+      "jacks": 0
+     },
+     {
+      "males": 14,
+      "jacks": 0
+     },
+     {
+      "males": 16,
+      "jacks": 0
+     },
+     {
+      "males": 11,
+      "jacks": 0
+     },
+     {
+      "males": 10,
+      "jacks": 0
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      -0.12612458920910352,
+      -0.037130989553087655,
+      -0.1383230843510697,
+      -0.02322125996700094,
+      -0.07537683222192096,
+      -0.16426391508879895,
+      0.056957653549806635,
+      -0.05325486704592363,
+      -0.17320895231869088,
+      0.08208339725863886
+     ],
+     "jack": [
+      0.03624784475522767,
+      0.04972353918347498,
+      -0.010474963259231512,
+      -0.003268790505150413,
+      -0.08706226380831225,
+      -0.07206946349415144,
+      0.10288439052315722,
+      -0.007891053990515928,
+      0.18435920174610068,
+      0.07947986807123714
+     ],
+     "runTiming": [
+      -0.0769581911022473,
+      -0.07632837677805245,
+      0.13991951927762245,
+      0.13224187945789662,
+      0.04555044600561597,
+      0.09348674638987345,
+      -0.023983656740504785,
+      -0.015665009293678766,
+      -0.06613927466250343,
+      0.027213578099686636
+     ],
+     "oceanAge": [
+      0.020035388490584328,
+      -0.025848963092304545,
+      0.00686368732597957,
+      0.03564742542959217,
+      0.0872823360667475,
+      -0.08539253208759345,
+      -0.04091912355026465,
+      -0.02989042530989791,
+      0.13841270773827524,
+      0.21141040188837593
+     ],
+     "homing": [
+      -0.01462420594268758,
+      -0.09451942228590782,
+      0.03976473127948947,
+      0.015407796255482263,
+      0.15631474349480268,
+      0.08919287737209762,
+      0.024766339805415014,
+      0.02827609537451715,
+      -0.003663066386141239,
+      0.08386501577879582
+     ],
+     "bodyDepth": [
+      -0.12232225991529394,
+      -0.0712290051178529,
+      0.07284559272726102,
+      0.055757696515360694,
+      0.012499211879642834,
+      0.029771896575767665,
+      -0.1679133868902291,
+      -0.04417171711126083,
+      -0.06413098181635767,
+      -0.04884380522052258
+     ],
+     "eggTradeoff": [
+      -0.09510852410622896,
+      0.04428460515806694,
+      0.02438672081121555,
+      0.09628396928710324,
+      0.1799815962267799,
+      0.2083834395807424,
+      0.1316340133156181,
+      0.13410789859927025,
+      0.09489552213335413,
+      0.1919801371142131
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "sea",
+   "seed": 20261119,
+   "skill": "novice",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "novice",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.028333333333333332,
+    "completionCi": 0.013276632493609603,
+    "timeouts": 0,
+    "firstFishCompletion": 0,
+    "siblingsUsedMean": 2.9816666666666665,
+    "siblingsUsedCompletedMean": 2.3529411764705883,
+    "playSecondsMean": 304.9741944444476,
+    "playSecondsCompletedMean": 690.9245098039491,
+    "stages": {
+     "egg": {
+      "attempts": 1480,
+      "deaths": 1025,
+      "rate": 0.6925675675675675,
+      "ci": 0.023508836161487457,
+      "causes": {
+       "scour": 775,
+       "sculpin": 250
+      }
+     },
+     "fry": {
+      "attempts": 788,
+      "deaths": 418,
+      "rate": 0.5304568527918782,
+      "ci": 0.034846225925419576,
+      "causes": {
+       "trout": 324,
+       "merganser": 94
+      }
+     },
+     "smolt": {
+      "attempts": 808,
+      "deaths": 657,
+      "rate": 0.8131188118811881,
+      "ci": 0.026878819360575547,
+      "causes": {
+       "seal": 210,
+       "bird": 95,
+       "gull": 178,
+       "merganser": 154,
+       "char": 20
+      }
+     },
+     "ocean": {
+      "attempts": 219,
+      "deaths": 116,
+      "rate": 0.5296803652968036,
+      "ci": 0.06610548654819177,
+      "causes": {
+       "sea": 34,
+       "seal": 43,
+       "orca": 32,
+       "shark": 7
+      }
+     },
+     "return:sea": {
+      "attempts": 123,
+      "deaths": 41,
+      "rate": 0.3333333333333333,
+      "ci": 0.0833100238402762,
+      "causes": {
+       "gillnet": 40,
+       "exhaustion": 1
+      }
+     },
+     "return:river": {
+      "attempts": 132,
+      "deaths": 109,
+      "rate": 0.8257575757575758,
+      "ci": 0.0647101403144028,
+      "causes": {
+       "bear": 83,
+       "exhaustion": 14,
+       "angler": 11,
+       "heat": 1
+      }
+     },
+     "return:lake": {
+      "attempts": 23,
+      "deaths": 2,
+      "rate": 0.08695652173913043,
+      "ci": 0.11515663412144918,
+      "causes": {
+       "bear": 2
+      }
+     },
+     "spawn": {
+      "attempts": 21,
+      "deaths": 4,
+      "rate": 0.19047619047619047,
+      "ci": 0.16795061002392161,
+      "causes": {
+       "bear": 4
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 53.23816849816673,
+      "all": 38.997173423422545
+     },
+     "fry": {
+      "ok": 134.12579473206074,
+      "all": 82.32526539278031
+     },
+     "smolt": {
+      "ok": 56.5417910447742,
+      "all": 31.767871794871198
+     },
+     "ocean": {
+      "ok": 196.96940639274348,
+      "all": 124.81446360155644
+     },
+     "return": {
+      "ok": 117.0370370370349,
+      "all": 53.43157181571656
+     },
+     "spawn": {
+      "ok": 86.0882352941148,
+      "all": 73.21587301587076
+     }
+    },
+    "broodLoss": {
+     "egg": 0.24166666666666667,
+     "fry": 0.14166666666666666,
+     "smolt": 0.365,
+     "ocean": 0.08,
+     "return": 0.13666666666666666,
+     "spawn": 0.006666666666666667
+    },
+    "broodLossGivenReach": {
+     "egg": 0.24166666666666667,
+     "fry": 0.18681318681318682,
+     "smolt": 0.5918918918918918,
+     "ocean": 0.31788079470198677,
+     "return": 0.7961165048543689,
+     "spawn": 0.19047619047619047
+    },
+    "offscreenShare": 0.01433389544688027,
+    "oceanSeaShare": 0.29310344827586204,
+    "jackShareOfMales": 0.046153846153846156,
+    "malesMatured": 65,
+    "jackPerDecision": 0.04054054054054054,
+    "decisions": 74,
+    "broodEmerged": 0.19065934065934062
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "novice",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.03,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "meanGenerationsPlayed": 1.03,
+    "completionByGen": [
+     0.03,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0,
+    "malesMatured": 10,
+    "jackByGen": [
+     {
+      "males": 10,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      -0.03417848042355323,
+      -0.12858920172395757,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "jack": [
+      -0.008172760137723006,
+      -0.30050620146813584,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "runTiming": [
+      -0.1143749033344636,
+      -0.11111796941279513,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "oceanAge": [
+      -0.021117561734355448,
+      -0.5329170519217309,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "homing": [
+      -0.06956039904067951,
+      0.08865748501190364,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bodyDepth": [
+      0.027855999485561278,
+      -0.18443634012667842,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "eggTradeoff": [
+      0.032290004249269345,
+      -0.19036428188281362,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "sea",
+   "seed": 20261119,
+   "skill": "average",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "average",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.805,
+    "completionCi": 0.03170265919445875,
+    "timeouts": 0,
+    "firstFishCompletion": 0.15166666666666667,
+    "siblingsUsedMean": 1.8266666666666667,
+    "siblingsUsedCompletedMean": 1.5424430641821947,
+    "playSecondsMean": 683.8562500000318,
+    "playSecondsCompletedMean": 716.354485852347,
+    "stages": {
+     "egg": {
+      "attempts": 640,
+      "deaths": 40,
+      "rate": 0.0625,
+      "ci": 0.018753905843183705,
+      "causes": {
+       "sculpin": 35,
+       "scour": 5
+      }
+     },
+     "fry": {
+      "attempts": 757,
+      "deaths": 158,
+      "rate": 0.20871862615587847,
+      "ci": 0.02895037587825631,
+      "causes": {
+       "trout": 118,
+       "merganser": 40
+      }
+     },
+     "smolt": {
+      "attempts": 956,
+      "deaths": 378,
+      "rate": 0.39539748953974896,
+      "ci": 0.0309941015807792,
+      "causes": {
+       "gull": 82,
+       "seal": 249,
+       "merganser": 35,
+       "char": 11,
+       "bird": 1
+      }
+     },
+     "ocean": {
+      "attempts": 818,
+      "deaths": 260,
+      "rate": 0.31784841075794623,
+      "ci": 0.03191022668078826,
+      "causes": {
+       "seal": 85,
+       "orca": 51,
+       "sea": 115,
+       "shark": 9
+      }
+     },
+     "return:sea": {
+      "attempts": 585,
+      "deaths": 31,
+      "rate": 0.05299145299145299,
+      "ci": 0.01815340101662869,
+      "causes": {
+       "gillnet": 31
+      }
+     },
+     "return:river": {
+      "attempts": 726,
+      "deaths": 218,
+      "rate": 0.3002754820936639,
+      "ci": 0.03334350447984014,
+      "causes": {
+       "exhaustion": 67,
+       "bear": 93,
+       "heat": 23,
+       "angler": 35
+      }
+     },
+     "return:lake": {
+      "attempts": 576,
+      "deaths": 83,
+      "rate": 0.1440972222222222,
+      "ci": 0.028680376753536078,
+      "causes": {
+       "bear": 61,
+       "exhaustion": 19,
+       "heat": 3
+      }
+     },
+     "spawn": {
+      "attempts": 528,
+      "deaths": 45,
+      "rate": 0.08522727272727272,
+      "ci": 0.023816887749922567,
+      "causes": {
+       "prespawn": 6,
+       "bear": 38,
+       "noSpawn": 1
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 54.70772222222034,
+      "all": 52.955963541664914
+     },
+     "fry": {
+      "ok": 133.880808080807,
+      "all": 114.76835106382863
+     },
+     "smolt": {
+      "ok": 65.30608108107867,
+      "all": 53.36254658384916
+     },
+     "ocean": {
+      "ok": 201.6286666667195,
+      "all": 160.6603715170641
+     },
+     "return": {
+      "ok": 117.84681818181572,
+      "all": 100.6562108262093
+     },
+     "spawn": {
+      "ok": 87.41659765355139,
+      "all": 84.41237373737103
+     }
+    },
+    "broodLoss": {
+     "egg": 0,
+     "fry": 0.0016666666666666668,
+     "smolt": 0.035,
+     "ocean": 0.03333333333333333,
+     "return": 0.10833333333333334,
+     "spawn": 0.016666666666666666
+    },
+    "broodLossGivenReach": {
+     "egg": 0,
+     "fry": 0.0016666666666666668,
+     "smolt": 0.035058430717863104,
+     "ocean": 0.03460207612456748,
+     "return": 0.11648745519713262,
+     "spawn": 0.02028397565922921
+    },
+    "offscreenShare": 0.09480626545754328,
+    "oceanSeaShare": 0.4423076923076923,
+    "jackShareOfMales": 0.046511627906976744,
+    "malesMatured": 301,
+    "jackPerDecision": 0.03932584269662921,
+    "decisions": 356,
+    "broodEmerged": 0.1790277777777778
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "average",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.74,
+     0.62,
+     0.49,
+     0.41,
+     0.32,
+     0.22,
+     0.16,
+     0.1,
+     0.07
+    ],
+    "meanGenerationsPlayed": 4.13,
+    "completionByGen": [
+     0.74,
+     0.8378378378378378,
+     0.7903225806451613,
+     0.8367346938775511,
+     0.7804878048780488,
+     0.6875,
+     0.7272727272727273,
+     0.625,
+     0.7,
+     1
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0.041884816753926704,
+    "malesMatured": 191,
+    "jackByGen": [
+     {
+      "males": 50,
+      "jacks": 1
+     },
+     {
+      "males": 33,
+      "jacks": 4
+     },
+     {
+      "males": 34,
+      "jacks": 1
+     },
+     {
+      "males": 23,
+      "jacks": 0
+     },
+     {
+      "males": 15,
+      "jacks": 2
+     },
+     {
+      "males": 12,
+      "jacks": 0
+     },
+     {
+      "males": 10,
+      "jacks": 0
+     },
+     {
+      "males": 4,
+      "jacks": 0
+     },
+     {
+      "males": 5,
+      "jacks": 0
+     },
+     {
+      "males": 5,
+      "jacks": 0
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      0.07869719260784729,
+      -0.005852259308315539,
+      -0.14803047769663955,
+      0.01794966155280601,
+      0.08644461232856844,
+      0.07127425343948182,
+      0.040005953315741,
+      -0.1764701917036105,
+      0.2602882557852221,
+      0.5813580878229805
+     ],
+     "jack": [
+      -0.0434205645063564,
+      0.0821061750487796,
+      0.04975815550591096,
+      -0.04603200438066954,
+      -0.0664526513049782,
+      -0.004023451002593007,
+      0.06973334440411037,
+      -0.1540177195186588,
+      0.11865363322969061,
+      0.16033595540217158
+     ],
+     "runTiming": [
+      -0.0008624213995152158,
+      0.15320178563319137,
+      0.2250014045896014,
+      0.1906484688194176,
+      0.04682208375860262,
+      0.1517401877968192,
+      -0.1398988037930887,
+      -0.23232598416046804,
+      0.1953354007052283,
+      0.3825676399696483
+     ],
+     "oceanAge": [
+      0.01132104085878487,
+      0.05982576294948813,
+      0.042684037938345194,
+      0.03298093035815063,
+      -0.059699695558193024,
+      0.11570772256524857,
+      0.06670043162672566,
+      -0.014534685731447013,
+      -0.05745840200135969,
+      -0.12772198168263119
+     ],
+     "homing": [
+      0.05454592996804826,
+      -0.05580752318924631,
+      0.14930109851389184,
+      0.08889816614460525,
+      0.020431496655761685,
+      -0.16167752672670677,
+      0.02254308180574446,
+      0.06984328003435242,
+      0.30218385459371533,
+      0.5876203055358175
+     ],
+     "bodyDepth": [
+      0.040503505259316695,
+      0.02321646104883345,
+      -0.0829223303543626,
+      -0.026991150103182548,
+      -0.20172015245461633,
+      -0.03578991243419218,
+      -0.16610579455171215,
+      -0.10588356579033496,
+      0.17993037183686972,
+      0.03503421795894037
+     ],
+     "eggTradeoff": [
+      0.030442647798855766,
+      0.030498009487841184,
+      0.001224911349854199,
+      0.07196929537754396,
+      0.13671081892243636,
+      -0.02113802796339537,
+      -0.15562746127373248,
+      -0.23125550279698992,
+      -0.10603405437746156,
+      -0.14769660269388524
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "sea",
+   "seed": 20261119,
+   "skill": "skilled",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "skilled",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.9633333333333334,
+    "completionCi": 0.015038497757915003,
+    "timeouts": 0,
+    "firstFishCompletion": 0.46166666666666667,
+    "siblingsUsedMean": 0.8466666666666667,
+    "siblingsUsedCompletedMean": 0.7647058823529411,
+    "playSecondsMean": 715.3830833333697,
+    "playSecondsCompletedMean": 715.0756632064958,
+    "stages": {
+     "egg": {
+      "attempts": 600,
+      "deaths": 0,
+      "rate": 0,
+      "ci": 0.000002530349119522179,
+      "causes": {}
+     },
+     "fry": {
+      "attempts": 667,
+      "deaths": 67,
+      "rate": 0.10044977511244378,
+      "ci": 0.02281289213454964,
+      "causes": {
+       "merganser": 19,
+       "trout": 48
+      }
+     },
+     "smolt": {
+      "attempts": 735,
+      "deaths": 135,
+      "rate": 0.1836734693877551,
+      "ci": 0.027994168488950606,
+      "causes": {
+       "gull": 5,
+       "seal": 113,
+       "merganser": 7,
+       "char": 9,
+       "bird": 1
+      }
+     },
+     "ocean": {
+      "attempts": 730,
+      "deaths": 133,
+      "rate": 0.1821917808219178,
+      "ci": 0.02800172377905948,
+      "causes": {
+       "sea": 125,
+       "seal": 8
+      }
+     },
+     "return:sea": {
+      "attempts": 599,
+      "deaths": 2,
+      "rate": 0.00333889816360601,
+      "ci": 0.0046197449688744644,
+      "causes": {
+       "exhaustion": 1,
+       "gillnet": 1
+      }
+     },
+     "return:river": {
+      "attempts": 729,
+      "deaths": 148,
+      "rate": 0.2030178326474623,
+      "ci": 0.029200057239220402,
+      "causes": {
+       "angler": 18,
+       "heat": 20,
+       "exhaustion": 83,
+       "bear": 27
+      }
+     },
+     "return:lake": {
+      "attempts": 606,
+      "deaths": 28,
+      "rate": 0.0462046204620462,
+      "ci": 0.016714372241056374,
+      "causes": {
+       "exhaustion": 24,
+       "heat": 4
+      }
+     },
+     "spawn": {
+      "attempts": 595,
+      "deaths": 17,
+      "rate": 0.02857142857142857,
+      "ci": 0.013386560424545208,
+      "causes": {
+       "bear": 11,
+       "noSpawn": 4,
+       "prespawn": 2
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 54.679638888887055,
+      "all": 54.679638888887055
+     },
+     "fry": {
+      "ok": 133.8674817313087,
+      "all": 126.63131313131194
+     },
+     "smolt": {
+      "ok": 79.7371402877666,
+      "all": 71.05713941147818
+     },
+     "ocean": {
+      "ok": 198.9147018970702,
+      "all": 179.65165289260423
+     },
+     "return": {
+      "ok": 115.22640332640098,
+      "all": 113.51082359487881
+     },
+     "spawn": {
+      "ok": 92.02534602075822,
+      "all": 91.94504201680367
+     }
+    },
+    "broodLoss": {
+     "egg": 0,
+     "fry": 0,
+     "smolt": 0,
+     "ocean": 0.005,
+     "return": 0.03166666666666667,
+     "spawn": 0
+    },
+    "broodLossGivenReach": {
+     "egg": 0,
+     "fry": 0,
+     "smolt": 0,
+     "ocean": 0.005,
+     "return": 0.031825795644891124,
+     "spawn": 0
+    },
+    "offscreenShare": 0.2358490566037736,
+    "oceanSeaShare": 0.9398496240601504,
+    "jackShareOfMales": 0.0695970695970696,
+    "malesMatured": 273,
+    "jackPerDecision": 0.05864197530864197,
+    "decisions": 324,
+    "broodEmerged": 0.17402777777777775
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "skilled",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.95,
+     0.95,
+     0.93,
+     0.9,
+     0.87,
+     0.84,
+     0.82,
+     0.78,
+     0.77
+    ],
+    "meanGenerationsPlayed": 8.81,
+    "completionByGen": [
+     0.95,
+     1,
+     0.9789473684210527,
+     0.967741935483871,
+     0.9666666666666667,
+     0.9655172413793104,
+     0.9761904761904762,
+     0.9512195121951219,
+     0.9871794871794872,
+     0.935064935064935
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0.030303030303030304,
+    "malesMatured": 429,
+    "jackByGen": [
+     {
+      "males": 50,
+      "jacks": 2
+     },
+     {
+      "males": 47,
+      "jacks": 0
+     },
+     {
+      "males": 49,
+      "jacks": 1
+     },
+     {
+      "males": 50,
+      "jacks": 3
+     },
+     {
+      "males": 38,
+      "jacks": 1
+     },
+     {
+      "males": 38,
+      "jacks": 1
+     },
+     {
+      "males": 41,
+      "jacks": 2
+     },
+     {
+      "males": 41,
+      "jacks": 1
+     },
+     {
+      "males": 36,
+      "jacks": 0
+     },
+     {
+      "males": 39,
+      "jacks": 2
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      -0.12612458920910355,
+      -0.034826891927428265,
+      -0.10163772846684127,
+      -0.0032530643344013295,
+      0.03271804234806383,
+      -0.005729141714193025,
+      -0.03585399710768861,
+      -0.010086393201458153,
+      -0.035794251052312674,
+      -0.04826637116133867
+     ],
+     "jack": [
+      0.03624784475522768,
+      0.054826486893528585,
+      -0.005418712615325509,
+      0.05796511172328662,
+      -0.036982539534468256,
+      -0.03892043287846884,
+      -0.008724594604797603,
+      0.004468534971244433,
+      0.1593881285908499,
+      0.137441795074535
+     ],
+     "runTiming": [
+      -0.0769581911022473,
+      -0.09581657758112518,
+      0.08645630009556475,
+      0.037201815828318684,
+      0.03764151342429883,
+      0.03979895787089553,
+      -0.013667934950180996,
+      0.022716621841048407,
+      -0.07940279114446923,
+      0.06905289969496434
+     ],
+     "oceanAge": [
+      0.020035388490584328,
+      0.03347799516559763,
+      -0.004795589519229116,
+      -0.003727004061324868,
+      0.010242867390514585,
+      0.06509628521670273,
+      0.0181360575020703,
+      0.0018725427477733548,
+      0.05315210194055007,
+      0.09647093429948075
+     ],
+     "homing": [
+      -0.014624205942687572,
+      -0.08574728604765737,
+      0.026177372173337324,
+      -0.0528627338328658,
+      -0.02651612058361066,
+      -0.027502455404449917,
+      -0.020970684251042728,
+      -0.06659503326150507,
+      -0.03703812397662857,
+      0.09571897519575925
+     ],
+     "bodyDepth": [
+      -0.12232225991529397,
+      0.007952233573253066,
+      0.08237674957850306,
+      0.04196004300662841,
+      0.028406492372621637,
+      -0.035433743878585146,
+      -0.019454268690602423,
+      0.11458336757434796,
+      0.054156627789073555,
+      0.07038285896206481
+     ],
+     "eggTradeoff": [
+      -0.09510852410622894,
+      0.013795266172383396,
+      0.015590521579555898,
+      0.09262725967541344,
+      0.11483023990613861,
+      0.07324667177009518,
+      0.06742573974375542,
+      0.05132601432329162,
+      0.03557416024366609,
+      -0.0036584169897205436
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "bears",
+   "seed": 20261119,
+   "skill": "novice",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "novice",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.025,
+    "completionCi": 0.012492597808302322,
+    "timeouts": 0,
+    "firstFishCompletion": 0.0016666666666666668,
+    "siblingsUsedMean": 2.986666666666667,
+    "siblingsUsedCompletedMean": 2.466666666666667,
+    "playSecondsMean": 308.98600000000437,
+    "playSecondsCompletedMean": 719.7588888889253,
+    "stages": {
+     "egg": {
+      "attempts": 1480,
+      "deaths": 1025,
+      "rate": 0.6925675675675675,
+      "ci": 0.023508836161487457,
+      "causes": {
+       "scour": 775,
+       "sculpin": 250
+      }
+     },
+     "fry": {
+      "attempts": 788,
+      "deaths": 418,
+      "rate": 0.5304568527918782,
+      "ci": 0.034846225925419576,
+      "causes": {
+       "trout": 324,
+       "merganser": 94
+      }
+     },
+     "smolt": {
+      "attempts": 808,
+      "deaths": 657,
+      "rate": 0.8131188118811881,
+      "ci": 0.026878819360575547,
+      "causes": {
+       "merganser": 154,
+       "gull": 178,
+       "seal": 210,
+       "bird": 95,
+       "char": 20
+      }
+     },
+     "ocean": {
+      "attempts": 215,
+      "deaths": 107,
+      "rate": 0.49767441860465117,
+      "ci": 0.06683472232806595,
+      "causes": {
+       "sea": 19,
+       "shark": 9,
+       "seal": 48,
+       "orca": 31
+      }
+     },
+     "return:sea": {
+      "attempts": 128,
+      "deaths": 42,
+      "rate": 0.328125,
+      "ci": 0.08134202645960259,
+      "causes": {
+       "gillnet": 41,
+       "exhaustion": 1
+      }
+     },
+     "return:river": {
+      "attempts": 141,
+      "deaths": 114,
+      "rate": 0.8085106382978723,
+      "ci": 0.0649473910589704,
+      "causes": {
+       "bear": 96,
+       "angler": 6,
+       "exhaustion": 9,
+       "heat": 3
+      }
+     },
+     "return:lake": {
+      "attempts": 29,
+      "deaths": 7,
+      "rate": 0.2413793103448276,
+      "ci": 0.15574690851530607,
+      "causes": {
+       "bear": 5,
+       "exhaustion": 2
+      }
+     },
+     "spawn": {
+      "attempts": 22,
+      "deaths": 7,
+      "rate": 0.3181818181818182,
+      "ci": 0.19463309989890842,
+      "causes": {
+       "bear": 7
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 53.238168498166736,
+      "all": 38.99717342342252
+     },
+     "fry": {
+      "ok": 134.12579473206065,
+      "all": 82.32526539278034
+     },
+     "smolt": {
+      "ok": 56.541791044774186,
+      "all": 31.767871794871187
+     },
+     "ocean": {
+      "ok": 213.82359307365294,
+      "all": 136.18256704983867
+     },
+     "return": {
+      "ok": 112.92564102563618,
+      "all": 55.272916666664955
+     },
+     "spawn": {
+      "ok": 88.36888888888626,
+      "all": 85.11060606060333
+     }
+    },
+    "broodLoss": {
+     "egg": 0.24166666666666667,
+     "fry": 0.14166666666666666,
+     "smolt": 0.365,
+     "ocean": 0.07166666666666667,
+     "return": 0.14333333333333334,
+     "spawn": 0.011666666666666667
+    },
+    "broodLossGivenReach": {
+     "egg": 0.24166666666666667,
+     "fry": 0.18681318681318682,
+     "smolt": 0.5918918918918918,
+     "ocean": 0.2847682119205298,
+     "return": 0.7962962962962963,
+     "spawn": 0.3181818181818182
+    },
+    "offscreenShare": 0.007993268826251577,
+    "oceanSeaShare": 0.17757009345794392,
+    "jackShareOfMales": 0.046153846153846156,
+    "malesMatured": 65,
+    "jackPerDecision": 0.04838709677419355,
+    "decisions": 62,
+    "broodEmerged": 0.1906593406593408
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "novice",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.03,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "meanGenerationsPlayed": 1.03,
+    "completionByGen": [
+     0.03,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0,
+    "malesMatured": 11,
+    "jackByGen": [
+     {
+      "males": 10,
+      "jacks": 0
+     },
+     {
+      "males": 1,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      -0.034178480423553224,
+      -0.37337887709172457,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "jack": [
+      -0.008172760137723003,
+      0.2320877608184209,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "runTiming": [
+      -0.11437490333446367,
+      0.2619041611539814,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "oceanAge": [
+      -0.021117561734355434,
+      -0.06790886418453197,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "homing": [
+      -0.0695603990406795,
+      -0.3691859437466299,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bodyDepth": [
+      0.027855999485561268,
+      -0.28501906031477775,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "eggTradeoff": [
+      0.03229000424926933,
+      -0.40443485626314407,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "bears",
+   "seed": 20261119,
+   "skill": "average",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "average",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.8116666666666666,
+    "completionCi": 0.03128476507704551,
+    "timeouts": 0,
+    "firstFishCompletion": 0.14333333333333334,
+    "siblingsUsedMean": 1.8166666666666667,
+    "siblingsUsedCompletedMean": 1.542094455852156,
+    "playSecondsMean": 684.1672222222555,
+    "playSecondsCompletedMean": 716.0164613278945,
+    "stages": {
+     "egg": {
+      "attempts": 640,
+      "deaths": 40,
+      "rate": 0.0625,
+      "ci": 0.018753905843183705,
+      "causes": {
+       "sculpin": 35,
+       "scour": 5
+      }
+     },
+     "fry": {
+      "attempts": 757,
+      "deaths": 158,
+      "rate": 0.20871862615587847,
+      "ci": 0.02895037587825631,
+      "causes": {
+       "trout": 118,
+       "merganser": 40
+      }
+     },
+     "smolt": {
+      "attempts": 956,
+      "deaths": 378,
+      "rate": 0.39539748953974896,
+      "ci": 0.0309941015807792,
+      "causes": {
+       "gull": 82,
+       "seal": 249,
+       "merganser": 35,
+       "char": 11,
+       "bird": 1
+      }
+     },
+     "ocean": {
+      "attempts": 789,
+      "deaths": 230,
+      "rate": 0.2915082382762991,
+      "ci": 0.03171103292075243,
+      "causes": {
+       "orca": 48,
+       "sea": 58,
+       "seal": 115,
+       "shark": 9
+      }
+     },
+     "return:sea": {
+      "attempts": 603,
+      "deaths": 43,
+      "rate": 0.07131011608623548,
+      "ci": 0.020540373879563922,
+      "causes": {
+       "gillnet": 42,
+       "exhaustion": 1
+      }
+     },
+     "return:river": {
+      "attempts": 748,
+      "deaths": 235,
+      "rate": 0.3141711229946524,
+      "ci": 0.03326567101924849,
+      "causes": {
+       "angler": 51,
+       "exhaustion": 59,
+       "bear": 96,
+       "heat": 29
+      }
+     },
+     "return:lake": {
+      "attempts": 577,
+      "deaths": 78,
+      "rate": 0.13518197573656845,
+      "ci": 0.02789908279854925,
+      "causes": {
+       "bear": 48,
+       "exhaustion": 30
+      }
+     },
+     "spawn": {
+      "attempts": 528,
+      "deaths": 41,
+      "rate": 0.07765151515151515,
+      "ci": 0.022827670568864592,
+      "causes": {
+       "bear": 39,
+       "prespawn": 1,
+       "noSpawn": 1
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 54.70772222222034,
+      "all": 52.955963541664914
+     },
+     "fry": {
+      "ok": 133.880808080807,
+      "all": 114.76835106382863
+     },
+     "smolt": {
+      "ok": 65.30608108107867,
+      "all": 53.36254658384916
+     },
+     "ocean": {
+      "ok": 203.31024774780082,
+      "all": 164.1590557275914
+     },
+     "return": {
+      "ok": 115.78734756097231,
+      "all": 98.66241017136373
+     },
+     "spawn": {
+      "ok": 86.45349075975095,
+      "all": 84.60378787878525
+     }
+    },
+    "broodLoss": {
+     "egg": 0,
+     "fry": 0.0016666666666666668,
+     "smolt": 0.035,
+     "ocean": 0.03166666666666667,
+     "return": 0.1,
+     "spawn": 0.02
+    },
+    "broodLossGivenReach": {
+     "egg": 0,
+     "fry": 0.0016666666666666668,
+     "smolt": 0.035058430717863104,
+     "ocean": 0.0328719723183391,
+     "return": 0.1073345259391771,
+     "spawn": 0.02404809619238477
+    },
+    "offscreenShare": 0.04821280133000831,
+    "oceanSeaShare": 0.25217391304347825,
+    "jackShareOfMales": 0.046511627906976744,
+    "malesMatured": 301,
+    "jackPerDecision": 0.043209876543209874,
+    "decisions": 324,
+    "broodEmerged": 0.1790277777777778
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "average",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.78,
+     0.61,
+     0.48,
+     0.43,
+     0.32,
+     0.23,
+     0.17,
+     0.11,
+     0.09
+    ],
+    "meanGenerationsPlayed": 4.22,
+    "completionByGen": [
+     0.78,
+     0.782051282051282,
+     0.7868852459016393,
+     0.8958333333333334,
+     0.7441860465116279,
+     0.71875,
+     0.7391304347826086,
+     0.6470588235294118,
+     0.8181818181818182,
+     0.8888888888888888
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0.046632124352331605,
+    "malesMatured": 193,
+    "jackByGen": [
+     {
+      "males": 50,
+      "jacks": 1
+     },
+     {
+      "males": 36,
+      "jacks": 4
+     },
+     {
+      "males": 38,
+      "jacks": 2
+     },
+     {
+      "males": 20,
+      "jacks": 0
+     },
+     {
+      "males": 19,
+      "jacks": 2
+     },
+     {
+      "males": 10,
+      "jacks": 0
+     },
+     {
+      "males": 4,
+      "jacks": 0
+     },
+     {
+      "males": 6,
+      "jacks": 0
+     },
+     {
+      "males": 6,
+      "jacks": 0
+     },
+     {
+      "males": 4,
+      "jacks": 0
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      0.07869719260784726,
+      -0.04794672420537062,
+      -0.2083660125795627,
+      -0.09392625458694857,
+      -0.1624436842181169,
+      -0.19118772654101185,
+      -0.07654660125476888,
+      -0.09000167648382087,
+      -0.06932643379741375,
+      -0.40739914565177027
+     ],
+     "jack": [
+      -0.04342056450635638,
+      0.058523768211221655,
+      0.08924407660279456,
+      0.022532673043451468,
+      0.1772665459056538,
+      0.04242681960461317,
+      0.0850846120920953,
+      -0.05306073143646501,
+      -0.22955563246505648,
+      0.12178290729072189
+     ],
+     "runTiming": [
+      -0.0008624213995152241,
+      0.09752037283740815,
+      0.13628006195691736,
+      0.04793854080203084,
+      0.06593390416465537,
+      0.04736515559562346,
+      -0.1289980991711491,
+      -0.04122094328410298,
+      0.5188917663840922,
+      0.04833899152926091
+     ],
+     "oceanAge": [
+      0.011321040858784865,
+      0.09268949960855102,
+      0.07413529383637694,
+      -0.10539448157596613,
+      -0.1251667402972726,
+      0.0781631785571184,
+      0.36940167880046404,
+      0.10602757341710944,
+      0.32927705530463847,
+      0.09915572486235874
+     ],
+     "homing": [
+      0.05454592996804828,
+      -0.050009650860615144,
+      0.16786056905404684,
+      0.1350794776888125,
+      0.1383381011906386,
+      0.031266570618357414,
+      0.09161627076119609,
+      0.2436350724120127,
+      0.21953652147593666,
+      0.1712979895000303
+     ],
+     "bodyDepth": [
+      0.04050350525931669,
+      0.0390396700313273,
+      -0.1391739967329386,
+      -0.059726944118688535,
+      -0.11865631630202401,
+      -0.16223735532539105,
+      -0.15428205281734889,
+      0.0837675429725741,
+      0.026818780022630738,
+      0.007122470385957246
+     ],
+     "eggTradeoff": [
+      0.03044264779885574,
+      0.009262770204775285,
+      -0.04535472076391836,
+      0.06495644192164922,
+      0.0008245321459106214,
+      -0.07151644141355074,
+      -0.09242214805544177,
+      -0.21456763890954225,
+      -0.039893729313298806,
+      -0.14502592967543687
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "bears",
+   "seed": 20261119,
+   "skill": "skilled",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "skilled",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.9583333333333334,
+    "completionCi": 0.01598943516941849,
+    "timeouts": 0,
+    "firstFishCompletion": 0.48,
+    "siblingsUsedMean": 0.7683333333333333,
+    "siblingsUsedCompletedMean": 0.671304347826087,
+    "playSecondsMean": 711.5418055555946,
+    "playSecondsCompletedMean": 711.2173913043873,
+    "stages": {
+     "egg": {
+      "attempts": 600,
+      "deaths": 0,
+      "rate": 0,
+      "ci": 0.000002530349119522179,
+      "causes": {}
+     },
+     "fry": {
+      "attempts": 667,
+      "deaths": 67,
+      "rate": 0.10044977511244378,
+      "ci": 0.02281289213454964,
+      "causes": {
+       "merganser": 19,
+       "trout": 48
+      }
+     },
+     "smolt": {
+      "attempts": 735,
+      "deaths": 135,
+      "rate": 0.1836734693877551,
+      "ci": 0.027994168488950606,
+      "causes": {
+       "gull": 5,
+       "seal": 113,
+       "merganser": 7,
+       "char": 9,
+       "bird": 1
+      }
+     },
+     "ocean": {
+      "attempts": 669,
+      "deaths": 70,
+      "rate": 0.10463378176382661,
+      "ci": 0.02319419616594268,
+      "causes": {
+       "sea": 61,
+       "seal": 7,
+       "shark": 1,
+       "orca": 1
+      }
+     },
+     "return:sea": {
+      "attempts": 601,
+      "deaths": 2,
+      "rate": 0.0033277870216306157,
+      "ci": 0.0046043971070595146,
+      "causes": {
+       "gillnet": 2
+      }
+     },
+     "return:river": {
+      "attempts": 748,
+      "deaths": 166,
+      "rate": 0.22192513368983957,
+      "ci": 0.029779624061170944,
+      "causes": {
+       "angler": 28,
+       "heat": 25,
+       "exhaustion": 91,
+       "bear": 22
+      }
+     },
+     "return:lake": {
+      "attempts": 606,
+      "deaths": 30,
+      "rate": 0.04950495049504951,
+      "ci": 0.017271060447532082,
+      "causes": {
+       "exhaustion": 24,
+       "heat": 5,
+       "bear": 1
+      }
+     },
+     "spawn": {
+      "attempts": 591,
+      "deaths": 16,
+      "rate": 0.02707275803722504,
+      "ci": 0.01308485046091924,
+      "causes": {
+       "bear": 12,
+       "prespawn": 3,
+       "noSpawn": 1
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 54.679638888887055,
+      "all": 54.679638888887055
+     },
+     "fry": {
+      "ok": 133.8674817313087,
+      "all": 126.63131313131194
+     },
+     "smolt": {
+      "ok": 79.7371402877666,
+      "all": 71.05713941147818
+     },
+     "ocean": {
+      "ok": 203.26567534082145,
+      "all": 191.2505785124444
+     },
+     "return": {
+      "ok": 112.6384587813586,
+      "all": 110.86985579589327
+     },
+     "spawn": {
+      "ok": 92.33840579709855,
+      "all": 91.9583192329356
+     }
+    },
+    "broodLoss": {
+     "egg": 0,
+     "fry": 0,
+     "smolt": 0,
+     "ocean": 0.0016666666666666668,
+     "return": 0.03833333333333333,
+     "spawn": 0.0016666666666666668
+    },
+    "broodLossGivenReach": {
+     "egg": 0,
+     "fry": 0,
+     "smolt": 0,
+     "ocean": 0.0016666666666666668,
+     "return": 0.038397328881469114,
+     "spawn": 0.001736111111111111
+    },
+    "offscreenShare": 0.12551440329218108,
+    "oceanSeaShare": 0.8714285714285714,
+    "jackShareOfMales": 0.0695970695970696,
+    "malesMatured": 273,
+    "jackPerDecision": 0.06375838926174497,
+    "decisions": 298,
+    "broodEmerged": 0.17402777777777775
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "skilled",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.97,
+     0.97,
+     0.95,
+     0.95,
+     0.9,
+     0.87,
+     0.86,
+     0.83,
+     0.79
+    ],
+    "meanGenerationsPlayed": 9.09,
+    "completionByGen": [
+     0.97,
+     1,
+     0.979381443298969,
+     1,
+     0.9473684210526315,
+     0.9666666666666667,
+     0.9885057471264368,
+     0.9651162790697675,
+     0.9518072289156626,
+     0.9367088607594937
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0.029082774049217,
+    "malesMatured": 447,
+    "jackByGen": [
+     {
+      "males": 50,
+      "jacks": 2
+     },
+     {
+      "males": 48,
+      "jacks": 1
+     },
+     {
+      "males": 50,
+      "jacks": 1
+     },
+     {
+      "males": 52,
+      "jacks": 3
+     },
+     {
+      "males": 42,
+      "jacks": 2
+     },
+     {
+      "males": 40,
+      "jacks": 0
+     },
+     {
+      "males": 43,
+      "jacks": 2
+     },
+     {
+      "males": 42,
+      "jacks": 0
+     },
+     {
+      "males": 39,
+      "jacks": 0
+     },
+     {
+      "males": 41,
+      "jacks": 2
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      -0.12612458920910352,
+      -0.005758994065205112,
+      -0.07243814754327868,
+      0.008575761967212108,
+      0.023673122750584072,
+      0.04916677225381345,
+      -0.007436130090862928,
+      -0.02613586341606111,
+      -0.05194787173436472,
+      -0.022539419700627256
+     ],
+     "jack": [
+      0.03624784475522767,
+      0.04101408035087558,
+      -0.0034652359112409075,
+      0.04857278744601202,
+      -0.025315560130956972,
+      -0.017372345219168504,
+      -0.015603253734267257,
+      -0.0515249570828022,
+      0.07550426779506132,
+      0.09443305511895687
+     ],
+     "runTiming": [
+      -0.0769581911022473,
+      -0.08095600530944033,
+      0.10526832736126153,
+      0.05656158929076156,
+      0.04626007951119432,
+      0.0712117179693722,
+      0.043075030722853964,
+      0.06507651873318175,
+      -0.018723391132449526,
+      0.08757021550858284
+     ],
+     "oceanAge": [
+      0.020035388490584328,
+      0.030134416629273096,
+      -0.017849989726979185,
+      -0.016620850085990888,
+      -0.018125625844071534,
+      -0.010165107254138765,
+      -0.018971334567438963,
+      -0.06250171311876224,
+      0.018479748805640097,
+      0.1249849316865674
+     ],
+     "homing": [
+      -0.01462420594268758,
+      -0.08172532214943116,
+      0.023430734092970924,
+      -0.030310759485870174,
+      0.0012996726187635553,
+      -0.012782738166243328,
+      0.012553132833400154,
+      -0.026911137626962043,
+      -0.029000518892706516,
+      0.09463969086390235
+     ],
+     "bodyDepth": [
+      -0.12232225991529394,
+      -0.016094705781085673,
+      0.08534078461594585,
+      0.016897492268782514,
+      0.018471544214368276,
+      0.030938297754003304,
+      0.004535218535513535,
+      0.11514199052463242,
+      0.02602091557341129,
+      0.0695861075072125
+     ],
+     "eggTradeoff": [
+      -0.09510852410622896,
+      0.04740634710002512,
+      0.013254836539335041,
+      0.11151238057849121,
+      0.11391978994990644,
+      0.06410588694147844,
+      0.007001754748183636,
+      0.042576910941651606,
+      0.010921409957794564,
+      0.02890858931916008
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "mix",
+   "seed": 20261119,
+   "skill": "novice",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "novice",
+    "lives": 600,
+    "brood": 3,
+    "completion": 0.0016666666666666668,
+    "completionCi": 0.003263943309238984,
+    "timeouts": 0,
+    "firstFishCompletion": 0,
+    "siblingsUsedMean": 2,
+    "siblingsUsedCompletedMean": 2,
+    "playSecondsMean": 227.28927777777878,
+    "playSecondsCompletedMean": 675.6500000000834,
+    "stages": {
+     "egg": {
+      "attempts": 1281,
+      "deaths": 880,
+      "rate": 0.6869633099141296,
+      "ci": 0.025394864454947017,
+      "causes": {
+       "scour": 661,
+       "sculpin": 219
+      }
+     },
+     "fry": {
+      "attempts": 624,
+      "deaths": 333,
+      "rate": 0.5336538461538461,
+      "ci": 0.039142431306649975,
+      "causes": {
+       "trout": 257,
+       "merganser": 76
+      }
+     },
+     "smolt": {
+      "attempts": 531,
+      "deaths": 438,
+      "rate": 0.8248587570621468,
+      "ci": 0.032329040795711354,
+      "causes": {
+       "seal": 134,
+       "bird": 73,
+       "gull": 116,
+       "merganser": 103,
+       "char": 12
+      }
+     },
+     "ocean": {
+      "attempts": 129,
+      "deaths": 76,
+      "rate": 0.5891472868217055,
+      "ci": 0.08490167078764976,
+      "causes": {
+       "sea": 24,
+       "orca": 20,
+       "shark": 6,
+       "seal": 26
+      }
+     },
+     "return:sea": {
+      "attempts": 59,
+      "deaths": 17,
+      "rate": 0.288135593220339,
+      "ci": 0.11556522249833191,
+      "causes": {
+       "gillnet": 17
+      }
+     },
+     "return:river": {
+      "attempts": 55,
+      "deaths": 53,
+      "rate": 0.9636363636363636,
+      "ci": 0.049472626738366034,
+      "causes": {
+       "exhaustion": 11,
+       "bear": 39,
+       "heat": 1,
+       "angler": 2
+      }
+     },
+     "return:lake": {
+      "attempts": 2,
+      "deaths": 1,
+      "rate": 0.5,
+      "ci": 0.6929646455628166,
+      "causes": {
+       "bear": 1
+      }
+     },
+     "spawn": {
+      "attempts": 1,
+      "deaths": 0,
+      "rate": 0,
+      "ci": 0.00006198064213930024,
+      "causes": {}
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 53.39526184538477,
+      "all": 39.151353109548936
+     },
+     "fry": {
+      "ok": 134.12216435185076,
+      "all": 81.61470746108324
+     },
+     "smolt": {
+      "ok": 56.44374999999808,
+      "all": 31.827468448403256
+     },
+     "ocean": {
+      "ok": 207.76576576582295,
+      "all": 127.42531446543352
+     },
+     "return": {
+      "ok": 0,
+      "all": 46.75310734463132
+     },
+     "spawn": {
+      "ok": 46.01666666666534,
+      "all": 46.01666666666534
+     }
+    },
+    "broodLoss": {
+     "egg": 0.33166666666666667,
+     "fry": 0.18333333333333332,
+     "smolt": 0.33,
+     "ocean": 0.06666666666666667,
+     "return": 0.08666666666666667,
+     "spawn": 0
+    },
+    "broodLossGivenReach": {
+     "egg": 0.33166666666666667,
+     "fry": 0.2743142144638404,
+     "smolt": 0.6804123711340206,
+     "ocean": 0.43010752688172044,
+     "return": 0.9811320754716981,
+     "spawn": 0
+    },
+    "offscreenShare": 0.013348164627363738,
+    "oceanSeaShare": 0.3157894736842105,
+    "jackShareOfMales": 0.05263157894736842,
+    "malesMatured": 38,
+    "jackPerDecision": 0.05128205128205128,
+    "decisions": 39,
+    "broodEmerged": 0.19555278470490434
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "novice",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.01,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "meanGenerationsPlayed": 1.01,
+    "completionByGen": [
+     0.01,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0,
+    "malesMatured": 6,
+    "jackByGen": [
+     {
+      "males": 6,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      -0.03417848042355323,
+      0.14272019542672432,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "jack": [
+      -0.008172760137723006,
+      0.17035692746464387,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "runTiming": [
+      -0.1143749033344636,
+      0.27058042999577775,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "oceanAge": [
+      -0.021117561734355448,
+      0.46804605695258217,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "homing": [
+      -0.06956039904067951,
+      -0.37685303603097803,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bodyDepth": [
+      0.027855999485561278,
+      0.13500572398387456,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "eggTradeoff": [
+      0.032290004249269345,
+      -0.7476146096236596,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "mix",
+   "seed": 20261119,
+   "skill": "average",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "average",
+    "lives": 600,
+    "brood": 3,
+    "completion": 0.43333333333333335,
+    "completionCi": 0.03965110805980547,
+    "timeouts": 0,
+    "firstFishCompletion": 0.056666666666666664,
+    "siblingsUsedMean": 1.7366666666666666,
+    "siblingsUsedCompletedMean": 1.3923076923076922,
+    "playSecondsMean": 599.6828333333601,
+    "playSecondsCompletedMean": 708.8667307692675,
+    "stages": {
+     "egg": {
+      "attempts": 640,
+      "deaths": 40,
+      "rate": 0.0625,
+      "ci": 0.018753905843183705,
+      "causes": {
+       "sculpin": 35,
+       "scour": 5
+      }
+     },
+     "fry": {
+      "attempts": 750,
+      "deaths": 157,
+      "rate": 0.20933333333333334,
+      "ci": 0.029116646188633643,
+      "causes": {
+       "trout": 117,
+       "merganser": 40
+      }
+     },
+     "smolt": {
+      "attempts": 903,
+      "deaths": 357,
+      "rate": 0.3953488372093023,
+      "ci": 0.03189002614468888,
+      "causes": {
+       "gull": 80,
+       "seal": 234,
+       "merganser": 33,
+       "char": 9,
+       "bird": 1
+      }
+     },
+     "ocean": {
+      "attempts": 752,
+      "deaths": 262,
+      "rate": 0.3484042553191489,
+      "ci": 0.034054773502290185,
+      "causes": {
+       "orca": 45,
+       "sea": 105,
+       "seal": 103,
+       "shark": 9
+      }
+     },
+     "return:sea": {
+      "attempts": 522,
+      "deaths": 40,
+      "rate": 0.07662835249042145,
+      "ci": 0.02281937953375215,
+      "causes": {
+       "gillnet": 38,
+       "exhaustion": 2
+      }
+     },
+     "return:river": {
+      "attempts": 707,
+      "deaths": 390,
+      "rate": 0.5516265912305516,
+      "ci": 0.03665969819664232,
+      "causes": {
+       "exhaustion": 248,
+       "bear": 89,
+       "heat": 11,
+       "angler": 42
+      }
+     },
+     "return:lake": {
+      "attempts": 389,
+      "deaths": 123,
+      "rate": 0.3161953727506427,
+      "ci": 0.046208837555481296,
+      "causes": {
+       "exhaustion": 94,
+       "bear": 29
+      }
+     },
+     "spawn": {
+      "attempts": 273,
+      "deaths": 13,
+      "rate": 0.047619047619047616,
+      "ci": 0.025262158224835782,
+      "causes": {
+       "bear": 12,
+       "prespawn": 1
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 54.70772222222034,
+      "all": 52.955963541664914
+     },
+     "fry": {
+      "ok": 133.88146258503292,
+      "all": 114.75926174496529
+     },
+     "smolt": {
+      "ok": 65.28948598130599,
+      "all": 53.54412780656126
+     },
+     "ocean": {
+      "ok": 202.19845679017584,
+      "all": 156.80477373071832
+     },
+     "return": {
+      "ok": 108.60559999999518,
+      "all": 83.64010217113322
+     },
+     "spawn": {
+      "ok": 86.16102564102317,
+      "all": 85.1120268620244
+     }
+    },
+    "broodLoss": {
+     "egg": 0,
+     "fry": 0.011666666666666667,
+     "smolt": 0.07833333333333334,
+     "ocean": 0.09333333333333334,
+     "return": 0.37333333333333335,
+     "spawn": 0.01
+    },
+    "broodLossGivenReach": {
+     "egg": 0,
+     "fry": 0.011666666666666667,
+     "smolt": 0.07925801011804384,
+     "ocean": 0.10256410256410256,
+     "return": 0.45714285714285713,
+     "spawn": 0.022556390977443608
+    },
+    "offscreenShare": 0.07597684515195369,
+    "oceanSeaShare": 0.40076335877862596,
+    "jackShareOfMales": 0.046762589928057555,
+    "malesMatured": 278,
+    "jackPerDecision": 0.041935483870967745,
+    "decisions": 310,
+    "broodEmerged": 0.1790277777777778
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "average",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.38,
+     0.18,
+     0.05,
+     0.01,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "meanGenerationsPlayed": 1.62,
+    "completionByGen": [
+     0.38,
+     0.47368421052631576,
+     0.2777777777777778,
+     0.2,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0.0547945205479452,
+    "malesMatured": 73,
+    "jackByGen": [
+     {
+      "males": 43,
+      "jacks": 1
+     },
+     {
+      "males": 19,
+      "jacks": 3
+     },
+     {
+      "males": 10,
+      "jacks": 0
+     },
+     {
+      "males": 1,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      0.07869719260784729,
+      -0.1432276464340097,
+      -0.2599994226058854,
+      -0.6484644442876057,
+      -0.6854698944543789,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "jack": [
+      -0.0434205645063564,
+      0.08548555172618762,
+      0.16476970357062218,
+      0.11055571007235372,
+      -0.0118478832950131,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "runTiming": [
+      -0.0008624213995152158,
+      0.06690708143811493,
+      0.315117942317366,
+      -0.23172771119944802,
+      -0.38143579009316236,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "oceanAge": [
+      0.01132104085878487,
+      0.12367359276138754,
+      0.22825731551295808,
+      0.33951746826312756,
+      0.3742943539553405,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "homing": [
+      0.05454592996804826,
+      -0.11811296969314017,
+      0.13064898028623567,
+      0.24483744992377027,
+      -0.671752424410249,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bodyDepth": [
+      0.040503505259316695,
+      0.05503373283567353,
+      -0.027265269596148053,
+      -0.09297847102300136,
+      -0.8757192201890791,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "eggTradeoff": [
+      0.030442647798855766,
+      0.07271020181924705,
+      0.009517767015261488,
+      0.22566103613370664,
+      -1.1387082523084309,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "mix",
+   "seed": 20261119,
+   "skill": "skilled",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "skilled",
+    "lives": 600,
+    "brood": 3,
+    "completion": 0.775,
+    "completionCi": 0.03341354515761534,
+    "timeouts": 0,
+    "firstFishCompletion": 0.2,
+    "siblingsUsedMean": 1.2533333333333334,
+    "siblingsUsedCompletedMean": 1.0365591397849463,
+    "playSecondsMean": 693.9498055555904,
+    "playSecondsCompletedMean": 717.7994982079234,
+    "stages": {
+     "egg": {
+      "attempts": 600,
+      "deaths": 0,
+      "rate": 0,
+      "ci": 0.000002530349119522179,
+      "causes": {}
+     },
+     "fry": {
+      "attempts": 667,
+      "deaths": 67,
+      "rate": 0.10044977511244378,
+      "ci": 0.02281289213454964,
+      "causes": {
+       "merganser": 19,
+       "trout": 48
+      }
+     },
+     "smolt": {
+      "attempts": 730,
+      "deaths": 135,
+      "rate": 0.18493150684931506,
+      "ci": 0.02816418240040081,
+      "causes": {
+       "gull": 5,
+       "seal": 113,
+       "merganser": 7,
+       "char": 9,
+       "bird": 1
+      }
+     },
+     "ocean": {
+      "attempts": 717,
+      "deaths": 129,
+      "rate": 0.1799163179916318,
+      "ci": 0.028116473987505136,
+      "causes": {
+       "sea": 120,
+       "seal": 7,
+       "shark": 1,
+       "orca": 1
+      }
+     },
+     "return:sea": {
+      "attempts": 591,
+      "deaths": 4,
+      "rate": 0.00676818950930626,
+      "ci": 0.006610341499438952,
+      "causes": {
+       "exhaustion": 2,
+       "gillnet": 2
+      }
+     },
+     "return:river": {
+      "attempts": 879,
+      "deaths": 371,
+      "rate": 0.42207053469852107,
+      "ci": 0.032650630316531995,
+      "causes": {
+       "exhaustion": 315,
+       "angler": 28,
+       "bear": 18,
+       "heat": 10
+      }
+     },
+     "return:lake": {
+      "attempts": 639,
+      "deaths": 169,
+      "rate": 0.2644757433489828,
+      "ci": 0.03419771317045191,
+      "causes": {
+       "exhaustion": 165,
+       "heat": 3,
+       "bear": 1
+      }
+     },
+     "spawn": {
+      "attempts": 477,
+      "deaths": 12,
+      "rate": 0.025157232704402517,
+      "ci": 0.014053859331543843,
+      "causes": {
+       "bear": 9,
+       "noSpawn": 3
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 54.679638888887055,
+      "all": 54.679638888887055
+     },
+     "fry": {
+      "ok": 133.8674817313087,
+      "all": 126.63131313131194
+     },
+     "smolt": {
+      "ok": 79.71332127787502,
+      "all": 71.00014534883444
+     },
+     "ocean": {
+      "ok": 201.60504115231555,
+      "all": 181.97702777782078
+     },
+     "return": {
+      "ok": 104.4891744548241,
+      "all": 94.76012408347026
+     },
+     "spawn": {
+      "ok": 92.15448028673536,
+      "all": 91.97099930118495
+     }
+    },
+    "broodLoss": {
+     "egg": 0,
+     "fry": 0,
+     "smolt": 0.008333333333333333,
+     "ocean": 0.011666666666666667,
+     "return": 0.19666666666666666,
+     "spawn": 0.008333333333333333
+    },
+    "broodLossGivenReach": {
+     "egg": 0,
+     "fry": 0,
+     "smolt": 0.008333333333333333,
+     "ocean": 0.011764705882352941,
+     "return": 0.20068027210884354,
+     "spawn": 0.010638297872340425
+    },
+    "offscreenShare": 0.13528748590755355,
+    "oceanSeaShare": 0.9302325581395349,
+    "jackShareOfMales": 0.0695970695970696,
+    "malesMatured": 273,
+    "jackPerDecision": 0.059190031152647975,
+    "decisions": 321,
+    "broodEmerged": 0.17402777777777775
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "skilled",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.76,
+     0.57,
+     0.44,
+     0.28,
+     0.2,
+     0.15,
+     0.13,
+     0.09,
+     0.08
+    ],
+    "meanGenerationsPlayed": 3.7,
+    "completionByGen": [
+     0.76,
+     0.75,
+     0.7719298245614035,
+     0.6363636363636364,
+     0.7142857142857143,
+     0.75,
+     0.8666666666666667,
+     0.6923076923076923,
+     0.8888888888888888,
+     0.875
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0.027624309392265192,
+    "malesMatured": 181,
+    "jackByGen": [
+     {
+      "males": 49,
+      "jacks": 2
+     },
+     {
+      "males": 37,
+      "jacks": 0
+     },
+     {
+      "males": 28,
+      "jacks": 1
+     },
+     {
+      "males": 22,
+      "jacks": 2
+     },
+     {
+      "males": 11,
+      "jacks": 0
+     },
+     {
+      "males": 9,
+      "jacks": 0
+     },
+     {
+      "males": 9,
+      "jacks": 0
+     },
+     {
+      "males": 8,
+      "jacks": 0
+     },
+     {
+      "males": 4,
+      "jacks": 0
+     },
+     {
+      "males": 4,
+      "jacks": 0
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      -0.12612458920910355,
+      0.014401639867806725,
+      -0.001892608511208415,
+      -0.11821540498175499,
+      -0.01563463582479298,
+      0.09273309189776421,
+      0.04045032440072053,
+      -0.07219267567386299,
+      -0.35287210931673973,
+      -0.273727417280911
+     ],
+     "jack": [
+      0.03624784475522768,
+      0.002524417634189116,
+      -0.0674441562574628,
+      -0.054594807563177944,
+      -0.151320666166757,
+      -0.08603451242488089,
+      0.27738819250124575,
+      -0.21338772492135488,
+      -0.0196796122105395,
+      0.39586037150006786
+     ],
+     "runTiming": [
+      -0.0769581911022473,
+      -0.0899578070025662,
+      0.04665084982431689,
+      0.11232033508446525,
+      -0.10962629797659273,
+      0.06063820777341875,
+      -0.2647646334510145,
+      -0.5132733595986028,
+      -0.12128091811755883,
+      0.1779807991049445
+     ],
+     "oceanAge": [
+      0.020035388490584328,
+      -0.00178604990246796,
+      -0.04797062928228047,
+      0.028054253228682654,
+      0.07201338628436607,
+      -0.06539889240721852,
+      0.07149193329331559,
+      -0.12747919655042264,
+      -0.11332259862376934,
+      0.05465884322391284
+     ],
+     "homing": [
+      -0.014624205942687572,
+      -0.1372720295758761,
+      -0.047362241682880314,
+      0.003112790703433144,
+      0.2248515007742982,
+      0.06572546191637288,
+      0.13148360155327687,
+      0.05129984584788256,
+      -0.5793707848591504,
+      -0.341452743238846
+     ],
+     "bodyDepth": [
+      -0.12232225991529397,
+      -0.030864049172662788,
+      -0.014581217483251474,
+      0.08339382645525988,
+      0.038733014307687594,
+      -0.09580413723792917,
+      0.020783064262250003,
+      -0.05630353276581269,
+      0.08288195284888623,
+      0.06390660757966869
+     ],
+     "eggTradeoff": [
+      -0.09510852410622894,
+      0.032520696729543774,
+      -0.0018802316426904586,
+      0.07250443422515032,
+      0.04663224867536074,
+      0.16799334714477857,
+      0.060912000763489425,
+      0.0055766547335836265,
+      0.44309112104877024,
+      0.2535014197580685
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "easeFat",
+   "seed": 20261119,
+   "skill": "novice",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "novice",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.08666666666666667,
+    "completionCi": 0.022512366313585008,
+    "timeouts": 0,
+    "firstFishCompletion": 0,
+    "siblingsUsedMean": 2.97,
+    "siblingsUsedCompletedMean": 2.6538461538461537,
+    "playSecondsMean": 407.84841666667904,
+    "playSecondsCompletedMean": 709.4076923077342,
+    "stages": {
+     "egg": {
+      "attempts": 1226,
+      "deaths": 698,
+      "rate": 0.5693311582381729,
+      "ci": 0.027718200930396043,
+      "causes": {
+       "scour": 697,
+       "sculpin": 1
+      }
+     },
+     "fry": {
+      "attempts": 961,
+      "deaths": 512,
+      "rate": 0.5327783558792925,
+      "ci": 0.031544898972164774,
+      "causes": {
+       "trout": 400,
+       "merganser": 112
+      }
+     },
+     "smolt": {
+      "attempts": 830,
+      "deaths": 528,
+      "rate": 0.636144578313253,
+      "ci": 0.03273100689064004,
+      "causes": {
+       "seal": 228,
+       "gull": 114,
+       "merganser": 133,
+       "bird": 32,
+       "char": 21
+      }
+     },
+     "ocean": {
+      "attempts": 432,
+      "deaths": 206,
+      "rate": 0.47685185185185186,
+      "ci": 0.04709971518089493,
+      "causes": {
+       "seal": 103,
+       "orca": 57,
+       "sea": 27,
+       "shark": 19
+      }
+     },
+     "return:sea": {
+      "attempts": 276,
+      "deaths": 92,
+      "rate": 0.3333333333333333,
+      "ci": 0.05561542667623824,
+      "causes": {
+       "gillnet": 91,
+       "exhaustion": 1
+      }
+     },
+     "return:river": {
+      "attempts": 322,
+      "deaths": 249,
+      "rate": 0.7732919254658385,
+      "ci": 0.04573338711991868,
+      "causes": {
+       "angler": 16,
+       "exhaustion": 174,
+       "bear": 57,
+       "heat": 2
+      }
+     },
+     "return:lake": {
+      "attempts": 91,
+      "deaths": 34,
+      "rate": 0.37362637362637363,
+      "ci": 0.09939644899963436,
+      "causes": {
+       "exhaustion": 29,
+       "bear": 5
+      }
+     },
+     "spawn": {
+      "attempts": 62,
+      "deaths": 10,
+      "rate": 0.16129032258064516,
+      "ci": 0.0915525002027645,
+      "causes": {
+       "bear": 10
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 53.53219696969519,
+      "all": 44.58185154975404
+     },
+     "fry": {
+      "ok": 134.11741573033592,
+      "all": 80.9581678857532
+     },
+     "smolt": {
+      "ok": 57.385452793832314,
+      "all": 40.019766260161546
+     },
+     "ocean": {
+      "ok": 207.95409356730636,
+      "all": 137.24312617705263
+     },
+     "return": {
+      "ok": 94.5949999999959,
+      "all": 49.05018115941873
+     },
+     "spawn": {
+      "ok": 83.38108974358724,
+      "all": 78.14865591397611
+     }
+    },
+    "broodLoss": {
+     "egg": 0.12,
+     "fry": 0.13166666666666665,
+     "smolt": 0.245,
+     "ocean": 0.12666666666666668,
+     "return": 0.2816666666666667,
+     "spawn": 0.008333333333333333
+    },
+    "broodLossGivenReach": {
+     "egg": 0.12,
+     "fry": 0.14962121212121213,
+     "smolt": 0.3273942093541203,
+     "ocean": 0.25165562913907286,
+     "return": 0.7477876106194691,
+     "spawn": 0.08771929824561403
+    },
+    "offscreenShare": 0.011592958351223702,
+    "oceanSeaShare": 0.13106796116504854,
+    "jackShareOfMales": 0.04285714285714286,
+    "malesMatured": 140,
+    "jackPerDecision": 0.048,
+    "decisions": 125,
+    "broodEmerged": 0.18260732323232345
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "novice",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.03,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "meanGenerationsPlayed": 1.03,
+    "completionByGen": [
+     0.03,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0.058823529411764705,
+    "malesMatured": 17,
+    "jackByGen": [
+     {
+      "males": 17,
+      "jacks": 1
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      -0.034178480423553224,
+      -0.0030509310320891068,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "jack": [
+      -0.008172760137723003,
+      0.1005470858925166,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "runTiming": [
+      -0.11437490333446367,
+      -0.23294648305088503,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "oceanAge": [
+      -0.021117561734355434,
+      -0.3950438628909589,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "homing": [
+      -0.0695603990406795,
+      -0.08399197675346358,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bodyDepth": [
+      0.027855999485561268,
+      -0.40336009221779734,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "eggTradeoff": [
+      0.03229000424926933,
+      -0.20006186012990745,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "easeFat",
+   "seed": 20261119,
+   "skill": "average",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "average",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.5633333333333334,
+    "completionCi": 0.039686078910107246,
+    "timeouts": 0,
+    "firstFishCompletion": 0.02666666666666667,
+    "siblingsUsedMean": 2.485,
+    "siblingsUsedCompletedMean": 2.0857988165680474,
+    "playSecondsMean": 666.19605555559,
+    "playSecondsCompletedMean": 714.9301282051681,
+    "stages": {
+     "egg": {
+      "attempts": 608,
+      "deaths": 8,
+      "rate": 0.013157894736842105,
+      "ci": 0.009057770677796645,
+      "causes": {
+       "scour": 8
+      }
+     },
+     "fry": {
+      "attempts": 791,
+      "deaths": 192,
+      "rate": 0.2427307206068268,
+      "ci": 0.029878264780743406,
+      "causes": {
+       "trout": 159,
+       "merganser": 33
+      }
+     },
+     "smolt": {
+      "attempts": 788,
+      "deaths": 195,
+      "rate": 0.24746192893401014,
+      "ci": 0.030130850975905062,
+      "causes": {
+       "seal": 120,
+       "merganser": 36,
+       "char": 11,
+       "gull": 28
+      }
+     },
+     "ocean": {
+      "attempts": 797,
+      "deaths": 225,
+      "rate": 0.2823086574654956,
+      "ci": 0.03125056421287266,
+      "causes": {
+       "seal": 113,
+       "sea": 66,
+       "orca": 40,
+       "shark": 6
+      }
+     },
+     "return:sea": {
+      "attempts": 620,
+      "deaths": 46,
+      "rate": 0.07419354838709677,
+      "ci": 0.020630198141518896,
+      "causes": {
+       "gillnet": 42,
+       "exhaustion": 4
+      }
+     },
+     "return:river": {
+      "attempts": 1288,
+      "deaths": 887,
+      "rate": 0.6886645962732919,
+      "ci": 0.02528810424045804,
+      "causes": {
+       "exhaustion": 740,
+       "bear": 93,
+       "heat": 8,
+       "angler": 46
+      }
+     },
+     "return:lake": {
+      "attempts": 523,
+      "deaths": 175,
+      "rate": 0.33460803059273425,
+      "ci": 0.040440096604153986,
+      "causes": {
+       "exhaustion": 141,
+       "bear": 34
+      }
+     },
+     "spawn": {
+      "attempts": 362,
+      "deaths": 24,
+      "rate": 0.06629834254143646,
+      "ci": 0.025630506377563467,
+      "causes": {
+       "bear": 22,
+       "noSpawn": 2
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 55.20977777777595,
+      "all": 55.012390350875364
+     },
+     "fry": {
+      "ok": 133.88736604624827,
+      "all": 111.90481055768305
+     },
+     "smolt": {
+      "ok": 65.88879084967078,
+      "all": 58.14743589743393
+     },
+     "ocean": {
+      "ok": 203.48045977016804,
+      "all": 167.25218163372705
+     },
+     "return": {
+      "ok": 96.74844961239889,
+      "all": 66.3276612903201
+     },
+     "spawn": {
+      "ok": 84.76878698224598,
+      "all": 83.25584714548553
+     }
+    },
+    "broodLoss": {
+     "egg": 0,
+     "fry": 0.0016666666666666668,
+     "smolt": 0.01,
+     "ocean": 0.035,
+     "return": 0.37333333333333335,
+     "spawn": 0.016666666666666666
+    },
+    "broodLossGivenReach": {
+     "egg": 0,
+     "fry": 0.0016666666666666668,
+     "smolt": 0.01001669449081803,
+     "ocean": 0.03541315345699832,
+     "return": 0.3916083916083916,
+     "spawn": 0.028735632183908046
+    },
+    "offscreenShare": 0.03767123287671233,
+    "oceanSeaShare": 0.29333333333333333,
+    "jackShareOfMales": 0.048859934853420196,
+    "malesMatured": 307,
+    "jackPerDecision": 0.046296296296296294,
+    "decisions": 324,
+    "broodEmerged": 0.17986111111111105
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "average",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.45,
+     0.3,
+     0.22,
+     0.13,
+     0.07,
+     0.05,
+     0.02,
+     0.02,
+     0.02
+    ],
+    "meanGenerationsPlayed": 2.28,
+    "completionByGen": [
+     0.45,
+     0.6666666666666666,
+     0.7333333333333333,
+     0.5909090909090909,
+     0.5384615384615384,
+     0.7142857142857143,
+     0.4,
+     1,
+     1,
+     0
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0.03333333333333333,
+    "malesMatured": 120,
+    "jackByGen": [
+     {
+      "males": 56,
+      "jacks": 2
+     },
+     {
+      "males": 20,
+      "jacks": 0
+     },
+     {
+      "males": 16,
+      "jacks": 0
+     },
+     {
+      "males": 12,
+      "jacks": 1
+     },
+     {
+      "males": 7,
+      "jacks": 0
+     },
+     {
+      "males": 3,
+      "jacks": 0
+     },
+     {
+      "males": 2,
+      "jacks": 0
+     },
+     {
+      "males": 1,
+      "jacks": 0
+     },
+     {
+      "males": 1,
+      "jacks": 0
+     },
+     {
+      "males": 2,
+      "jacks": 1
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      0.07869719260784726,
+      -0.07853305877508042,
+      -0.29553347858004725,
+      -0.22903229308178563,
+      0.18497039454043998,
+      0.094253535570223,
+      0.27337827083246186,
+      0.2654555345465237,
+      -0.03599762013108354,
+      -0.07385293828503797
+     ],
+     "jack": [
+      -0.04342056450635638,
+      -0.14898733654244514,
+      -0.25745553964279133,
+      -0.0731884490976963,
+      0.027222593094380545,
+      -0.21654084889417513,
+      -0.02968230357863677,
+      -0.5186649275714044,
+      0.12283443016863949,
+      0.7252958687158643
+     ],
+     "runTiming": [
+      -0.0008624213995152241,
+      0.2694518331323107,
+      0.16736874447655795,
+      0.08918434994312426,
+      0.26110502796196583,
+      -0.6119357975490664,
+      -0.4671678902603248,
+      -0.4782545814903803,
+      -0.5329002905620521,
+      0.019858847144145375
+     ],
+     "oceanAge": [
+      0.011321040858784865,
+      0.008218359154820361,
+      0.18993400646706782,
+      0.11642160916197443,
+      -0.016200193288257645,
+      -0.14050033884039195,
+      -0.1379926185033971,
+      -0.06609700323582274,
+      0.3577532817395168,
+      -0.2424387201235557
+     ],
+     "homing": [
+      0.05454592996804828,
+      -0.042156241620474315,
+      0.04528314459290591,
+      0.1944304545237299,
+      0.1435183000574651,
+      0.11924104357158924,
+      -0.09557452732797073,
+      -0.23864651454478825,
+      0.41705272850265795,
+      0.03997996707313059
+     ],
+     "bodyDepth": [
+      0.04050350525931669,
+      -0.00811048063911953,
+      0.00032276032833540856,
+      0.10649870430669543,
+      -0.11998164535776695,
+      -0.1753455553321369,
+      -0.09962730019223534,
+      -0.7872735085914291,
+      -0.17581560427289908,
+      0.611381023692091
+     ],
+     "eggTradeoff": [
+      0.03044264779885574,
+      -0.07371548816323038,
+      -0.1299793492882531,
+      -0.08990157607264158,
+      0.06683430537298031,
+      -0.2846729178487841,
+      -0.5788900251863485,
+      -0.7686615642231592,
+      -0.027413377361654105,
+      -0.35303593207885864
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "easeFat",
+   "seed": 20261119,
+   "skill": "skilled",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "skilled",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.8116666666666666,
+    "completionCi": 0.03128476507704551,
+    "timeouts": 0,
+    "firstFishCompletion": 0.11333333333333333,
+    "siblingsUsedMean": 1.7516666666666667,
+    "siblingsUsedCompletedMean": 1.462012320328542,
+    "playSecondsMean": 704.5453055555934,
+    "playSecondsCompletedMean": 718.5094113621213,
+    "stages": {
+     "egg": {
+      "attempts": 600,
+      "deaths": 0,
+      "rate": 0,
+      "ci": 0.000002530349119522179,
+      "causes": {}
+     },
+     "fry": {
+      "attempts": 672,
+      "deaths": 72,
+      "rate": 0.10714285714285714,
+      "ci": 0.023385358667337132,
+      "causes": {
+       "trout": 50,
+       "merganser": 22
+      }
+     },
+     "smolt": {
+      "attempts": 646,
+      "deaths": 46,
+      "rate": 0.07120743034055728,
+      "ci": 0.019831786364309885,
+      "causes": {
+       "seal": 29,
+       "merganser": 12,
+       "char": 5
+      }
+     },
+     "ocean": {
+      "attempts": 679,
+      "deaths": 79,
+      "rate": 0.11634756995581738,
+      "ci": 0.024117960568228586,
+      "causes": {
+       "sea": 72,
+       "seal": 7
+      }
+     },
+     "return:sea": {
+      "attempts": 607,
+      "deaths": 5,
+      "rate": 0.008237232289950576,
+      "ci": 0.007190453507545612,
+      "causes": {
+       "gillnet": 3,
+       "exhaustion": 2
+      }
+     },
+     "return:river": {
+      "attempts": 1270,
+      "deaths": 747,
+      "rate": 0.5881889763779528,
+      "ci": 0.027068340768627134,
+      "causes": {
+       "exhaustion": 715,
+       "heat": 11,
+       "bear": 6,
+       "angler": 15
+      }
+     },
+     "return:lake": {
+      "attempts": 693,
+      "deaths": 204,
+      "rate": 0.2943722943722944,
+      "ci": 0.033933271562878106,
+      "causes": {
+       "exhaustion": 203,
+       "bear": 1
+      }
+     },
+     "spawn": {
+      "attempts": 498,
+      "deaths": 11,
+      "rate": 0.02208835341365462,
+      "ci": 0.012908413842772155,
+      "causes": {
+       "bear": 10,
+       "noSpawn": 1
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 55.42144444444253,
+      "all": 55.42144444444253
+     },
+     "fry": {
+      "ok": 133.86897042093176,
+      "all": 126.40845997973531
+     },
+     "smolt": {
+      "ok": 81.90963541666328,
+      "all": 78.18027867095071
+     },
+     "ocean": {
+      "ok": 205.27850467295215,
+      "all": 191.67597473920318
+     },
+     "return": {
+      "ok": 94.32783333332927,
+      "all": 76.04593629873388
+     },
+     "spawn": {
+      "ok": 93.55335386721123,
+      "all": 93.39876171351771
+     }
+    },
+    "broodLoss": {
+     "egg": 0,
+     "fry": 0,
+     "smolt": 0,
+     "ocean": 0,
+     "return": 0.185,
+     "spawn": 0.0033333333333333335
+    },
+    "broodLossGivenReach": {
+     "egg": 0,
+     "fry": 0,
+     "smolt": 0,
+     "ocean": 0,
+     "return": 0.185,
+     "spawn": 0.00408997955010225
+    },
+    "offscreenShare": 0.061855670103092786,
+    "oceanSeaShare": 0.9113924050632911,
+    "jackShareOfMales": 0.0695970695970696,
+    "malesMatured": 273,
+    "jackPerDecision": 0.06291390728476821,
+    "decisions": 302,
+    "broodEmerged": 0.17527777777777778
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "skilled",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.82,
+     0.71,
+     0.6,
+     0.48,
+     0.4,
+     0.36,
+     0.31,
+     0.24,
+     0.19
+    ],
+    "meanGenerationsPlayed": 5.11,
+    "completionByGen": [
+     0.82,
+     0.8658536585365854,
+     0.8450704225352113,
+     0.8,
+     0.8333333333333334,
+     0.9,
+     0.8611111111111112,
+     0.7741935483870968,
+     0.7916666666666666,
+     0.8421052631578947
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0.04,
+    "malesMatured": 250,
+    "jackByGen": [
+     {
+      "males": 50,
+      "jacks": 3
+     },
+     {
+      "males": 39,
+      "jacks": 1
+     },
+     {
+      "males": 33,
+      "jacks": 1
+     },
+     {
+      "males": 28,
+      "jacks": 2
+     },
+     {
+      "males": 24,
+      "jacks": 0
+     },
+     {
+      "males": 19,
+      "jacks": 1
+     },
+     {
+      "males": 18,
+      "jacks": 0
+     },
+     {
+      "males": 15,
+      "jacks": 1
+     },
+     {
+      "males": 13,
+      "jacks": 0
+     },
+     {
+      "males": 11,
+      "jacks": 1
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      -0.12612458920910352,
+      0.017961012836986926,
+      -0.038324702257171474,
+      0.04669349812482817,
+      -0.08795316299007981,
+      0.11076477889360667,
+      0.15187625239528343,
+      0.023695132241391772,
+      -0.04903473418457751,
+      -0.2351116706345239
+     ],
+     "jack": [
+      0.03624784475522767,
+      0.02914066688210226,
+      0.0625355067542245,
+      0.029207514876203308,
+      0.061168708759836134,
+      -0.07825144647200674,
+      0.06828972239268188,
+      -0.03880245407289527,
+      0.23169511790214944,
+      -0.004424131766929277
+     ],
+     "runTiming": [
+      -0.0769581911022473,
+      -0.10304964968593806,
+      0.031281108024731885,
+      -0.015120412987093039,
+      0.016235422629665125,
+      0.018845463299804376,
+      0.030422077469618978,
+      -0.01462612689828763,
+      -0.2452916127846864,
+      0.2361372497068548
+     ],
+     "oceanAge": [
+      0.020035388490584328,
+      -0.06321828966049042,
+      -0.1222384707327863,
+      -0.08019514948344524,
+      -0.023955077415678424,
+      0.044548171695611816,
+      0.09759577079049869,
+      0.22553295631501263,
+      0.08646569822720394,
+      0.2752359165123921
+     ],
+     "homing": [
+      -0.01462420594268758,
+      -0.060449297284375286,
+      0.07566466050011031,
+      -0.050887830944565796,
+      -0.014567164170329954,
+      -0.06782943958357844,
+      -0.022631009093030147,
+      -0.022278113757316104,
+      -0.11896642617430146,
+      -0.04037755424514001
+     ],
+     "bodyDepth": [
+      -0.12232225991529394,
+      0.025244648475876232,
+      0.1186627330020725,
+      0.0513814986662467,
+      0.04965538684170018,
+      0.1186714625435287,
+      0.020384831786808794,
+      0.08501233447347156,
+      -0.03437051337264565,
+      -0.10597641369290162
+     ],
+     "eggTradeoff": [
+      -0.09510852410622896,
+      0.004978327155637788,
+      -0.06040205712525857,
+      0.090969709163197,
+      0.04315107479435417,
+      0.1296335390991437,
+      0.051118761969362006,
+      0.0279981802431686,
+      0.07528411744372633,
+      0.17873063167104145
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "current",
+   "seed": 7,
+   "skill": "novice",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "novice",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.043333333333333335,
+    "completionCi": 0.016291903010505055,
+    "timeouts": 0,
+    "firstFishCompletion": 0.0016666666666666668,
+    "siblingsUsedMean": 2.9783333333333335,
+    "siblingsUsedCompletedMean": 2.5,
+    "playSecondsMean": 313.34763888889336,
+    "playSecondsCompletedMean": 699.7685897436147,
+    "stages": {
+     "egg": {
+      "attempts": 1425,
+      "deaths": 957,
+      "rate": 0.671578947368421,
+      "ci": 0.024384433486792118,
+      "causes": {
+       "scour": 718,
+       "sculpin": 239
+      }
+     },
+     "fry": {
+      "attempts": 794,
+      "deaths": 419,
+      "rate": 0.5277078085642317,
+      "ci": 0.03472545645130893,
+      "causes": {
+       "trout": 319,
+       "merganser": 100
+      }
+     },
+     "smolt": {
+      "attempts": 872,
+      "deaths": 712,
+      "rate": 0.8165137614678899,
+      "ci": 0.025691019105576078,
+      "causes": {
+       "gull": 196,
+       "seal": 222,
+       "bird": 94,
+       "merganser": 167,
+       "char": 33
+      }
+     },
+     "ocean": {
+      "attempts": 222,
+      "deaths": 107,
+      "rate": 0.481981981981982,
+      "ci": 0.06573057307300245,
+      "causes": {
+       "shark": 15,
+       "seal": 50,
+       "sea": 13,
+       "orca": 29
+      }
+     },
+     "return:sea": {
+      "attempts": 136,
+      "deaths": 45,
+      "rate": 0.33088235294117646,
+      "ci": 0.07908145694076847,
+      "causes": {
+       "gillnet": 45
+      }
+     },
+     "return:river": {
+      "attempts": 142,
+      "deaths": 105,
+      "rate": 0.7394366197183099,
+      "ci": 0.07219698580856773,
+      "causes": {
+       "bear": 76,
+       "exhaustion": 13,
+       "angler": 14,
+       "heat": 2
+      }
+     },
+     "return:lake": {
+      "attempts": 40,
+      "deaths": 13,
+      "rate": 0.325,
+      "ci": 0.14515086978726652,
+      "causes": {
+       "bear": 11,
+       "exhaustion": 2
+      }
+     },
+     "spawn": {
+      "attempts": 29,
+      "deaths": 3,
+      "rate": 0.10344827586206896,
+      "ci": 0.11084251616249448,
+      "causes": {
+       "bear": 3
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 53.41225071224899,
+      "all": 39.278959064326514
+     },
+     "fry": {
+      "ok": 134.13941018766664,
+      "all": 81.30976430976344
+     },
+     "smolt": {
+      "ok": 56.44823232323041,
+      "all": 32.13267639902611
+     },
+     "ocean": {
+      "ok": 208.46282051287523,
+      "all": 143.3676908752627
+     },
+     "return": {
+      "ok": 114.04999999999697,
+      "all": 53.57610294117492
+     },
+     "spawn": {
+      "ok": 90.3493589743561,
+      "all": 84.0022988505721
+     }
+    },
+    "broodLoss": {
+     "egg": 0.22,
+     "fry": 0.155,
+     "smolt": 0.35833333333333334,
+     "ocean": 0.075,
+     "return": 0.14666666666666667,
+     "spawn": 0.0016666666666666668
+    },
+    "broodLossGivenReach": {
+     "egg": 0.22,
+     "fry": 0.1987179487179487,
+     "smolt": 0.5733333333333334,
+     "ocean": 0.28125,
+     "return": 0.7652173913043478,
+     "spawn": 0.037037037037037035
+    },
+    "offscreenShare": 0.005506141465480729,
+    "oceanSeaShare": 0.12149532710280374,
+    "jackShareOfMales": 0.0547945205479452,
+    "malesMatured": 73,
+    "jackPerDecision": 0.046875,
+    "decisions": 64,
+    "broodEmerged": 0.1912393162393162
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "novice",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "meanGenerationsPlayed": 1,
+    "completionByGen": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0,
+    "malesMatured": 9,
+    "jackByGen": [
+     {
+      "males": 9,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     },
+     {
+      "males": 0,
+      "jacks": 0
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      -0.015498202559749995,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "jack": [
+      0.07267552803708789,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "runTiming": [
+      0.08963823865217785,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "oceanAge": [
+      -0.03269193702705911,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "homing": [
+      -0.0013382944371306304,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bodyDepth": [
+      0.1084470017793598,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "eggTradeoff": [
+      0.02257594865005855,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "current",
+   "seed": 7,
+   "skill": "average",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "average",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.845,
+    "completionCi": 0.028958405803266637,
+    "timeouts": 0,
+    "firstFishCompletion": 0.14,
+    "siblingsUsedMean": 1.7933333333333332,
+    "siblingsUsedCompletedMean": 1.571992110453649,
+    "playSecondsMean": 694.1273888889242,
+    "playSecondsCompletedMean": 714.8936226167372,
+    "stages": {
+     "egg": {
+      "attempts": 643,
+      "deaths": 43,
+      "rate": 0.06687402799377916,
+      "ci": 0.019308541278882655,
+      "causes": {
+       "sculpin": 40,
+       "scour": 3
+      }
+     },
+     "fry": {
+      "attempts": 763,
+      "deaths": 165,
+      "rate": 0.2162516382699869,
+      "ci": 0.029212036090443993,
+      "causes": {
+       "trout": 133,
+       "merganser": 32
+      }
+     },
+     "smolt": {
+      "attempts": 942,
+      "deaths": 360,
+      "rate": 0.3821656050955414,
+      "ci": 0.031030763393641303,
+      "causes": {
+       "seal": 233,
+       "char": 10,
+       "merganser": 48,
+       "gull": 69
+      }
+     },
+     "ocean": {
+      "attempts": 770,
+      "deaths": 198,
+      "rate": 0.2571428571428571,
+      "ci": 0.030870992562892788,
+      "causes": {
+       "seal": 94,
+       "sea": 52,
+       "orca": 49,
+       "shark": 3
+      }
+     },
+     "return:sea": {
+      "attempts": 621,
+      "deaths": 51,
+      "rate": 0.0821256038647343,
+      "ci": 0.02159440225193837,
+      "causes": {
+       "gillnet": 50,
+       "exhaustion": 1
+      }
+     },
+     "return:river": {
+      "attempts": 759,
+      "deaths": 225,
+      "rate": 0.2964426877470356,
+      "ci": 0.03249041772766858,
+      "causes": {
+       "exhaustion": 65,
+       "bear": 96,
+       "heat": 26,
+       "angler": 38
+      }
+     },
+     "return:lake": {
+      "attempts": 603,
+      "deaths": 81,
+      "rate": 0.13432835820895522,
+      "ci": 0.027218103680995368,
+      "causes": {
+       "bear": 55,
+       "exhaustion": 23,
+       "heat": 3
+      }
+     },
+     "spawn": {
+      "attempts": 553,
+      "deaths": 46,
+      "rate": 0.08318264014466546,
+      "ci": 0.023017135263012106,
+      "causes": {
+       "bear": 41,
+       "prespawn": 5
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 54.04513888888706,
+      "all": 52.149300155519285
+     },
+     "fry": {
+      "ok": 133.88433048432938,
+      "all": 115.24365821094665
+     },
+     "smolt": {
+      "ok": 65.0827850877169,
+      "all": 53.74637499999819
+     },
+     "ocean": {
+      "ok": 208.13976293109047,
+      "all": 172.76249347943659
+     },
+     "return": {
+      "ok": 116.34407831900361,
+      "all": 98.75335480407732
+     },
+     "spawn": {
+      "ok": 85.65969756738716,
+      "all": 82.99532851114861
+     }
+    },
+    "broodLoss": {
+     "egg": 0,
+     "fry": 0.0033333333333333335,
+     "smolt": 0.02666666666666667,
+     "ocean": 0.016666666666666666,
+     "return": 0.08333333333333333,
+     "spawn": 0.025
+    },
+    "broodLossGivenReach": {
+     "egg": 0,
+     "fry": 0.0033333333333333335,
+     "smolt": 0.026755852842809364,
+     "ocean": 0.01718213058419244,
+     "return": 0.08741258741258741,
+     "spawn": 0.028735632183908046
+    },
+    "offscreenShare": 0.04448246364414029,
+    "oceanSeaShare": 0.26262626262626265,
+    "jackShareOfMales": 0.02666666666666667,
+    "malesMatured": 300,
+    "jackPerDecision": 0.024615384615384615,
+    "decisions": 325,
+    "broodEmerged": 0.17847222222222223
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "average",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.72,
+     0.58,
+     0.38,
+     0.27,
+     0.22,
+     0.19,
+     0.17,
+     0.12,
+     0.11
+    ],
+    "meanGenerationsPlayed": 3.76,
+    "completionByGen": [
+     0.72,
+     0.8055555555555556,
+     0.6551724137931034,
+     0.7105263157894737,
+     0.8148148148148148,
+     0.8636363636363636,
+     0.8947368421052632,
+     0.7058823529411765,
+     0.9166666666666666,
+     0.8181818181818182
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0.06741573033707865,
+    "malesMatured": 178,
+    "jackByGen": [
+     {
+      "males": 41,
+      "jacks": 2
+     },
+     {
+      "males": 38,
+      "jacks": 2
+     },
+     {
+      "males": 23,
+      "jacks": 3
+     },
+     {
+      "males": 21,
+      "jacks": 1
+     },
+     {
+      "males": 14,
+      "jacks": 1
+     },
+     {
+      "males": 10,
+      "jacks": 0
+     },
+     {
+      "males": 9,
+      "jacks": 0
+     },
+     {
+      "males": 10,
+      "jacks": 0
+     },
+     {
+      "males": 6,
+      "jacks": 2
+     },
+     {
+      "males": 6,
+      "jacks": 1
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      0.051814819164132525,
+      0.10780867730651562,
+      0.21054907383748278,
+      0.26345859394845306,
+      0.0039025382015708183,
+      0.03150568341822153,
+      0.05753930227385706,
+      -0.2076092655017911,
+      -0.07743758595179152,
+      -0.09175007846396205
+     ],
+     "jack": [
+      -0.011199080046672898,
+      0.05065354815522218,
+      -0.026607549793276567,
+      -0.1155399944215946,
+      -0.23426088055781916,
+      -0.22513583787195932,
+      -0.17974128323253308,
+      -0.07111427296881542,
+      -0.07184114953091252,
+      -0.006137506864743761
+     ],
+     "runTiming": [
+      0.03563485328116733,
+      -0.12615092097775876,
+      -0.06813952624152181,
+      -0.0014947831779733227,
+      -0.034193301767966526,
+      -0.1559681281507411,
+      -0.10204838840703256,
+      -0.18756170901787372,
+      -0.20941823503981372,
+      0.09324533297840333
+     ],
+     "oceanAge": [
+      -0.048739355215954926,
+      -0.014665062840889982,
+      0.026010874136512395,
+      0.12516015450610574,
+      0.1283847097817017,
+      0.13160052868353694,
+      0.15571878548434584,
+      0.08939452327440243,
+      -0.11469820546698772,
+      -0.28498730097892583
+     ],
+     "homing": [
+      0.09073546811511798,
+      0.02026786333357557,
+      -0.03326377010333242,
+      -0.010544505070200286,
+      0.13015963423846727,
+      -0.16338327556347795,
+      -0.049926985087872036,
+      0.17582810014147127,
+      -0.24193900697875223,
+      -0.31121761052818586
+     ],
+     "bodyDepth": [
+      0.044498830076409354,
+      -0.08797500632863092,
+      -0.11620218419182596,
+      -0.12699156587286334,
+      -0.1428620389736597,
+      0.048574049729135454,
+      0.07347754662027599,
+      -0.08659024076845523,
+      -0.24980586789209439,
+      0.00912811796390755
+     ],
+     "eggTradeoff": [
+      -0.048019152041679176,
+      0.017674349239666976,
+      -0.042140866469840166,
+      0.13623606831910526,
+      -0.06745807425914832,
+      0.09229035961851216,
+      -0.05119126111601672,
+      -0.06671155633015217,
+      -0.04670325629246399,
+      -0.18523670576396015
+     ]
+    },
+    "timeouts": 0
+   }
+  },
+  {
+   "option": "current",
+   "seed": 7,
+   "skill": "skilled",
+   "cell": {
+    "difficulty": "wild",
+    "skill": "skilled",
+    "lives": 600,
+    "brood": 4,
+    "completion": 0.9716666666666667,
+    "completionCi": 0.013276632493609601,
+    "timeouts": 0,
+    "firstFishCompletion": 0.5183333333333333,
+    "siblingsUsedMean": 0.725,
+    "siblingsUsedCompletedMean": 0.6586620926243568,
+    "playSecondsMean": 710.2611944444848,
+    "playSecondsCompletedMean": 709.4892224128479,
+    "stages": {
+     "egg": {
+      "attempts": 600,
+      "deaths": 0,
+      "rate": 0,
+      "ci": 0.000002530349119522179,
+      "causes": {}
+     },
+     "fry": {
+      "attempts": 669,
+      "deaths": 69,
+      "rate": 0.1031390134529148,
+      "ci": 0.023047141343318617,
+      "causes": {
+       "trout": 54,
+       "merganser": 15
+      }
+     },
+     "smolt": {
+      "attempts": 716,
+      "deaths": 117,
+      "rate": 0.1634078212290503,
+      "ci": 0.027082757431289725,
+      "causes": {
+       "seal": 99,
+       "char": 9,
+       "gull": 4,
+       "merganser": 4,
+       "bird": 1
+      }
+     },
+     "ocean": {
+      "attempts": 674,
+      "deaths": 77,
+      "rate": 0.1142433234421365,
+      "ci": 0.024015893815607495,
+      "causes": {
+       "sea": 66,
+       "seal": 11
+      }
+     },
+     "return:sea": {
+      "attempts": 601,
+      "deaths": 2,
+      "rate": 0.0033277870216306157,
+      "ci": 0.0046043971070595146,
+      "causes": {
+       "gillnet": 2
+      }
+     },
+     "return:river": {
+      "attempts": 735,
+      "deaths": 148,
+      "rate": 0.20136054421768707,
+      "ci": 0.028991786049711213,
+      "causes": {
+       "exhaustion": 85,
+       "angler": 29,
+       "bear": 17,
+       "heat": 17
+      }
+     },
+     "return:lake": {
+      "attempts": 609,
+      "deaths": 25,
+      "rate": 0.041050903119868636,
+      "ci": 0.015758198263430563,
+      "causes": {
+       "heat": 8,
+       "exhaustion": 16,
+       "bear": 1
+      }
+     },
+     "spawn": {
+      "attempts": 596,
+      "deaths": 13,
+      "rate": 0.02181208053691275,
+      "ci": 0.011727154188238501,
+      "causes": {
+       "noSpawn": 2,
+       "bear": 9,
+       "prespawn": 2
+      }
+     }
+    },
+    "seconds": {
+     "egg": {
+      "ok": 54.475833333331465,
+      "all": 54.475833333331465
+     },
+     "fry": {
+      "ok": 133.86428170594738,
+      "all": 126.05844645550415
+     },
+     "smolt": {
+      "ok": 79.96455733808348,
+      "all": 72.07357423795196
+     },
+     "ocean": {
+      "ok": 205.1433209648036,
+      "all": 191.80391351947895
+     },
+     "return": {
+      "ok": 113.00789657581788,
+      "all": 111.23250138657517
+     },
+     "spawn": {
+      "ok": 89.53747855917382,
+      "all": 89.38159955256984
+     }
+    },
+    "broodLoss": {
+     "egg": 0,
+     "fry": 0,
+     "smolt": 0.0016666666666666668,
+     "ocean": 0.0033333333333333335,
+     "return": 0.021666666666666667,
+     "spawn": 0.0016666666666666668
+    },
+    "broodLossGivenReach": {
+     "egg": 0,
+     "fry": 0,
+     "smolt": 0.0016666666666666668,
+     "ocean": 0.00333889816360601,
+     "return": 0.021775544388609715,
+     "spawn": 0.0017123287671232876
+    },
+    "offscreenShare": 0.14634146341463414,
+    "oceanSeaShare": 0.8571428571428571,
+    "jackShareOfMales": 0.0410958904109589,
+    "malesMatured": 292,
+    "jackPerDecision": 0.0375,
+    "decisions": 320,
+    "broodEmerged": 0.18041666666666667
+   },
+   "lineage": {
+    "difficulty": "wild",
+    "skill": "skilled",
+    "lineages": 100,
+    "gens": 10,
+    "alive": [
+     1,
+     0.98,
+     0.96,
+     0.95,
+     0.92,
+     0.9,
+     0.89,
+     0.88,
+     0.87,
+     0.84
+    ],
+    "meanGenerationsPlayed": 9.19,
+    "completionByGen": [
+     0.98,
+     0.9795918367346939,
+     0.9895833333333334,
+     0.968421052631579,
+     0.9782608695652174,
+     0.9888888888888889,
+     0.9887640449438202,
+     0.9886363636363636,
+     0.9655172413793104,
+     1
+    ],
+    "strayRate": 0,
+    "jackShareOfMales": 0.0387243735763098,
+    "malesMatured": 439,
+    "jackByGen": [
+     {
+      "males": 48,
+      "jacks": 4
+     },
+     {
+      "males": 48,
+      "jacks": 0
+     },
+     {
+      "males": 40,
+      "jacks": 3
+     },
+     {
+      "males": 51,
+      "jacks": 1
+     },
+     {
+      "males": 43,
+      "jacks": 2
+     },
+     {
+      "males": 46,
+      "jacks": 0
+     },
+     {
+      "males": 39,
+      "jacks": 3
+     },
+     {
+      "males": 40,
+      "jacks": 1
+     },
+     {
+      "males": 48,
+      "jacks": 1
+     },
+     {
+      "males": 36,
+      "jacks": 2
+     }
+    ],
+    "bvByGen": {
+     "size": [
+      0.028289675961173995,
+      -0.03551504902326281,
+      -0.021674343938738055,
+      -0.029792265863331984,
+      -0.006176449382911091,
+      0.014638185385253697,
+      -0.006345743383093583,
+      0.02767792017280539,
+      -0.06534419273322813,
+      -0.046464675548711976
+     ],
+     "jack": [
+      -0.12499249098046217,
+      -0.0735966836142635,
+      -0.08132888289949751,
+      -0.08332654357408228,
+      -0.207222036909869,
+      0.003406414046320736,
+      0.063615889631984,
+      0.03075402213115339,
+      -0.06167689530548207,
+      -0.11656456899694778
+     ],
+     "runTiming": [
+      -0.025729183724734442,
+      -0.0508843328452189,
+      -0.042472075963837154,
+      -0.022983358985323398,
+      0.13065391606000593,
+      0.033543483529201876,
+      0.04500790393646953,
+      -0.028842310570650412,
+      -0.18624608641296309,
+      -0.15816599974600926
+     ],
+     "oceanAge": [
+      -0.014164871368531293,
+      -0.01810535220348165,
+      -0.058042183767214185,
+      -0.09054626347701718,
+      -0.07055758846992463,
+      -0.08244208261649821,
+      0.009586213142915502,
+      0.0008909585368098671,
+      -0.03389697771468621,
+      -0.04728371249595875
+     ],
+     "homing": [
+      0.030271849403505448,
+      0.021991681715086066,
+      0.0011548441781618183,
+      0.027619347754994486,
+      -0.0010528435582914844,
+      0.045457464706980096,
+      0.04093326535926917,
+      0.007631642553169915,
+      -0.01290378868746256,
+      -0.10009086307635172
+     ],
+     "bodyDepth": [
+      -0.06972029421753767,
+      0.03962380195352442,
+      0.015471569236421871,
+      -0.0593946491154866,
+      0.057189145636676056,
+      0.12067352361280619,
+      0.02939468023794028,
+      -0.09596874628090313,
+      0.0020867077526973087,
+      -0.06029623665474062
+     ],
+     "eggTradeoff": [
+      0.016312961603630244,
+      0.027487095662799752,
+      0.008389431710300757,
+      0.021204922298512296,
+      0.004785585672675767,
+      0.05557648044145805,
+      -0.04156222177247325,
+      0.021794195938002327,
+      0.0072357930894347,
+      0.024349099324868194
+     ]
+    },
+    "timeouts": 0
+   }
+  }
+ ]
+}

@@ -1,13 +1,15 @@
 /**
  * The ocean: open blue with no seafloor (advisor: sockeye stay in the top
  * 20-40 m). Depth reads from the dome gradient and the renderer's depth tint.
- * Far off, bait balls flicker silver; near the surface, the odd raft of
+ * Bait balls flicker silver at the edge of sight, wandering slowly round the fish (pacing stream: nearer than
+ * they were, so the open water is not empty); near the surface, the odd raft of
  * drift kelp and a few floating sticks drift with the current.
  */
 import * as THREE from 'three';
 import type { World } from '../../sim/world';
 import { sharedWater } from '../water';
 import { oceanSchools } from '../oceanLook';
+import { PACING } from '../pacingConfig';
 import type { EnvParts } from './index';
 import { bladeClumpGeometry, byDetail, envMaterial, instanced, range, seeded, TubeBuilder, type Detail, type Placement } from './kit';
 
@@ -24,7 +26,7 @@ export function buildOcean(w: World, detail: Detail, fog: THREE.FogExp2): EnvPar
   const phase: number[] = [];
   for (let b = 0; b < balls; b++) {
     const ang = (b / balls) * Math.PI * 2 + rand() * 0.8;
-    const dist = range(rand, 24, 40);
+    const dist = range(rand, PACING.farSchools.near, PACING.farSchools.far);
     const cy = range(rand, -24, -6);
     const r = range(rand, 2.5, 4.5);
     for (let i = 0; i < per; i++) {
@@ -45,10 +47,10 @@ export function buildOcean(w: World, detail: Detail, fog: THREE.FogExp2): EnvPar
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: sharedWater.uTime, uLight: sharedWater.uLight, uFog: { value: fog.color }, uAmount: oceanSchools.uAmount },
+    uniforms: { uTime: sharedWater.uTime, uLight: sharedWater.uLight, uFog: { value: fog.color }, uAmount: oceanSchools.uAmount, uWander: { value: PACING.farSchools.wander }, uRise: { value: PACING.farSchools.rise } },
     vertexShader: /* glsl */ `
       attribute vec3 aCentre; attribute float aPhase;
-      uniform float uTime;
+      uniform float uTime; uniform float uWander; uniform float uRise;
       varying float vFlash;
       varying float vKeep;
       void main() {
@@ -57,7 +59,12 @@ export function buildOcean(w: World, detail: Detail, fog: THREE.FogExp2): EnvPar
         float t = uTime * 0.25 + aPhase * 0.01;
         float c = cos(t), s = sin(t);
         vec3 p = vec3(c * position.x - s * position.z, position.y + 0.3 * sin(uTime + aPhase), s * position.x + c * position.z);
-        vec4 mv = modelViewMatrix * vec4(aCentre + p, 1.0);
+        // Each school wanders round the fish at its own pace and rises and sinks a little.
+        float k = fract(aCentre.x * 0.071 + aCentre.z * 0.113);
+        float wa = uTime * uWander * (k < 0.5 ? -1.0 : 1.0) * (0.6 + k);
+        vec3 home = vec3(cos(wa) * aCentre.x - sin(wa) * aCentre.z, aCentre.y + uRise * sin(uTime * 0.05 + k * 6.28), sin(wa) * aCentre.x + cos(wa) * aCentre.z);
+        home.y = clamp(home.y, -28.0, -2.0);
+        vec4 mv = modelViewMatrix * vec4(home + p, 1.0);
         vFlash = pow(max(0.0, sin(uTime * 2.3 + aPhase)), 12.0);
         gl_PointSize = clamp(80.0 / -mv.z, 1.5, 3.5);
         gl_Position = projectionMatrix * mv;

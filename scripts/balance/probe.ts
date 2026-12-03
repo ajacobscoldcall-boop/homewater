@@ -58,6 +58,8 @@ for (const d of ['fieldGuide', 'wild'] as Difficulty[]) {
     const causes = new Map<string, number>();
     let dead = 0;
     let secs = 0;
+    // Deaths in a stage's first seconds (PROBE_EARLY=s, default 8): a fish that can't have done anything wrong yet.
+    let early = 0;
     let floodDrift = 0;
     let broodLeft = 0;
     let broodTotal = 0;
@@ -114,6 +116,7 @@ for (const d of ['fieldGuide', 'wild'] as Difficulty[]) {
         if ((steps & 255) === 0) w.drainEvents();
       }
       secs += w.stageTime;
+      if (w.status === 'dead' && w.stageTime < Number(process.env.PROBE_EARLY ?? 8)) early++;
       if (w.status !== 'dead') {
         fryLake += lakeGrowth(w.p, w.progress);
         lived++;
@@ -190,6 +193,6 @@ for (const d of ['fieldGuide', 'wild'] as Difficulty[]) {
     const fallsCols = stage === 'return' ? `falls: pool ${fl.pool}, over ${fl.passed} (leapt ${fl.leapt}, ≤3 tries ${fl.within3}, side ${fl.side}), ${(fl.tries / Math.max(1, fl.pool)).toFixed(1)} tries${rs ? ` [${rs}]` : ''}; home-river dead ${((100 * fl.homeDead) / n).toFixed(0)}% (falls ${((100 * fl.fallsDead) / n).toFixed(0)}%)  ` : '';
     const k = Math.max(1, sea.decided);
     const seaCols = stage === 'ocean' ? `bites ${(sea.bites / k).toFixed(1)}, growth ${(sea.growth / k).toFixed(2)}, size ${(sea.size / k).toFixed(2)}, jacks ${sea.jacks}/${sea.males}  ` : '';
-    console.log(`${d.padEnd(10)} ${skill.padEnd(8)} dead ${((100 * dead) / n).toFixed(1).padStart(5)}%  ${seaCols}${stage === 'egg' ? `flood drift ${floodDrift.toFixed(2)}  brood left ${((100 * broodLeft) / Math.max(1, broodTotal)).toFixed(0)}%  ` : ''}${lake}${fallsCols}${stage === 'fry' ? `lake growth ${(fryLake / Math.max(1, lived)).toFixed(2)}  ` : ''}${spawnCols}${(secs / n).toFixed(0)} s  ${c}`);
+    console.log(`${d.padEnd(10)} ${skill.padEnd(8)} dead ${((100 * dead) / n).toFixed(1).padStart(5)}%  ${seaCols}${stage === 'egg' ? `flood drift ${floodDrift.toFixed(2)}  brood left ${((100 * broodLeft) / Math.max(1, broodTotal)).toFixed(0)}%  ` : ''}${lake}${fallsCols}${stage === 'fry' ? `lake growth ${(fryLake / Math.max(1, lived)).toFixed(2)}  ` : ''}${spawnCols}${(secs / n).toFixed(0)} s  early ${((100 * early) / n).toFixed(1)}%  ${c}`);
   }
 }

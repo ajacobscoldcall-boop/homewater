@@ -43,8 +43,12 @@ test('graphics preset: switch it, see it applied, and it persists across a reloa
   await page.click('[data-quality="high"]');
   await expect(page.locator('[data-quality="high"]')).toHaveAttribute('aria-pressed', 'true');
   expect(await graphics(page)).toBe('High');
-  // High has antialiasing; this page loaded at Low without it, so the menu says when it applies.
-  await expect(page.locator('[data-quality-note]')).toContainText('next time the game loads');
+  // High has antialiasing. If this page loaded without it (Auto starts at Low where the browser says it draws
+  // in software, as Chromium with SwiftShader does), the menu says when it applies. WebKit never says, so Auto
+  // started at High there, antialiasing is already on and there is nothing to wait for.
+  const loadedWithAA = await page.evaluate(() => window.__hw?.app.renderer.renderer.getContext().getContextAttributes()?.antialias);
+  if (loadedWithAA) await expect(page.locator('[data-quality-note]')).not.toContainText('next time the game loads');
+  else await expect(page.locator('[data-quality-note]')).toContainText('next time the game loads');
 
   // Reload: High is still chosen, and antialiasing is now on.
   await page.reload();

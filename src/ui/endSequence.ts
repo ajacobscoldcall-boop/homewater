@@ -7,6 +7,7 @@
 import { GORE, type DeathBeatPlan, type EndCard, type EndScene } from '../render/goreConfig';
 import { h, show } from './dom';
 import { caption } from './text';
+import { touchActive } from '../input/touchMode';
 import './endSequence.css';
 
 /** Keys held down right now, so a key the player was already holding (to swim, burst or dig) never counts as a skip. */
@@ -15,6 +16,11 @@ if (typeof window !== 'undefined') {
   window.addEventListener('keydown', (e) => held.add(e.code), true);
   window.addEventListener('keyup', (e) => held.delete(e.code), true);
   window.addEventListener('blur', () => held.clear());
+}
+
+/** The skip hint: a touch screen has no keys, and a tap skips (a tap is a click). */
+export function skipHint(touch: boolean = touchActive()): string {
+  return touch ? 'Tap to skip' : 'Any key to skip';
 }
 
 /** Wait, or stop early on a fresh key press or a click. Resolves true if skipped. */
@@ -51,7 +57,7 @@ function skippableWait(ms: number, signal: { skipped: boolean }): Promise<boolea
 export async function playDeathBeat(host: HTMLElement, plan: DeathBeatPlan): Promise<void> {
   const veil = h('div', { class: 'gore-veil' });
   veil.style.transitionDuration = `${plan.fadeMs}ms`;
-  const root = h('div', { class: 'gore-beat', 'data-gore-beat': plan.mode }, veil, h('p', { class: 'gore-skip' }, 'Any key to skip'));
+  const root = h('div', { class: 'gore-beat', 'data-gore-beat': plan.mode }, veil, h('p', { class: 'gore-skip' }, skipHint()));
   show(host, root);
   const signal = { skipped: false };
   if (plan.fadeAtMs !== null) {
@@ -112,7 +118,7 @@ export async function playEndSequence(host: HTMLElement, cards: readonly EndCard
   const cardMs = opts.fast ? e.fastCardMs : e.cardMs;
   const fadeMs = opts.fast ? e.fastFadeMs : e.fadeMs;
   const stage = h('div', { class: 'end-stage' });
-  const root = h('div', { class: 'end-seq', style: `--fade:${fadeMs}ms` }, stage, h('p', { class: 'gore-skip' }, 'Any key to skip'));
+  const root = h('div', { class: 'end-seq', style: `--fade:${fadeMs}ms` }, stage, h('p', { class: 'gore-skip' }, skipHint()));
   show(host, root);
   const signal = { skipped: false };
   for (const [i, card] of cards.entries()) {

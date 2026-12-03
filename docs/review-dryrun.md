@@ -1,0 +1,12 @@
+# Review of Running dry (after its merge)
+
+A reader who did not write the level went through `git diff d1e9bd8^1 d1e9bd8` (src, scripts, tests) on Saturday afternoon, 28 Nov, looking above all for anything that could carry from the challenge into the main game. Nothing did: no render state, save, play log, params, cinematics, guide or speech leak was found, and the real return stage behaves as before (determinism hashes unchanged). Fixes are tested in `tests/unit/dryReview.test.ts` (each fails on the code before the fix) and two new checks in `tests/smoke/dryrun.spec.ts`.
+
+| # | Finding | How confirmed | Outcome |
+|---|---|---|---|
+| 1 | Try again could leave the game stuck on a dead fish with no result screen: App handles an ending once per key (status, stage, sim time, siblings, name), every try had the same stage, siblings and name, and two tries ending on the same tick (certain when the fish is left idle) had the same key. The fat ring's burn memory and the sound's scene key also carried from try to try (same fish id). | A test: an idle fish dies at the same sim time on every seed | Fixed: Try again forgets the last ending (`App.startChallenge`), and each try's fish has its own id (`challenge-dryRun-<seed>`). Smoke: two tries ending on the same tick both show their result. |
+| 2 | A heat or exhaustion death in the challenge unlocked lineage journal entries ("Low water", "Fasting home"), twice over (the death event and a second unfiltered unlock on the result screen). | Read the unlock lists; unit test | Fixed: in a challenge only its own entry can unlock (`FieldJournal.recordEvents(…, onlyEntry)`, `CHALLENGE_ENTRY`); the second unlock is gone. |
+| 3 | Quit to title left the pause menu clickable while the title waited for the save to be read; Resume then started "play" with no fish. | Code path | Fixed: leaving the challenge hides the menu at once (`App.leaveChallenge`). Smoke check. |
+| 4 | The water view was worked out about five times a frame, each scanning up to 240 future levels (0.7-1.4 ms a frame in Node). | Measured | Fixed: kept per sim step (`dryView`). |
+
+Checked and found fine: every exit path restores the lineage's settings; nothing is saved or logged; the guide, cinematics, captions and speech reset; the surface height, data-center boxes, plume and wet band are cleared for every other stage; no new randomness in the simulation; the shader's box loop ends at once when there are no boxes.

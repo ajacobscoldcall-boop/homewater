@@ -3,7 +3,7 @@
  * and senescence. Split out of spawn.ts by concern; behaviour unchanged.
  */
 import type { Entity, Vec3 } from '../../types';
-import { dist, norm, scale, sub, v3 } from '../../vec';
+import { dist, distXZ, norm, scale, sub, v3 } from '../../vec';
 import type { World } from '../../world';
 import type { Params } from '../../params';
 import type { BearPreyKind } from '../../bearFeeding';
@@ -88,6 +88,11 @@ export interface SpawnState {
   crowd?: CrowdState;
   /** A warm year's burden (heatToll.ts); absent in a year without one. */
   heat?: GroundsHeat;
+  /** Stage time of the last "why that did nothing" line (hint), so they come at most every spawn.hintGap seconds. */
+  hintAt?: number;
+  /** Jack: seconds left in a dart toward the opening (E), and the fish it darts to (0 = the player's own female). */
+  dartT?: number;
+  dartTo?: number;
 }
 
 export const st = (w: World) => w.stage as unknown as SpawnState;
@@ -153,4 +158,21 @@ export function stepSenescence(w: World, dt: number): boolean {
   w.body.energy = Math.min(w.body.energy, s.vigour);
   if (s.vigour < p.get('spawn.senescenceWarnAt')) w.emitOnce('caption', 'spawn.senescence');
   return s.vigour <= p.get('spawn.senescenceEnd');
+}
+
+/**
+ * One short line saying why the player's action did nothing (instruction
+ * audit: no silent failures). At most one every `spawn.hintGap` seconds.
+ */
+export function hint(w: World, id: string): void {
+  const s = st(w);
+  if (s.hintAt !== undefined && w.stageTime - s.hintAt < w.p.get('spawn.hintGap')) return;
+  s.hintAt = w.stageTime;
+  w.emit('caption', id);
+}
+
+/** Within charging reach: close across the bed, and not too far above or below. */
+export function inChargeReach(w: World, e: Entity): boolean {
+  const fish = w.body.pos;
+  return distXZ(e.pos, fish) < w.p.get('spawn.chargeRadius') && Math.abs(e.pos.y - fish.y) < w.p.get('spawn.chargeHeight');
 }

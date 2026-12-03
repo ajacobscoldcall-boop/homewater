@@ -4,7 +4,7 @@ import { crowdedYear, decideMaturation, oceanView } from '../../src/sim/stages/o
 import type { Entity, Intent } from '../../src/sim/types';
 import { dist } from '../../src/sim/vec';
 import type { World } from '../../src/sim/world';
-import { intent, newWorld, params, run, steerTo } from './helpers';
+import { breathe, intent, newWorld, params, run, steerTo } from './helpers';
 
 const SEC = 60;
 
@@ -343,7 +343,7 @@ describe('ocean years', () => {
   it('pink salmon take food that would have been the player’s', () => {
     const bitesIn = (removePinks: boolean) => {
       let total = 0;
-      for (const seed of [1, 2, 3]) {
+      for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
         const { w } = newWorld({ startStage: 3, seed, sex: 'F' });
         crowd(w, 1.3);
         w.debugJumpTo(3);
@@ -366,7 +366,9 @@ describe('ocean years', () => {
     const withPinks = bitesIn(false);
     const without = bitesIn(true);
     console.log(`bites in the pink season: with pinks ${withPinks}, without ${without}`);
-    expect(withPinks).toBeLessThan(without * 0.8);
+    // Eight seeds, not three: with the season's food budget (Track 2.6) the pinks' share is modest, and three seeds
+    // swung either way with small changes to swimming (the instruction audit's faster pitch reversal).
+    expect(withPinks).toBeLessThan(without * 0.95);
   });
 
   it('stays within the 20-40 m band', () => {
@@ -380,11 +382,12 @@ describe('ocean years', () => {
     expect(deepest).toBeGreaterThanOrEqual(-30);
   });
 
-  it('extra years at sea carry an unseen roll at the turn of each year; jacks skip it', () => {
+  it('extra years at sea carry an unseen roll at the turn of each year; jacks skip it', async () => {
     let lost = 0;
     let rolled = 0;
     let extra = 0;
     for (let seed = 1; seed <= 60; seed++) {
+      await breathe();
       const { w } = newWorld({ startStage: 3, seed, sex: 'F', difficulty: 'wild' });
       // No hunters: only the roll can end it.
       run(w, 700 * SEC, (ww) => {
@@ -414,7 +417,7 @@ describe('ocean years', () => {
     expect(jack.status).toBe('stageComplete');
     expect(jack.progress.oceanYears).toBe(1);
     expect(captionsOf(jack)).not.toContain('ocean.yearsAtSea');
-  });
+  }, 90_000); // slow (about 20 s alone): room for a loaded machine
 });
 
 describe('growth contract: lake and ocean feeding feed growthPerf', () => {

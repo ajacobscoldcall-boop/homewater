@@ -110,6 +110,8 @@ export type EntityKind =
   | 'ice'
   /** Pink salmon competing for food in a crowded ocean year. */
   | 'pink'
+  /** Other sockeye at sea passing in loose schools between encounters (oceanLife.ts; no part in the rules). home: the school's centre; size: the member's place in it. */
+  | 'sockeye'
   /** Brood-mates hatched in the same redd (egg stage): 'hidden' in the gravel, or 'washed' out by the flow. */
   | 'brood'
   /** Other returning sockeye travelling the home river with the player; 'leap' while in the air at the falls. */
@@ -127,7 +129,9 @@ export type EntityKind =
   /** A gull taking loose eggs at the surface over a shallow redd (spawn/eggThieves.ts). */
   | 'gull'
   /** A sculpin probing the gravel for eggs and alevin (egg stage, eggThreats.ts): 'warn' coming in, 'move', 'probe', 'strike', 'leave'; home: the spot it probes. */
-  | 'sculpin';
+  | 'sculpin'
+  /** The "Running dry" challenge's cooling-water intake on the bank (challenges/dryRun.ts): 'idle', 'warn', 'pump'. */
+  | 'intake';
 
 export interface Entity {
   id: number;
@@ -208,7 +212,7 @@ export const NO_INTENT: Intent = {
   risePressed: false,
 };
 
-export type DeathCause = 'silt' | 'scour' | 'exposed' | 'char' | 'merganser' | 'seal' | 'sea' | 'shark' | 'angler' | 'trout' | 'bird' | 'orca' | 'gillnet' | 'bear' | 'exhaustion' | 'yolk' | 'noSpawn' | 'heat' | 'gull' | 'prespawn' | 'sculpin';
+export type DeathCause = 'silt' | 'scour' | 'exposed' | 'char' | 'merganser' | 'seal' | 'sea' | 'shark' | 'angler' | 'trout' | 'bird' | 'orca' | 'gillnet' | 'bear' | 'exhaustion' | 'yolk' | 'noSpawn' | 'heat' | 'gull' | 'prespawn' | 'sculpin' | 'stranded' | 'intake';
 
 export interface SpawnResult {
   /** Eggs laid (female) or eggs fertilized (male). */

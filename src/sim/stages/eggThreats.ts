@@ -95,6 +95,8 @@ export function layStones(w: World): Stone[] {
 /** The events this life's egg stage will bring, in order. */
 export function planThreats(w: World): EggThreat[] {
   if (w.firstLife) return ['pocket', 'sculpin', 'flood', 'silt'];
+  // A changing river's silt year (riverChange.ts) is named on the egg card: the silt comes in this egg stage too (bug hunt 4).
+  if (w.conditions.silt) return ['flood', 'silt'];
   const r = new Rng((w.rng.state ^ 0x85ebca6b) >>> 0);
   const extra = (['pocket', 'sculpin', 'silt'] as const)[r.int(0, 3)] ?? 'pocket';
   return extra === 'silt' ? ['flood', 'silt'] : [extra, 'flood'];

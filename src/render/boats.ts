@@ -96,6 +96,8 @@ export class BoatLayer {
   readonly group = new THREE.Group();
   private skiffs: Skiff[] = [];
   private surface = 0;
+  private mat?: THREE.MeshLambertMaterial;
+  private shadowMat?: THREE.MeshBasicMaterial;
 
   /** Build a skiff at the end of each net line (return stage); none elsewhere. */
   build(w: World, floor: (x: number, z: number) => number): void {
@@ -104,8 +106,10 @@ export class BoatLayer {
     if (!lines.length) return;
     const geo = skiffGeometry();
     // Seen from below the hull is in its own shadow: a little light scattered up from the water keeps it from going black.
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: new THREE.Color(BOATS.underGlow) });
-    const shadowMat = new THREE.MeshBasicMaterial({ color: 0x08100e, map: softDisc(), transparent: true, opacity: BOATS.shadow, depthWrite: false });
+    // One material pair (and shadow texture) for the layer's lifetime: freeing them on every rebuild deleted the
+    // hull's shader program, which then recompiled mid-swim on the next return (see programKeeper.ts), and leaked the texture.
+    const mat = (this.mat ??= new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: new THREE.Color(BOATS.underGlow) }));
+    const shadowMat = (this.shadowMat ??= new THREE.MeshBasicMaterial({ color: 0x08100e, map: softDisc(), transparent: true, opacity: BOATS.shadow, depthWrite: false }));
     const s = w.arena.surfaceY;
     this.surface = s;
     lines.forEach((line, i) => {
@@ -136,11 +140,7 @@ export class BoatLayer {
       this.group.remove(k.root, k.shadow);
       k.shadow.geometry.dispose();
     }
-    if (this.skiffs.length) {
-      this.skiffs[0]!.hull.geometry.dispose();
-      (this.skiffs[0]!.hull.material as THREE.Material).dispose();
-      (this.skiffs[0]!.shadow.material as THREE.Material).dispose();
-    }
+    if (this.skiffs.length) this.skiffs[0]!.hull.geometry.dispose();
     this.skiffs = [];
   }
 

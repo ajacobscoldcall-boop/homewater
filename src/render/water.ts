@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { quality } from './quality';
-import { BODY_CAPSULES, shoreSteps, type AboveUniforms } from './above';
+import { BODY_CAPSULES, SHADOW_CAPSULES, shoreSteps, STRUCTURE_BOXES, type AboveUniforms } from './above';
 import { SHAFTS } from './shaftConfig';
 import { WEATHER_LOOK } from './weatherConfig';
 
@@ -14,9 +14,14 @@ export interface WaterUniforms {
   uLight: { value: number };
   /** The sun's share of the light (1 clear; less under cloud, weather.ts): caustics and shafts follow it. */
   uSun: { value: number };
+  /**
+   * The surface's height now (0 in every stage but "Running dry", whose level moves): caustics fade with the
+   * depth below it and stop above it.
+   */
+  uSurf: { value: number };
 }
 
-export const sharedWater: WaterUniforms = { uTime: { value: 0 }, uLight: { value: 1 }, uSun: { value: 1 } };
+export const sharedWater: WaterUniforms = { uTime: { value: 0 }, uLight: { value: 1 }, uSun: { value: 1 }, uSurf: { value: 0 } };
 
 const CAUSTIC_GLSL = /* glsl */ `
 float hwCaustic(vec2 p, float t) {
@@ -48,15 +53,16 @@ export function causticFloorMaterial(): THREE.MeshStandardMaterial | THREE.MeshL
     shader.uniforms.uTime = sharedWater.uTime;
     shader.uniforms.uLight = sharedWater.uLight;
     shader.uniforms.uSun = sharedWater.uSun;
+    shader.uniforms.uSurf = sharedWater.uSurf;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vHwWorld;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHwWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n#define HW_CAUSTIC_STEPS ${steps}\nvarying vec3 vHwWorld;\nuniform float uTime;\nuniform float uLight;\nuniform float uSun;\n${CAUSTIC_GLSL}`)
+      .replace('#include <common>', `#include <common>\n#define HW_CAUSTIC_STEPS ${steps}\nvarying vec3 vHwWorld;\nuniform float uTime;\nuniform float uLight;\nuniform float uSun;\nuniform float uSurf;\n${CAUSTIC_GLSL}`)
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        float hwDepth = max(0.0, -vHwWorld.y);
+        float hwDepth = max(0.0, uSurf - vHwWorld.y);
         float hwW = exp(-hwDepth * 0.09) * uLight;
         #if defined( USE_FOG ) && defined( FOG_EXP2 )
           hwW *= exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
@@ -91,6 +97,7 @@ export function surfaceMaterial(fog: THREE.FogExp2, above: AboveUniforms, surfac
       HW_STEPS: steps,
       HW_SHORE: steps > 0 ? 1 : 0,
       HW_BODIES: BODY_CAPSULES,
+      HW_BOXES: STRUCTURE_BOXES,
       // Rain rings: two offset grids of drops, one on Low.
       HW_RAIN_LAYERS: quality.aboveWater === 0 ? 1 : 2,
       HW_RAIN_CELL: WEATHER_LOOK.rainCell.toFixed(3),
@@ -146,6 +153,10 @@ export function surfaceMaterial(fog: THREE.FogExp2, above: AboveUniforms, surfac
       uniform float uSnow;
       uniform vec3 uCoat;
       uniform vec3 uHull;
+      uniform float uSkyBase;
+      uniform vec4 uBox[HW_BOXES * 2];
+      uniform int uBoxCount;
+      uniform vec4 uPlume[2];
       varying vec3 vWorld;
 
       float hwHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -178,6 +189,15 @@ export function surfaceMaterial(fog: THREE.FogExp2, above: AboveUniforms, surfac
           o.z += (1.0 - smoothstep(0.0, 0.05, d)) * (1.0 - smoothstep(0.0, 0.12, age));
         }
         return o;
+      }
+
+      float hwSeg(vec3 p, vec3 a, vec3 b);
+      // How much a body (capsule a4 = (a, radius), b4 = (b, kind)) shades the surface here: 0 when the slot is empty.
+      float hwShadeFrom(vec4 a4, vec4 b4) {
+        if (a4.w <= 0.0) return 0.0;
+        float dd = hwSeg(vec3(vWorld.x, 0.0, vWorld.z), vec3(a4.x, 0.0, a4.z), vec3(b4.x, 0.0, b4.z));
+        float above = step(uSurfaceY, max(a4.y, b4.y) + a4.w);
+        return above * (1.0 - smoothstep(a4.w * 0.5, a4.w * 1.8, dd));
       }
 
       // Distance from point p to segment a-b.
@@ -225,8 +245,8 @@ export function surfaceMaterial(fog: THREE.FogExp2, above: AboveUniforms, surfac
         return c;
       }
 
-      // The world above, along a refracted ray leaving the surface at p.
-      vec3 hwOutside(vec3 p, vec3 rd) {
+      // The world above, along a refracted ray leaving the surface at p; a structure box at distance tb (colour boxCol) hides what is behind it.
+      vec3 hwOutside0(vec3 p, vec3 rd, float tb, vec3 boxCol) {
         float best = 1e6;
         float kind = -1.0;
         for (int i = 0; i < HW_BODIES; i++) {
@@ -237,6 +257,7 @@ export function surfaceMaterial(fog: THREE.FogExp2, above: AboveUniforms, surfac
           float t = hwCapsule(p, rd, a, b);
           if (t >= 0.0 && t < best) { best = t; kind = b.w; }
         }
+        if (tb < best) kind = -1.0;
         // Seen against the sky, mostly in silhouette: the bear dark, a coat and a hull lit a little by the sky.
         if (kind > 2.5) return vec3(0.035, 0.03, 0.028) + 0.04 * uHorizon;
         if (kind > 1.5) return uHull * 0.2 * hwDayK() + 0.04 * uHorizon;
@@ -247,19 +268,20 @@ export function surfaceMaterial(fog: THREE.FogExp2, above: AboveUniforms, surfac
           float prev = 0.0;
           for (int i = 0; i < HW_STEPS; i++) {
             vec3 q = p + rd * s;
+            if (s > tb) break;
             vec4 m = texture2D(uSkyline, (q.xz - uSkyBox.xy) * uSkyBox.zw);
-            if (q.y - uSurfaceY < m.r * uSkyMax) {
+            if (q.y - uSkyBase < m.r * uSkyMax) {
               // Refine the edge between the last step in the open and this one, so the tree tops are sharp.
               float lo = prev; float hi = s;
               for (int j = 0; j < 4; j++) {
                 float mid = 0.5 * (lo + hi);
                 vec3 qm = p + rd * mid;
                 vec4 mm = texture2D(uSkyline, (qm.xz - uSkyBox.xy) * uSkyBox.zw);
-                if (qm.y - uSurfaceY < mm.r * uSkyMax) { hi = mid; m = mm; } else lo = mid;
+                if (qm.y - uSkyBase < mm.r * uSkyMax) { hi = mid; m = mm; } else lo = mid;
               }
               vec3 qh = p + rd * hi;
               // Trees, darker low down, or bare bank where the trees stand back from the water; hazier far off.
-              float up = clamp((qh.y - uSurfaceY) / max(m.r * uSkyMax, 0.5), 0.0, 1.0);
+              float up = clamp((qh.y - uSkyBase) / max(m.r * uSkyMax, 0.5), 0.0, 1.0);
               float dk = hwDayK();
               vec3 bank = mix(uTrees * 1.8 + vec3(0.035, 0.028, 0.018) * min(1.0, dk), vec3(0.62, 0.66, 0.7) * dk, uSnow * 0.85);
               vec3 conifer = mix(uTrees * (0.7 + 0.5 * up), vec3(0.4, 0.44, 0.47) * dk, uSnow * 0.3 * up);
@@ -274,12 +296,67 @@ export function surfaceMaterial(fog: THREE.FogExp2, above: AboveUniforms, surfac
             s += min(s * (uGrow - 1.0), uLongest);
           }
         #endif
+        if (tb < 1e5) return boxCol;
         if (uFar.x > 0.0) {
           float az = atan(rd.z, rd.x);
           float ridge = uFar.x * (0.55 + 0.3 * sin(az * 3.0 + 1.3) + 0.15 * sin(az * 11.0));
           if (rd.y * uFar.y < ridge * length(rd.xz)) return mix(mix(uHills, uHorizon, 0.25), uCloud * hwDayK(), 0.45 * uWeather.x);
         }
         return hwSky(rd);
+      }
+
+      // Structures above the water ("Running dry"): the nearest box along the ray, shaded by its face, and the
+      // vapour plume over the data center, soft and pale, in front of whatever is behind it.
+      vec3 hwOutside(vec3 p, vec3 rd) {
+        float tb = 1e6;
+        vec3 boxCol = vec3(0.0);
+        float dk = hwDayK();
+        for (int i = 0; i < HW_BOXES; i++) {
+          if (i >= uBoxCount) break;
+          vec4 c = uBox[i * 2];
+          vec3 hs = uBox[i * 2 + 1].xyz;
+          vec3 inv = 1.0 / (rd + sign(rd) * 1e-5 + vec3(1e-6));
+          vec3 t0 = (c.xyz - hs - p) * inv;
+          vec3 t1 = (c.xyz + hs - p) * inv;
+          vec3 tmn = min(t0, t1);
+          vec3 tmx = max(t0, t1);
+          float tn = max(max(tmn.x, tmn.y), tmn.z);
+          float tf = min(min(tmx.x, tmx.y), tmx.z);
+          if (tf > max(tn, 0.0) && tn < tb && tn > 0.0) {
+            tb = tn;
+            vec3 q = p + rd * tn;
+            // Which face: the top lit by the sky, the walls by the sky's horizon, darker on the side away from the glow.
+            float top = step(tmn.x, tn - 1e-4) * step(tmn.z, tn - 1e-4);
+            vec3 base = c.w < 0.5 ? vec3(0.56, 0.57, 0.56) : c.w < 1.5 ? vec3(0.34, 0.35, 0.36) : c.w < 2.5 ? vec3(0.46, 0.45, 0.42) : vec3(0.16, 0.17, 0.18);
+            // Wall panels; fan grilles on the cooling units; form lines on concrete.
+            float along = tmn.x >= tmn.z ? q.z : q.x;
+            if (c.w < 0.5) base *= 0.9 + 0.1 * step(0.08, fract(along * 0.25)) - 0.08 * step(0.92, fract((q.y - c.y + hs.y) * 0.5));
+            else if (c.w < 1.5) base *= 0.75 + 0.35 * step(0.5, fract(along * 2.0));
+            else if (c.w < 2.5) base *= 0.92 + 0.08 * step(0.1, fract((q.y - c.y) * 1.2));
+            vec3 lit = base * mix(uHorizon * 1.1, uZenith * 1.4 + vec3(0.1), top) * (0.55 + 0.45 * min(1.0, dk));
+            boxCol = mix(lit, uHorizon, clamp(tn / 900.0, 0.0, 0.35));
+          }
+        }
+        vec3 col = hwOutside0(p, rd, tb, boxCol);
+        float ps = uPlume[1].w;
+        if (ps > 0.001) {
+          vec3 a = uPlume[0].xyz;
+          vec3 b = uPlume[1].xyz;
+          // Closest approach along the ray, by a few samples up the column.
+          float dens = 0.0;
+          for (int k = 0; k < 4; k++) {
+            float h = (float(k) + 0.5) / 4.0;
+            vec3 cpt = mix(a, b, h);
+            float tt = max(0.0, dot(cpt - p, rd));
+            if (tt > tb) continue;
+            float r = uPlume[0].w * (0.6 + 1.2 * h);
+            float d = length(p + rd * tt - cpt);
+            float n = hwNoise(vec2(h * 6.0 - uTime * 0.15, atan(rd.z, rd.x) * 9.0));
+            dens = max(dens, (1.0 - smoothstep(r * 0.3, r, d)) * (1.0 - 0.6 * h) * (0.7 + 0.5 * n));
+          }
+          col = mix(col, vec3(0.86, 0.88, 0.9) * (0.5 + 0.5 * min(1.0, dk)) + 0.15 * uHorizon, clamp(dens * ps, 0.0, 0.85));
+        }
+        return col;
       }
 
       void main() {
@@ -312,16 +389,9 @@ export function surfaceMaterial(fog: THREE.FogExp2, above: AboveUniforms, surfac
           tilt += drops.xy * (0.025 + 0.15 * min(1.0, hwDayK())) * rain;
         }
         // Bodies above the water block the light: the surface under a bear or a boat is darker.
+        // Only bear torsos and hulls (SHADOW_CAPSULES), at fixed slots: cheap enough for every pixel.
         float shade = 0.0;
-        for (int i = 0; i < HW_BODIES; i++) {
-          if (i >= uBodyCount) break;
-          vec4 a4 = uBody[i * 2];
-          if (a4.w <= 0.0) continue;
-          vec3 a = a4.xyz; vec3 b = uBody[i * 2 + 1].xyz;
-          float dd = hwSeg(vec3(vWorld.x, 0.0, vWorld.z), vec3(a.x, 0.0, a.z), vec3(b.x, 0.0, b.z));
-          float above = step(uSurfaceY, max(a.y, b.y) + a4.w);
-          shade = max(shade, above * (1.0 - smoothstep(a4.w * 0.5, a4.w * 1.8, dd)));
-        }
+        ${SHADOW_CAPSULES.map((c) => `shade = max(shade, hwShadeFrom(uBody[${c * 2}], uBody[${c * 2 + 1}]));`).join('\n        ')}
         vec3 col;
         float alpha = 1.0;
         float window = 0.0;

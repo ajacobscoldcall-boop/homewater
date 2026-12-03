@@ -6,6 +6,10 @@
  * --lake measures the return in the lake at its end instead of at sea.
  * --weather=rain|clear fixes the weather (weather.ts): rain is the costliest look (heavy cloud, rain rings, wind); clear has none.
  * --run=x sets the year's run size (1 = typical) before the spawning grounds are filled, so the crowd there is a known size.
+ * --egg=silt measures the egg stage with the silt settled round the nest (eggThreats.ts), its heaviest look.
+ * --fry=night measures the fry stage at night in the lake's summer (fryDay in fry.ts; fryNight.ts lights the fry), past the lesson if there is one.
+ * --ocean=<marker> measures the ocean at a season (oceanRoute.ts): 0 the first summer on the coast (the default start),
+ *   2 the first winter far out, 3 a later spring, 4 a later summer, 5 a later autumn; a fish 3 years at sea resumes there.
  *
  * --dir serves another build folder (e.g. a build of an older commit, to compare).
  *
@@ -17,6 +21,7 @@ import { chromium } from '@playwright/test';
 
 const port = Number(process.env.PW_PORT ?? 4182);
 const args = process.argv.slice(2);
+const lock = args.includes('--lock');
 const seconds = Number(args.find((a) => a.startsWith('--seconds='))?.split('=')[1] ?? 3);
 const shots = args.find((a) => a.startsWith('--shots='))?.split('=')[1];
 // --aa=on|off forces the WebGL context's antialiasing, to measure its cost apart from the preset.
@@ -25,6 +30,9 @@ const only = args.find((a) => a.startsWith('--stages='))?.split('=')[1]?.split('
 const lake = args.includes('--lake');
 const weather = args.find((a) => a.startsWith('--weather='))?.split('=')[1];
 const runSize = Number(args.find((a) => a.startsWith('--run='))?.split('=')[1] ?? NaN);
+const eggLook = args.find((a) => a.startsWith('--egg='))?.split('=')[1];
+const fryLook = args.find((a) => a.startsWith('--fry='))?.split('=')[1];
+const oceanMarker = Number(args.find((a) => a.startsWith('--ocean='))?.split('=')[1] ?? NaN);
 const dir = args.find((a) => a.startsWith('--dir='))?.split('=')[1] ?? 'dist';
 const presets = args.filter((a) => !a.startsWith('--'));
 if (presets.length === 0) presets.push('low', 'medium', 'high', 'auto');
@@ -46,6 +54,9 @@ const rows = [];
 try {
   for (const preset of presets) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    // Headless Chromium floods a page holding pointer lock with synthetic mouse moves, which halves the frame rate
+    // (docs/performance.md, "Overlay memory"). Stubbed unless --lock, which matches tables measured before Sat 28 Nov.
+    if (!lock) await page.addInitScript(() => (Element.prototype.requestPointerLock = function () { return Promise.resolve(); }));
     if (forceAA) {
       await page.addInitScript((aa) => {
         const get = HTMLCanvasElement.prototype.getContext;
@@ -91,6 +102,47 @@ try {
           w.body.pos = { x: lay.start + 40, y: -3, z: 0 };
           w.body.yaw = 0.2;
         });
+      }
+      if (eggLook === 'silt' && stage === 'egg') {
+        // Silt settled round the nest, held there; the fish is kept from smothering.
+        await page.evaluate(() => {
+          const w = window.__hw.app.world;
+          const t = w.stage.threats;
+          t.queue = ['silt'];
+          t.active = 'silt';
+          t.silt = { phase: 'settled', left: 1e4, level: 1 };
+          setInterval(() => (w.body.energy = 1), 50);
+        });
+      }
+      if (fryLook === 'night' && stage === 'fry') {
+        // Into the summer's lake days (past a first life's lesson), then hold the clock in the night.
+        await page.waitForFunction(() => {
+          const w = window.__hw.app.world;
+          if (w.status === 'dead' && w.canContinueWithSibling()) w.continueWithSibling('Sib');
+          w.body.energy = 1;
+          if (w.stage.phase === 'summer') return true;
+          window.__hw.step(120); // fast-forward the lesson and its time skip (slow presets play them at a few fps)
+          return false;
+        }, null, { timeout: 120000, polling: 100 });
+        await page.evaluate(() => {
+          const w = window.__hw.app.world;
+          setInterval(() => {
+            w.stage.clock = Math.floor(w.stage.clock) + 0.9;
+            w.stage.clockEnd = w.stage.clock + 5;
+            w.body.energy = 1;
+          }, 50);
+        });
+      }
+      if (Number.isFinite(oceanMarker) && oceanMarker > 0 && stage === 'ocean') {
+        // Resume the ocean at a later season, as a sibling would, and wait for its time skip to end.
+        await page.evaluate((marker) => {
+          const w = window.__hw.app.world;
+          w.progress.isJack = false;
+          w.progress.oceanYears = 3;
+          w.progress.adultSize = 1;
+          w.startStage(3, marker);
+        }, oceanMarker);
+        await page.waitForFunction(() => window.__hw.app.world.stage.phase === 'season', null, { timeout: 60000 });
       }
       if (weather) {
         await page.evaluate((wx) => {

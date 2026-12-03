@@ -37,6 +37,10 @@ interface AlevinState {
   height: number;
   exposure: number;
   drift: number;
+  /** The loosening line has been said for this bout of drift (said again after the drift has eased). */
+  looseSaid?: boolean;
+  /** Seconds before "Not yet" may be said again. */
+  earlyT?: number;
   ready: boolean;
   /** The flood: 'none' before it, a long warning, the flood itself, then over. */
   flood: FloodPhase;
@@ -355,14 +359,25 @@ export const eggStage: StageDef = {
     }
     if (rate > 0) s.drift += rate * dt;
     else s.drift = Math.max(0, s.drift - p.get('alevin.driftRecovery') * dt);
-    if (s.drift > 0.5) w.emitOnce('caption', 'egg.loosening');
+    // Early enough that turning round and sinking, as the line says, still saves the alevin.
+    const warnAt = p.get('alevin.looseWarnAt');
+    if (s.drift > warnAt && !s.looseSaid) {
+      s.looseSaid = true;
+      w.emit('caption', 'egg.loosening');
+    } else if (s.drift < warnAt * 0.4) s.looseSaid = false;
     if (s.drift >= 1) {
       w.die('scour');
       return;
     }
 
     // Rising before the yolk is used up leaves the alevin exposed to surges for longer.
-    if (!s.ready && s.height > 0.6) w.emitOnce('caption', 'egg.tooEarly');
+    // Said again now and then while the alevin stays up there (holding rise at the top does nothing until it is ready);
+    // never during the silt, whose line sends it to a high gap on purpose.
+    s.earlyT = (s.earlyT ?? 0) - dt;
+    if (!s.ready && s.height > 0.6 && th.active !== 'silt' && s.earlyT <= 0) {
+      s.earlyT = p.get('alevin.tooEarlyGap');
+      w.emit('caption', 'egg.tooEarly');
+    }
 
     // Not while a flood is coming or under way: the guide would be sending the fish up into it.
     if (!s.ready && !flooding && th.active === null && th.queue.length === 0 && w.progress.yolk <= p.get('alevin.readyYolk')) {

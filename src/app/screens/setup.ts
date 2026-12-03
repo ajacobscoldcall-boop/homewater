@@ -9,7 +9,7 @@ import type { RiverMode } from '../../sim/riverChange';
 import { TRAIT_IDS, type Habitat, type Sex, type TraitValues } from '../../sim/types';
 import { readSave } from '../../save/save';
 import { h } from '../../ui/dom';
-import { caption, sexSymbol } from '../../ui/text';
+import { caption, sexSymbol, siblingWords } from '../../ui/text';
 import type { App } from '../App';
 import { showNaming } from './naming';
 import { showScreen } from './screen';
@@ -79,31 +79,31 @@ export function showSetup(app: App): void {
               h('p', { class: 'muted small' }, 'You can change this at any time in Settings, under Content.'),
             )
           : null,
-        h('div', { class: 'grid3' }, choice('quick', 'Quick start', 'A typical young sockeye.'), choice('custom', 'Custom', 'Set the starting traits yourself.'), choice('jack', 'Start as a jack', 'A male locked into early maturation: small, quick, a sneaker.')),
-        h('p', { class: 'label' }, 'Sex'),
-        h('div', { class: 'grid3' }, sexBtn('F'), sexBtn('M')),
+        h('div', { class: 'grid3', role: 'group', 'aria-label': 'How to start' }, choice('quick', 'Quick start', 'A typical young sockeye.'), choice('custom', 'Custom', 'Set the starting traits yourself.'), choice('jack', 'Start as a jack', 'A male locked into early maturation: small, quick, a sneaker.')),
+        h('p', { class: 'label', id: 'setup-sex' }, 'Sex'),
+        h('div', { class: 'grid3', role: 'group', 'aria-labelledby': 'setup-sex' }, sexBtn('F'), sexBtn('M')),
         sliders,
-        h('p', { class: 'label' }, 'Home spawning ground'),
+        h('p', { class: 'label', id: 'setup-home' }, 'Home spawning ground'),
         h(
           'div',
-          { class: 'grid3' },
+          { class: 'grid3', role: 'group', 'aria-labelledby': 'setup-home' },
           habBtn('creek', 'Small creek', 'Shallow, with bank cover. Jacks are commonest here, and bears catch fish most easily.'),
           habBtn('river', 'River', 'Deeper and faster. Larger, deeper-bodied fish, and bears catch fewer.'),
           habBtn('beach', 'Lake beach', 'Still water on a lake shore. The largest fish; little cover.'),
         ),
-        h('p', { class: 'label' }, 'River'),
+        h('p', { class: 'label', id: 'setup-river' }, 'River'),
         h(
           'div',
-          { class: 'grid3' },
+          { class: 'grid3', role: 'group', 'aria-labelledby': 'setup-river', 'aria-describedby': 'river-note' },
           riverBtn('healthy', 'Healthy river', 'A healthy Bristol Bay-type river. Recommended.'),
           riverBtn('changing', 'Changing river', 'Optional. The river changes as your line goes on.'),
         ),
         h('p', { class: 'muted small', id: 'river-note' }, caption('change.mode') ?? ''),
-        h('p', { class: 'label' }, 'Difficulty'),
-        h('div', { class: 'grid3' }, diffBtn('fieldGuide', 'Field guide', 'Forgiving. Five siblings per life. Recommended.'), diffBtn('wild', 'Wild', 'Harsher, closer to real odds. Three siblings.')),
+        h('p', { class: 'label', id: 'setup-difficulty' }, 'Difficulty'),
+        h('div', { class: 'grid3', role: 'group', 'aria-labelledby': 'setup-difficulty' }, diffBtn('fieldGuide', 'Field guide', `Forgiving. ${siblingWords(app.params.get('lineage.siblings.fieldGuide'))} per life. Recommended.`), diffBtn('wild', 'Wild', `Harsher, closer to real odds. ${siblingWords(app.params.get('lineage.siblings.wild'))}.`)),
         h(
           'div',
-          { class: 'row' },
+          { class: 'row sticky-actions' },
           h('button', { id: 'btn-setup-back', 'data-back': true, onclick: () => void readSave().then((s) => showTitle(app, s)) }, 'Back'),
           h(
             'button',

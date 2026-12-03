@@ -6,24 +6,24 @@ Homewater is an original lifecycle simulator that runs in your browser. You star
 
 **Play it here: [ajacobscoldcall-boop.github.io/homewater](https://ajacobscoldcall-boop.github.io/homewater/)**
 
-Best on a desktop or laptop with a keyboard, in Chrome, Edge or Firefox. A whole life takes about 8 to 10 minutes.
+Plays in a recent Chrome, Edge, Firefox or Safari, on a laptop or desktop (keyboard and mouse, or a gamepad), and on a tablet or a phone held sideways with on-screen touch controls. It needs WebGL 2 (graphics acceleration switched on). A first life takes about 20 minutes; later lives, as its offspring, are shorter.
 
-![Feeding in a krill swarm in the ocean years](docs/screenshots/03-ocean-krill.png)
+![A sockeye leaping the falls on its way home](docs/screenshots/06-falls.png)
 
-A short clip: [docs/media/homewater-clip.webm](docs/media/homewater-clip.webm)
+A short clip, egg to spawning grounds: [docs/media/homewater-clip.webm](docs/media/homewater-clip.webm)
 
 ## The six stages
 
-1. **Egg and alevin:** hatch in the gravel, face into the current, then swim up toward the light.
-2. **Fry in the lake:** a year in short scenes: hide in the weeds, feed at dusk, wait out the winter under the ice.
-3. **The smolt run:** leave the lake at night with your school, past char, diving birds and a seal.
-4. **Ocean years:** feed where the krill gather, and dodge orca, seals and salmon sharks.
-5. **The return:** follow the magnetic track to the coast, thread the nets, smell out your home river, and get past bears and anglers.
-6. **Spawning:** dig a redd, fight for a mate, or sneak in as a small "jack" male.
+1. **Egg and alevin:** hatch in the gravel, face into the current and keep your oxygen: crawl out of still water, keep still when a sculpin probes the stones, find a gap when silt settles, ride out the flood, then swim up toward the light.
+2. **Fry in the lake:** lake days from dawn to night. Feed when the plankton rises, keep deep and dark when Dolly Varden hunt and mergansers dive, wait out the winter under the ice, then choose: leave after one year, or stay a second.
+3. **The smolt run:** leave the lake at night with your school, past char, birds and seals, and wait in the brackish estuary at first light until your body is ready for salt water.
+4. **Ocean years:** a route through the seasons, along the coast, out over the shelf and into the open North Pacific. Each season, choose a rich patch of food where the hunters come, or a thin, safer one; orca, seals and salmon sharks are waiting.
+5. **The return:** follow the magnetic sense to the coast, thread the nets, smell out your home river, get past bears and anglers, leap the falls, then cross the nursery lake to the stream or beach you came from.
+6. **Spawning:** on crowded gravel: dig a redd and guard your eggs from char and gulls, fight for a female, or sneak in as a small "jack" male.
 
 ## Lineage and genetics
 
-Your fish carries heritable traits (size, run timing, years at sea, homing, body shape and more). Its offspring inherit them with some variation, so over the generations your bloodline changes, shaped by which fish survive and spawn.
+Your fish carries heritable traits (size, run timing, years at sea, homing, body shape and more). Its offspring inherit them with some variation, and every year favours different fish, so over the generations your bloodline changes, shaped by which fish survive and spawn. Your river has a run of its own that rises and falls with the years. An optional **changing river** mode brings warmer summers, silt, hatchery strays and more fishing across the generations.
 
 ## Controls
 
@@ -41,20 +41,23 @@ Your fish carries heritable traits (size, run timing, years at sea, homing, body
 | M | Sound on or off |
 | Esc | Pause (J opens the field journal) |
 
-The title screen also has **How to play** and **About** panels, and one **Settings** screen (gameplay aids, controls, readability, graphics, audio, content, play log).
+On a touch screen the game shows a stick and buttons instead. The title screen also has **How to play** and **About** panels, and one **Settings** screen: gameplay aids (including a **Documentary view** with subtler cues), controls, readability, graphics, audio (including having captions read aloud), content and the play log.
 
 ## Screenshots
 
 | | |
 |---|---|
-| ![Fry in the lake](docs/screenshots/01-fry.png) | ![The smolt run](docs/screenshots/02-smolt-run.png) |
-| ![The return](docs/screenshots/04-return.png) | ![Spawning](docs/screenshots/05-spawning.png) |
+| ![The title screen: spawners over the gravel of a creek](docs/screenshots/title.png) | ![An alevin among its brood-mates in the gravel](docs/screenshots/01-egg.png) |
+| ![A fry feeding in the lake at dusk](docs/screenshots/02-fry.png) | ![The smolt run at night with the school](docs/screenshots/03-smolt-run.png) |
+| ![The estuary at first light](docs/screenshots/04-estuary.png) | ![The ocean map during a time skip between seasons](docs/screenshots/05-ocean-map.png) |
+| ![An orca passing in the ocean years](docs/screenshots/05-ocean.png) | ![Crossing the nursery lake toward home](docs/screenshots/07-lake.png) |
+| ![The crowded spawning grounds](docs/screenshots/08-spawning.png) | ![Leaping the falls](docs/screenshots/06-falls.png) |
 
 More views of every fish and animal model are in [docs/gallery](docs/gallery/).
 
 ## The science
 
-The biology follows published research on sockeye salmon; see the Sources section of [docs/DESIGN.md](docs/DESIGN.md). Some numbers are simplified or tuned so the game plays well.
+The biology follows published research on sockeye salmon; see the Sources section of [docs/DESIGN.md](docs/DESIGN.md). Some numbers are simplified or tuned so the game plays well, and the in-game field journal says which: each entry notes how true it is, and its Sources page lists the research.
 
 **Content warning:** the game shows predation, deaths from fishing, and decay. The game asks before the first life whether to show it plainly or cut away before the worst of it (Settings, Content changes it later).
 

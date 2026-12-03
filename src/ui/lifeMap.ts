@@ -250,7 +250,7 @@ export function layoutLifeMap(m: MapInput): MapLayout {
     { id: 'falls', label: 'The falls', at: FALLS, labelAt: L(FALLS.x - 12, FALLS.y + 4), anchor: 'end', sub: [] },
     { id: 'rapids', label: 'Rapids', at: RAPIDS, labelAt: L(RAPIDS.x - 12, RAPIDS.y + 4), anchor: 'end', sub: [] },
     { id: 'mouth', label: 'Estuary', at: MOUTH, labelAt: L(MOUTH.x - 12, MOUTH.y + 2), anchor: 'end', sub: [{ text: `spring, year ${1 + lake}: to sea`, kind: 'year' }] },
-    { id: 'nets', label: 'Coast and nets', at: NETS, labelAt: L(NETS.x + 12, NETS.y + 16), anchor: 'start', sub: [{ text: `summer, year ${1 + lake + sea}${seaKnown ? '' : '?'}: home`, kind: 'year' }] },
+    { id: 'nets', label: 'Coast and nets', at: NETS, labelAt: L(NETS.x + 12, NETS.y + 16), anchor: 'start', sub: [{ text: seaKnown ? `summer, year ${1 + lake + sea}: home` : `summer, year ${1 + lake + sea} or ${2 + lake + sea}: home`, kind: 'year' }] },
     { id: 'sea', label: 'Open sea', at: P(SEA.cx, SEA.cy - SEA.ry), labelAt: L(SEA.cx, SEA.cy - SEA.ry - 34), anchor: 'middle', sub: [] },
   ];
   const stop = (id: StopId) => stops.find((x) => x.id === id)!;
@@ -322,7 +322,7 @@ export function layoutLifeMap(m: MapInput): MapLayout {
   // A label inside the top of each ring at sea.
   const years: YearLabel[] = Array.from({ length: sea }, (_, k) => {
     const l = lap(k);
-    return { at: P(l.cx, l.cy - l.ry + 17), text: `sea year ${k + 1}${seaKnown ? '' : '?'}` };
+    return { at: P(l.cx, l.cy - l.ry + 17), text: `sea year ${k + 1}${seaKnown || k === 0 ? '' : '?'}` };
   });
 
   // The timeline under the map: gravel (a winter), lake years, sea years, the summer home.
@@ -393,6 +393,8 @@ export const DEATH_LABEL: Record<DeathCause, string> = {
   gull: 'a gull',
   prespawn: 'died before spawning',
   sculpin: 'a sculpin',
+  stranded: 'stranded',
+  intake: 'the intake',
 };
 
 // ---------- Inputs ----------

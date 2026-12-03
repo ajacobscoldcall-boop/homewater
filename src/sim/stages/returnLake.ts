@@ -27,6 +27,7 @@
  * Pure simulation, read by the renderer and bots through `lakeView()`.
  * Every number is a param (`return.lake.*`).
  */
+import { say } from './returnSay';
 import { yearEffects } from '../genetics';
 import { worldClarity } from '../imprint';
 import { depthOf } from '../swim';
@@ -75,6 +76,9 @@ export interface LakeState {
   strayTimer: number;
   /** Seconds since the fish last had home scent around it (for the "lost it" caption). */
   lost: number;
+  /** Seconds the fish has held still in cool water while waiting, and 0..1 how far time has sped up (pacing stream). */
+  still?: number;
+  rest?: number;
 }
 
 interface Host {
@@ -283,6 +287,25 @@ export function ripenTime(w: World): number {
   return w.p.get('return.lake.ripenTime') * (w.firstLife ? 1 : w.p.get('return.lake.ripenLater'));
 }
 
+/**
+ * The wait, sped up (pacing stream, a game device): once the fish has held still for
+ * `return.lake.restAfter` seconds deep in the lake's cool water (`restDepth` below the
+ * surface, under a warm year's top layer), the colours come on `restRipen` times as fast,
+ * easing in and out over `restEase` seconds. The ripening rule is unchanged: it is time
+ * that passes faster, shown by the renderer as a gentle fast-forward. Returns the rate.
+ */
+function restRate(w: World, s: LakeState, dt: number): number {
+  const p = w.p;
+  const b = w.body;
+  const speed = Math.hypot(b.vel.x, b.vel.y, b.vel.z);
+  const deep = w.arena.surfaceY - b.pos.y >= p.get('return.lake.restDepth');
+  const still = s.ripe < 1 && inLake(s.layout, b.pos.x) && deep && speed < p.get('return.lake.restSpeed');
+  s.still = still ? (s.still ?? 0) + dt : 0;
+  const target = s.still >= p.get('return.lake.restAfter') ? 1 : 0;
+  s.rest = (s.rest ?? 0) + (target - (s.rest ?? 0)) * Math.min(1, dt / Math.max(0.01, p.get('return.lake.restEase')));
+  return 1 + (p.get('return.lake.restRipen') - 1) * s.rest;
+}
+
 /** In the lake (past the river's end)? */
 export const inLake = (lay: LakeLayout, x: number) => x > lay.start;
 
@@ -298,11 +321,12 @@ export function stepLake(w: World, dt: number): boolean {
     w.setCheckpoint(3);
     w.emit('caption', lay.beach ? 'return.lake.enterBeach' : 'return.lake.enter');
     w.emit('caption', 'return.lake.wait');
+    w.emitOnce('caption', 'return.lake.rest');
     if (yearEffects(p, w.fish, w.conditions).temperature > 1.05 || w.conditions.flow < 0.9) w.emitOnce('caption', 'return.lake.warm');
   }
   if (s.entered) {
     const before = s.ripe;
-    s.ripe = Math.min(1, s.ripe + dt / Math.max(1, ripenTime(w)));
+    s.ripe = Math.min(1, s.ripe + (dt * restRate(w, s, dt)) / Math.max(1, ripenTime(w)));
     if (before < 1 && s.ripe >= 1) w.emit('caption', 'return.lake.ready');
   }
   stepLakeScent(w, s, dt);
@@ -312,16 +336,29 @@ export function stepLake(w: World, dt: number): boolean {
   }
   if (!inLake(lay, fish.x)) return false;
 
+  // Each wrong site, and each early visit home, says so as the fish gets there (not only the first time: instruction audit).
+  const gap = p.get('return.sayAgainGap');
+  let wrongInflow = false;
+  let wrongBeach = false;
+  let early = false;
+  let arrived = false;
   for (const q of lay.sites) {
     if (!atSite(w, lay, q, fish)) continue;
     if (!q.home) {
-      w.emitOnce('caption', q.kind === 'inflow' ? 'return.lake.wrongInflow' : 'return.lake.wrongBeach');
+      if (q.kind === 'inflow') wrongInflow = true;
+      else wrongBeach = true;
       continue;
     }
     if (s.ripe < 1) {
-      w.emitOnce('caption', 'return.lake.notReady');
+      early = true;
       continue;
     }
+    arrived = true;
+  }
+  say(w, 'return.lake.wrongInflow', wrongInflow, gap);
+  say(w, 'return.lake.wrongBeach', wrongBeach, gap);
+  say(w, 'return.lake.notReady', early, gap);
+  if (arrived) {
     w.emit('caption', lay.beach ? 'return.arriveBeach' : 'return.arrive');
     w.completeStage();
     return true;
@@ -353,7 +390,7 @@ function stepLakeScent(w: World, s: LakeState, dt: number): void {
       }
     }
     s.lost = near.d < width * (1 + blur) ? 0 : s.lost + dt;
-    if (s.entered && s.lost > 4) w.emitOnce('caption', 'return.lake.lostScent');
+    say(w, 'return.lake.lostScent', s.entered && s.lost > 4, p.get('return.sayAgainGap'));
 
     // Each other site's own smell, near its shore: further out and stronger for an unclear fish.
     s.strayTimer -= dt;
@@ -449,17 +486,28 @@ export function lakeMigrant(w: World, m: Entity, dt: number): boolean {
   const q = lay.sites[m.id % lay.sites.length]!;
   const goal = q.kind === 'inflow' ? v3(lay.end + lay.inflowLen * 0.6, -1.4, q.z) : v3(q.x + ((m.id % 5) - 2) * 2, -1.2, q.z);
   const water = siteWater(q);
+  // Pacing stream: each waits in the deep, cool water off its site, milling, while its colours come on with the player's,
+  // and goes in once they have come far enough (its own share, `return.lake.millUntil` plus a spread by id).
+  const until = w.p.get('return.lake.millUntil') + (1 - w.p.get('return.lake.millUntil')) * ((m.id * 0.618) % 1);
+  const milling = s.ripe < until;
   const far = distXZ(m.pos, water) > 6;
-  const t = far ? v3(water.x, -4.5 - (m.id % 3), water.z) : goal;
+  let t = far ? v3(water.x, -4.5 - (m.id % 3), water.z) : goal;
+  if (milling) {
+    const off = w.p.get('return.lake.millOffset');
+    const c = q.kind === 'inflow' ? v3(q.x - 6 - off, 0, q.z) : v3(q.x, 0, q.z - q.side * (4 + off));
+    const a = w.stageTime * 0.22 * (m.id % 2 ? 1 : -1) + m.id * 2.1;
+    const r = 2.5 + 3 * ((m.id * 0.37) % 1);
+    t = v3(c.x + Math.cos(a) * r, -5 - (m.id % 3) * 0.8, c.z + Math.sin(a) * r);
+  }
   const dx = t.x - m.pos.x;
   const dy = t.y - m.pos.y;
   const dz = t.z - m.pos.z;
   const d = Math.hypot(dx, dy, dz);
-  if (!far && d < 1.5) {
+  if (!milling && !far && d < 1.5) {
     m.alive = false;
     return true;
   }
-  const sp = w.p.get('return.migrantSpeed') * 0.75 * (m.value ?? 1);
+  const sp = w.p.get('return.migrantSpeed') * (milling ? 0.35 : 0.75) * (m.value ?? 1);
   const k = d > 1e-6 ? Math.min(sp, d) / d : 0;
   const a = Math.min(1, 1.5 * dt);
   m.vel.x += (dx * k - m.vel.x) * a;
@@ -508,12 +556,14 @@ export interface LakeView {
   ripeLeft: number;
   /** True while the fish is in the lake (or up one of its streams). */
   inside: boolean;
+  /** 0..1: how far the wait has sped up while the fish rests deep and still (pacing stream). */
+  rest: number;
 }
 
 export function lakeView(w: World): LakeView | null {
   const s = lakeState(w);
   if (!s) return null;
-  return { layout: s.layout, entered: s.entered, ripe: s.ripe, ripeLeft: (1 - s.ripe) * ripenTime(w), inside: inLake(s.layout, w.body.pos.x) };
+  return { layout: s.layout, entered: s.entered, ripe: s.ripe, ripeLeft: (1 - s.ripe) * ripenTime(w), inside: inLake(s.layout, w.body.pos.x), rest: s.rest ?? 0 };
 }
 
 /** Which way a lake bear faces the water along z (+1: it stands on the + side). Null for river bears. */

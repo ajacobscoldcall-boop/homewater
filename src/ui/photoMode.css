@@ -29,3 +29,12 @@ body.photo-mode #view:active { cursor: grabbing; }
 #photo-hint { position: absolute; left: 16px; bottom: 16px; font-family: var(--f-mono); font-size: 12px; line-height: 1.6; color: var(--fg); background: rgba(8, 26, 30, 0.6); padding: 8px 12px; border-radius: 4px; text-shadow: 0 1px 2px #000; transition: opacity 0.8s; max-width: calc(100% - 32px); }
 #photo-hint.fade { opacity: 0; }
 #photo-mark { position: absolute; font-family: var(--f-display); font-weight: 600; color: #e6efec; text-shadow: 0 0 6px rgba(0, 0, 0, 0.6); letter-spacing: -0.01em; line-height: 1; }
+
+/* Touch (src/ui/photoMode.ts): a round capture button, Options and Leave within reach of the right thumb. */
+#photo-touch { pointer-events: auto; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+#photo-touch button { min-height: 48px; min-width: 64px; font-size: 14px; background: rgba(10, 32, 38, 0.75); }
+#photo-touch #photo-touch-capture { width: 76px; height: 76px; min-width: 0; border-radius: 50%; padding: 0; border: 4px solid rgba(230, 239, 236, 0.9); background: rgba(230, 239, 236, 0.25); box-shadow: inset 0 0 0 6px rgba(10, 32, 38, 0.6); }
+#photo-touch #photo-touch-capture:active { background: rgba(230, 239, 236, 0.6); }
+:root[data-touch='on'] #photo-panel { right: 112px; }
+:root[data-touch='on'] #photo-panel button { min-height: 40px; }
+:root[data-touch='on'] #photo-hint { bottom: auto; top: 16px; }

@@ -34,9 +34,13 @@ test('play log: off by default, records a life when on, exports a file', async (
   await page.click('#btn-accept-name');
   await page.click('#btn-play');
   const before = requests.length;
-  // An alevin that never reacts dies; a sibling carries on and finishes the egg stage.
-  await page.evaluate(() => window.__hw?.step(60 * 90));
-  await expect(page.locator('#screen')).toContainText('A sibling carries on');
+  // An alevin that never reacts dies; a sibling carries on and finishes the egg stage. A first life's egg stage runs
+  // about two minutes and its threats come in turn (90 s was not always enough), so step until it dies, as life.spec does.
+  await page.evaluate(() => {
+    for (let i = 0; i < 60 * 240 && window.__hw?.state()?.status === 'playing'; i += 600) window.__hw?.step(600);
+  });
+  // The death beat plays in wall time: allow for a loaded machine (it timed out at 5 s with two workers).
+  await expect(page.locator('#screen')).toContainText('A sibling carries on', { timeout: 30_000 });
   await page.click('#btn-accept-name');
   await page.click('#btn-play');
   await page.evaluate(() => window.__hw?.step(120));

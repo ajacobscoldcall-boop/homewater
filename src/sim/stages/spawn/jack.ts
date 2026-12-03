@@ -8,7 +8,7 @@ import { dist, distXZ, norm, scale, sub, v3 } from '../../vec';
 import type { World } from '../../world';
 import { stepBears } from './bears';
 import { endLife, seasonOver } from './result';
-import { rivalSize, st, stepRivals } from './shared';
+import { hint, inChargeReach, rivalSize, st, stepRivals } from './shared';
 import { crowdOf, crowdOpening, crowdRel, rivalFromCrowd } from './crowd';
 
 /**
@@ -48,7 +48,10 @@ export function stepCover(w: World, intent: Intent, dt: number): boolean {
   // The player claims a free spot by settling into it.
   const mine = s.owners.indexOf(0);
   if (mine < 0) {
-    const i = s.spots.findIndex((sp) => distXZ(sp, fish) < 1.3);
+    let i = s.spots.findIndex((sp) => distXZ(sp, fish) < 1.3);
+    // A fresh burst at the jack holding a spot charges him there, even from a length or two off it.
+    if (i < 0 && ((intent.burst && !latch) || intent.actionPressed))
+      i = s.owners.findIndex((o) => o > 0 && w.entities.some((e) => e.id === o && e.alive && inChargeReach(w, e)));
     if (i >= 0) {
       const owner = s.owners[i];
       // A spot whose jack is gone is free.
@@ -61,6 +64,13 @@ export function stepCover(w: World, intent: Intent, dt: number): boolean {
           if (holder && w.rng.chance(p.get('spawn.jackSpotWin'))) {
             holder.state = 'seek';
             s.owners[i] = 0;
+            // He takes the spot he charged into, and stops there instead of dashing on past it.
+            const sp = s.spots[i];
+            if (sp) {
+              w.body.pos.x = sp.x;
+              w.body.pos.z = sp.z;
+            }
+            w.body.vel = v3(0, 0, 0);
             w.emit('caption', 'spawn.jackSpotWon');
           } else s.chargeWait = p.get('spawn.jackSpotRetry');
         }
@@ -71,6 +81,7 @@ export function stepCover(w: World, intent: Intent, dt: number): boolean {
     if (spot && distXZ(spot, fish) > 1.8) s.owners[mine] = -1;
   }
   // AI jacks look for a spot; with too few spots, they contest the player's.
+  let contested = false;
   for (const j of w.live('jackAI')) {
     const held = s.owners.indexOf(j.id);
     if (held >= 0) {
@@ -89,7 +100,9 @@ export function stepCover(w: World, intent: Intent, dt: number): boolean {
         if (distXZ(goal, j.pos) < 1.2) {
           if (free >= 0) s.owners[free] = j.id;
           else {
-            s.contest += dt;
+            // One contest clock for the player's spot, however many jacks press at it (it used to run once per jack).
+            if (!contested) s.contest += dt;
+            contested = true;
             if (s.contest > p.get('spawn.jackContestTime')) {
               s.owners[goalIdx] = j.id;
               s.contest = 0;
@@ -104,6 +117,8 @@ export function stepCover(w: World, intent: Intent, dt: number): boolean {
     j.pos.z = Math.max(-7.5, Math.min(7.8, j.pos.z + j.vel.z * dt));
     if (j.vel.x || j.vel.z) j.yaw = Math.atan2(j.vel.z, j.vel.x);
   }
+  // Nobody pressing at the player's spot: the contest starts afresh next time.
+  if (!contested) s.contest = 0;
   return s.owners.includes(0);
 }
 
@@ -184,6 +199,7 @@ export function stepJack(w: World, intent: Intent, dt: number, spent: boolean): 
     j.vel = scale(norm(sub(female.pos, j.pos)), p.get('spawn.jackAISpeed'));
     if (t < s.windowUntil && dist(j.pos, female.pos) < 1.2) {
       s.windowUntil = t;
+      s.dartT = 0;
       s.jacksBeat += 1;
       w.emit('caption', 'spawn.jackBeaten');
     }
@@ -193,8 +209,28 @@ export function stepJack(w: World, intent: Intent, dt: number, spent: boolean): 
   stepBears(w, dt, hidden);
   if (w.status !== 'playing') return;
   // The opening is beside the female the males fight over: the player's own, or a crowd pair's nearby.
-  const target = crowdOpening(w) ?? female;
-  if (t < s.windowUntil && target && intent.actionPressed && dist(fish, target.pos) < 2.4) {
+  const opening = crowdOpening(w) ?? (t < s.windowUntil ? female : undefined);
+  // Dart in (E): pressed in an opening within reach, the jack shoots toward her; a dart begun in the opening still counts when it arrives.
+  if (intent.actionPressed && !(s.dartT && s.dartT > 0)) {
+    if (opening && dist(fish, opening.pos) < p.get('spawn.jackDartReach')) {
+      s.dartT = p.get('spawn.jackDartTime');
+      s.dartTo = opening === female ? 0 : opening.id;
+    } else if (opening) hint(w, 'spawn.noDart.far');
+    else hint(w, 'spawn.noDart.wait');
+  }
+  const darting = !!s.dartT && s.dartT > 0;
+  const target = darting ? (s.dartTo ? w.entities.find((e) => e.id === s.dartTo && e.alive) : female) : opening;
+  if (darting) {
+    s.dartT = Math.max(0, (s.dartT ?? 0) - dt);
+    if (target) {
+      const d = norm(v3(target.pos.x - fish.x, 0, target.pos.z - fish.z));
+      const speed = p.get('spawn.jackDartSpeed');
+      w.body.yaw = Math.atan2(d.z, d.x);
+      w.body.vel = v3(d.x * speed, w.body.vel.y, d.z * speed);
+    }
+  }
+  if (target && (darting || (t < s.windowUntil && intent.actionPressed)) && dist(fish, target.pos) < 2.4 && (darting ? true : t < s.windowUntil)) {
+    s.dartT = 0;
     s.sneaks += 1;
     s.share = Math.min(p.get('spawn.jackShareMax'), s.share + jackSneakShare(p, s.jackFraction));
     s.windowUntil = t;

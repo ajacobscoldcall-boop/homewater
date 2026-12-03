@@ -64,6 +64,7 @@ const REAL: Record<string, [number, number]> = {
   lure: [0.04, 0.12],
   netFloat: [0.08, 0.18],
   gull: [1.2, 1.5],
+  gullSea: [1.2, 1.5],
   eagle: [1.8, 2.3],
   bear: [1.5, 2.8],
 };

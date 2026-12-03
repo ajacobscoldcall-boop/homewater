@@ -44,6 +44,7 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'return.noLeap.slow',
   'return.noLeap.heading',
   'return.noLeap.tired',
+  'return.noLeap.burst',
   'return.lowFat',
   'return.heatStress',
   'return.heatTollHigh',
@@ -66,9 +67,25 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'spawn.superimposed',
   'spawn.jackSpotTaken',
   'spawn.needGravel',
+  'spawn.tooFast',
+  'spawn.noDig.away',
+  'spawn.noBury.away',
+  'spawn.noCharge.far',
+  'spawn.noDart.wait',
+  'spawn.noDart.far',
   'spawn.charEggs',
   'spawn.gullEggs',
   'spawn.crowdOpening',
+  'dry.drawComing',
+  'dry.drawAgain',
+  'dry.stranded',
+  'dry.strandedAgain',
+  // Back in the water: said at once, not after the lines about being stranded (Running dry bug hunt).
+  'dry.freed',
+  'dry.closed',
+  'dry.intake',
+  'dry.screen',
+  'dry.warm',
 ];
 
 /** Lines that tell the player what to do (guide-critical). They come before science lines. */
@@ -104,9 +121,9 @@ export const GUIDE_CAPTIONS: readonly string[] = [
   'return.practice',
   'return.practiceMiss',
   'return.falls',
-  'return.leapFail',
   'return.sideChannel',
   'return.lake.wait',
+  'return.lake.rest',
   'return.lake.warm',
   'return.lake.coolDeep',
   'return.lake.ready',
@@ -127,7 +144,29 @@ export const GUIDE_CAPTIONS: readonly string[] = [
   'return.heatToll',
   'spawn.heatToll',
   'spawn.heatTollHigh',
+  'dry.guide.pools',
+  'dry.guide.move',
+  'dry.guide.intake',
+  'dry.easing',
+  'dry.easingAgain',
+  'dry.seep',
 ];
+
+/**
+ * A line that makes others untrue: when it is queued, those still waiting are dropped and one on screen is cut,
+ * so "Stranded!" never shows after "Back in deep enough water" (Running dry bug hunt).
+ */
+export const SUPERSEDES: Readonly<Record<string, readonly string[]>> = {
+  'dry.freed': ['dry.stranded', 'dry.strandedAgain'],
+  'dry.stranded': ['dry.freed'],
+  'dry.strandedAgain': ['dry.freed'],
+  'dry.easing': ['dry.closed'],
+  'dry.easingAgain': ['dry.closed'],
+  'dry.drawComing': ['dry.easing', 'dry.easingAgain', 'dry.guide.move'],
+  'dry.drawAgain': ['dry.easing', 'dry.easingAgain', 'dry.guide.move'],
+  // At the screen: "pulling toward its screen" is out of date, "Pressed against the screen!" goes up at once.
+  'dry.screen': ['dry.intake'],
+};
 
 /**
  * Long lines and the short line shown on screen in their place. The short
@@ -155,6 +194,7 @@ export const SHORT_CAPTIONS: Readonly<Record<string, string>> = Object.fromEntri
     'fry.decide',
     'smolt.intro',
     'smolt.char',
+    'smolt.merganser',
     'smolt.nearMiss',
     'smolt.salt',
     'estuary.enter',
@@ -162,6 +202,7 @@ export const SHORT_CAPTIONS: Readonly<Record<string, string>> = Object.fromEntri
     'estuary.saltStress',
     'ocean.intro',
     'ocean.orca',
+    'ocean.seal',
     'ocean.revealJack',
     'ocean.yearsAtSea',
     'ocean.crowded',
@@ -181,7 +222,6 @@ export const SHORT_CAPTIONS: Readonly<Record<string, string>> = Object.fromEntri
     'return.rapids',
     'return.falls',
     'return.firstLeap',
-    'return.leapFail',
     'return.sideChannel',
     'return.lipBear',
     'return.lake.wait',

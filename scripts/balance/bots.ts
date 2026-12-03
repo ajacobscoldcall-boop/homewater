@@ -636,7 +636,8 @@ export class Bot {
       mm.season = v.index;
       mm.bold = this.rng.chance(s.oceanBold);
     }
-    const hunting = w.live('seal').length + w.live('orca').length + w.live('shark').length > 0;
+    // A hunter's pass at the edge of sight (oceanLife.ts) is not a hunt.
+    const hunting = [...w.live('seal'), ...w.live('orca'), ...w.live('shark')].some((e) => e.state !== 'pass');
     const richShallow = v?.season ? huntsShallow(w.p, v.season) : true;
     const wantShallow = mm.bold && !(s.oceanWary && hunting) ? richShallow : !richShallow;
     const patch = v?.patches.find((pa) => pa.shallow === wantShallow);
@@ -680,6 +681,7 @@ export class Bot {
       stuckAt?: number;
       forkSide?: number;
       forkTried?: boolean;
+      navAt?: number;
       forkBack?: boolean;
       ignoreNet?: Record<number, boolean>;
       evading?: number;
@@ -838,6 +840,10 @@ export class Bot {
     // In a river. Is it home? No scent for a while, or a dead end, means back out.
     if (scents.length) m.noScentSince = undefined;
     else m.noScentSince ??= now;
+    // Progress is only timed while this code runs: after a detour (waiting out a bear, cooling off)
+    // the old timer is stale and would read as being stuck at a wall.
+    if (m.navAt === undefined || now - m.navAt > 0.5) m.stuckX = undefined;
+    m.navAt = now;
     if (m.stuckX === undefined || fish.x > m.stuckX + 0.5) {
       m.stuckX = fish.x;
       m.stuckAt = now;
@@ -862,8 +868,15 @@ export class Bot {
         m.forkSide = side;
       }
     }
-    if (!beforeFork && fish.x > L.fork + 4 && (stuck || now - (m.noScentSince ?? now) > 3) && !m.forkBack) {
+    // After one dead end, a player has seen the wall: the other branch is home, faint scent or not,
+    // so only a real wall (stuck) turns it back again. Without this, novices ping-ponged at the fork.
+    // A stop near the fork is often the bot waiting for a bear, not a wall: once a branch has been
+    // tried, only a stop deep in the branch (where the dead end's wall is) counts.
+    const lost = !m.forkTried && now - (m.noScentSince ?? now) > 3;
+    const walled = stuck && (!m.forkTried || fish.x > L.fork + 20);
+    if (!beforeFork && fish.x > L.fork + 4 && (walled || lost) && !m.forkBack) {
       m.forkBack = true;
+      m.forkTried = true;
       m.forkSide = -side;
       side = -side;
     }

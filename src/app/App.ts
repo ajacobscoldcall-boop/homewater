@@ -18,12 +18,13 @@ import { foundFromStray, foundLineage, siblingsFor, type FoundOptions, type Life
 import { Params, type Difficulty, type ParamFile } from '../sim/params';
 import type { FishIdentity, SimEvent, StageId } from '../sim/types';
 import { World } from '../sim/world';
+import { challengeSetup, type ChallengeId } from '../sim/challenges';
 import { addToArchive, clearSave, readSave, requestPersistence, writeSave, type LifeSave, type SaveFile } from '../save/save';
 import { $ } from '../ui/dom';
 // Menus: arrow keys / D-pad move focus, Enter / A choose, Esc / B go back one level (src/ui/menuNav.ts).
 import { MenuNav } from '../ui/menuNav';
 import { hasRecording, loadNarration, onSpeaking, recordingUrl } from '../ui/narration';
-import { caption } from '../ui/text';
+import { caption, narrationText } from '../ui/text';
 // Field journal and guided first life: see the section of the same name below.
 import { FieldJournal } from '../ui/journal';
 import { applyAccess, gameSpeed } from '../ui/accessibility';
@@ -43,7 +44,12 @@ import { PlayHud } from './screens/play';
 import { hideScreen } from './screens/screen';
 import { showStageCard } from './screens/stageCard';
 import { showTitle } from './screens/title';
+import { CHALLENGE_ENTRY, onChallengeEnd } from './screens/challenge';
 import { weatherSound } from './weatherSound';
+import { TitleView } from './titleView';
+// Touch and tablets: on-screen controls (src/ui/touchControls.ts), touch detection and Auto's start on phones (src/input/touchMode.ts).
+import { TouchControls } from '../ui/touchControls';
+import { autoStartLevel, readDevice, refreshTouchMode, touchActive, watchForTouch } from '../input/touchMode';
 
 const FILE = paramFile as ParamFile;
 
@@ -89,16 +95,20 @@ export class App {
     // Quality first: the WebGL context's antialiasing is fixed when it is made.
     // ?quality=low|medium|high|auto overrides the saved setting for this load (review screenshots).
     const urlQuality = new URLSearchParams(location.search).get(QUALITY_URL_PARAM);
-    this.graphics = new Graphics(isQualitySetting(urlQuality) ? urlQuality : this.settings.quality, detectSoftwareGL() ? 'low' : 'high');
+    this.graphics = new Graphics(isQualitySetting(urlQuality) ? urlQuality : this.settings.quality, autoStartLevel(readDevice(), detectSoftwareGL()));
     this.renderer = new Renderer(canvas);
     this.renderer.applyQuality(quality, false);
+    this.titleView = new TitleView(this.renderer);
     this.graphics.onChange = (q, change) => {
       this.renderer.applyQuality(q, change.rebuild);
+      this.titleView.backdrop.invalidate();
       refreshGraphicsControls(this.graphics);
     };
     this.input = new Input(canvas);
     this.photo = new PhotoMode({ renderer: this.renderer, stageId: () => this.world?.stageId ?? 'photo', leave: () => this.closePhoto() });
     this.input.onKey = (code) => this.onKey(code);
+    watchForTouch();
+    this.touchUi = new TouchControls(this.input, $('app'));
     this.menuNav = new MenuNav($('screen'), () => this.mode === 'menu' || this.mode === 'paused');
     this.menuNav.onBack = () => this.menuBack();
     this.renderer.gore.mode = this.settings.gore;
@@ -113,6 +123,20 @@ export class App {
     });
     this.messages.guided = () => !!this.world && this.guided(this.world);
     window.addEventListener('resize', () => this.resize());
+    // Leaving the tab, or turning a phone upright (the rotate overlay covers the game), pauses play.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.pauseIfPlaying();
+      // A hidden tab gets no frames, so nothing stops speech or sound there: do it now (bug hunt 6).
+      if (document.hidden) this.messages.stopSpeech();
+      this.audio.setHidden(document.hidden);
+    });
+    try {
+      matchMedia('(orientation: portrait) and (max-width: 600px)').addEventListener('change', (e) => {
+        if (e.matches && touchActive()) this.pauseIfPlaying();
+      });
+    } catch {
+      // No media query events: the overlay still shows; Pause is still there.
+    }
     // Browsers only allow sound after a user gesture: start it on the first one.
     const unlock = () => this.audio.unlock();
     document.addEventListener('pointerdown', unlock, true);
@@ -125,7 +149,11 @@ export class App {
   }
 
   private wasLocked = false;
+  /** The living backdrop behind the title (titleView.ts). */
+  readonly titleView: TitleView;
   readonly menuNav: MenuNav;
+  /** On-screen touch controls, shown only in play with touch on. */
+  readonly touchUi: TouchControls;
   /** Photo mode's panel and controls; the mode it was opened from comes back on leaving. */
   readonly photo: PhotoMode;
   private photoFrom: 'playing' | 'paused' = 'playing';
@@ -167,17 +195,22 @@ export class App {
     }
     this.messages.frame(frameDt * 1000, !!w && this.mode === 'playing' && w.status === 'playing');
     if (this.mode === 'photo') this.photo.frame(frameDt);
-    if (w) {
+    // The title's backdrop, or the game's world behind cards, menus and play.
+    const backdrop = this.titleView.frame(this, now, frameDt);
+    if (w && !backdrop) {
       this.renderer.cinematics.running = this.mode === 'playing'; // cinematic shots hold while paused
       this.renderer.render(w, frameDt);
       this.playHud.feelHits(this, w);
       this.playHud.update(this, w, frameDt);
-    }
+    } else this.playHud.clear();
     this.audio.update(frameDt, w, this.audioPhase());
     // Rain and wind for the sound (a stub for the sound work; weatherSound.ts).
     if (w) weatherSound(this.audio, this.renderer.weather);
     // Paused: the scene dims and captions, toasts and the guide hide behind the menu (styles.css).
     document.body.classList.toggle('paused', this.mode === 'paused');
+    refreshTouchMode();
+    // A challenge has nothing to act on: no Act button.
+    this.touchUi.frame(!!w && this.mode === 'playing' && w.status === 'playing' && !this.ending && touchActive(), w?.challenge ? null : (w?.stageId ?? null), this.hudDetailed);
     if (this.debug) this.debugPanel.update();
     requestAnimationFrame((t) => this.frame(t));
   }
@@ -197,13 +230,19 @@ export class App {
     this.renderer.gore.onEvents(events, this.world);
     this.renderer.cinematics.onEvents(events, this.world);
     this.journalAndGuideEvents(events);
-    this.playLog.observe(this.world, events, this.renderer.gore.tracker.hits);
+    // Challenges are played outside the lineage: not in the play log either.
+    if (!this.world?.challenge) this.playLog.observe(this.world, events, this.renderer.gore.tracker.hits);
+    // A challenge that has just ended says its last line on the result screen (screens/challenge.ts): shown and read
+    // as a caption too, it was read aloud, cut and read again from the start (Running dry bug hunt).
+    const challengeOver = !!this.world?.challenge && this.world.status !== 'playing';
     for (const ev of events) {
       if (ev.type === 'caption' || ev.type === 'reveal' || ev.type === 'spawned') {
-        if (ev.key) {
+        if (ev.key && !challengeOver) {
           if (ev.key === 'fry.leave' || ev.key === 'fry.leaveSecond') this.lakeYears = ev.key === 'fry.leave' ? 1 : 2;
           this.messages.caption(ev.key, ev.vars);
           this.lastCaption = caption(screenId(ev.key), ev.vars);
+          this.lastSaid = narrationText(screenId(ev.key), ev.vars);
+          this.lastSaidKey = { id: screenId(ev.key), vars: ev.vars ?? {} };
         }
       } else if (ev.type === 'warning') {
         this.messages.flash(ev.key === 'opening' ? 'opening' : 'on');
@@ -216,6 +255,9 @@ export class App {
 
   private lastHandledStatus = '';
   private lastCaption: string | null = null;
+  /** The same line as read aloud (no key names), for the stage card to speak (bug hunt 5). */
+  private lastSaid: string | null = null;
+  private lastSaidKey: { id: string; vars: Record<string, string | number> } | null = null;
   /** Events from a stage's start, shown once the player presses Begin/Continue. */
   pending: SimEvent[] = [];
 
@@ -226,7 +268,8 @@ export class App {
     const key = `${w.status}:${w.stageIndex}:${w.time.toFixed(3)}:${w.siblingsLeft}:${w.fish.name}`;
     if (w.status === 'playing' || this.lastHandledStatus === key) return;
     this.lastHandledStatus = key;
-    if (w.status === 'stageComplete') this.onStageComplete(w);
+    if (w.challenge) onChallengeEnd(this, w);
+    else if (w.status === 'stageComplete') this.onStageComplete(w);
     else if (w.status === 'dead') onDeath(this, w);
     else if (w.status === 'lifeComplete') void onLifeComplete(this, w);
   }
@@ -364,10 +407,18 @@ export class App {
     this.mode = 'playing';
     this.input.clear();
     this.last = performance.now();
+    // The card is gone: its line stops being read, so the stage's opening lines are heard (bug hunt 6: they
+    // waited behind the card's line and left the screen unspoken).
+    this.messages.stopSpeech();
     // Show the stage's opening captions now that the HUD is visible.
     this.handleEvents([...this.pending, ...w.drainEvents()]);
     this.pending = [];
     if (w.stageId !== 'egg') this.input.requestLock();
+  }
+
+  /** Pause only a stage that is being played (not cards, death beats or the end sequence). */
+  private pauseIfPlaying(): void {
+    if (this.mode === 'playing' && this.world?.status === 'playing') this.pause();
   }
 
   pause(): void {
@@ -389,11 +440,13 @@ export class App {
   private onStageComplete(w: World): void {
     this.input.releaseLock();
     const note = this.lastCaption;
+    // Read on the card only if it was not already read aloud to its end (bug hunt 6: heard twice in a few seconds).
+    const said = this.lastSaidKey && this.messages.heardAloud(this.lastSaidKey.id, this.lastSaidKey.vars) ? null : this.lastSaid;
     const advanced = w.advance();
     if (!advanced) return;
     this.pending = w.drainEvents();
     void this.save();
-    showStageCard(this, w, note);
+    showStageCard(this, w, note, said);
   }
 
   // ---------- Photo mode ----------
@@ -450,12 +503,16 @@ export class App {
 
   /** A Field guide first life whose guidance hasn't been skipped. */
   guided(w: World): boolean {
+    // A challenge teaches through its own Field guide lines (challenges/), not the life's guide.
+    if (w.challenge) return false;
     return access().guidance && w.firstLife && this.lineage?.difficulty === 'fieldGuide' && !this.messages.guide.isSkipped(this.lifeKey);
   }
 
   private journalAndGuideEvents(events: SimEvent[]): void {
     const w = this.world;
-    this.messages.toast(this.journal.recordEvents(events, { habitat: w?.fish.habitat }));
+    // In a challenge only its own entry can unlock: its heat or exhaustion deaths are not the lineage's (review).
+    const only = w?.challenge ? CHALLENGE_ENTRY[w.challenge] : undefined;
+    this.messages.toast(this.journal.recordEvents(events, { habitat: w?.fish.habitat }, only));
     if (w) this.messages.guideEvents(w, events);
   }
 
@@ -501,12 +558,49 @@ export class App {
   }
 
   async save(): Promise<void> {
+    if (this.world?.challenge) return; // a challenge is never saved
     const s = this.currentSave();
     if (s) await writeSave(s);
   }
 
   async newGameReset(): Promise<void> {
     await clearSave();
+  }
+
+  // ---------- Challenges ----------
+  // Stand-alone levels from the title (src/sim/challenges/, screens/challenge.ts): outside the lineage, never saved.
+
+  /** The lineage's difficulty while a challenge sets its own (restored on leaving). */
+  private paramsBeforeChallenge: Params | null = null;
+
+  /** Start (or restart) a challenge at a difficulty and play it at once (its intro card was the card). */
+  startChallenge(id: ChallengeId, difficulty: Difficulty): void {
+    this.paramsBeforeChallenge ??= this.params;
+    this.setDifficulty(difficulty);
+    this.atTitle = false;
+    this.ending = false;
+    this.renderer.cinematics.stop();
+    // A new try: forget how the last one ended (two tries that end on the same tick had the same key, so the
+    // second ending was never handled; review of Running dry).
+    this.lastHandledStatus = '';
+    const w = new World(this.params, challengeSetup(id, difficulty, Math.floor(Math.random() * 2 ** 31)));
+    this.world = w;
+    this.messages.newLife();
+    this.pending = w.drainEvents();
+    this.play();
+  }
+
+  /** Leave a challenge for the title: the world goes, the lineage's settings come back. */
+  leaveChallenge(): void {
+    if (!this.world?.challenge) return;
+    // Off the pause menu at once: the title waits for the save to be read, and Resume must not be clickable meanwhile.
+    this.mode = 'menu';
+    hideScreen();
+    this.world = null;
+    if (this.paramsBeforeChallenge) this.params = this.paramsBeforeChallenge;
+    this.paramsBeforeChallenge = null;
+    this.messages.clearCaptions();
+    void readSave().then((s) => this.showTitle(s));
   }
 
   // ---------- Playtest tools ----------
