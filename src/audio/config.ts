@@ -25,6 +25,10 @@ export interface AmbienceProfile {
   /** Low sine drone under everything. */
   droneLevel: number;
   droneFreq: number;
+  /** A distant outboard idling (the gillnet skiffs): a soft buzz at `motorFreq` whose level putters at `putterRate` Hz. */
+  motorLevel: number;
+  motorFreq: number;
+  putterRate: number;
   /** Swell: lowpassed noise that rises and falls slowly (sea swell, surf, lapping). */
   swellLevel: number;
   swellCutoff: number;
@@ -79,7 +83,7 @@ export interface PadMood {
 /** Shorthand for a profile: everything absent is 0. */
 const amb = (p: Partial<AmbienceProfile>): AmbienceProfile => ({
   washLevel: 0, washCutoff: 300, textureLevel: 0, textureFreq: 600, textureQ: 1, wobbleRate: 0.2, wobbleDepth: 0.5,
-  droneLevel: 0, droneFreq: 50, swellLevel: 0, swellCutoff: 300, swellRate: 0.1, swellDepth: 0.6, roarLevel: 0, roarCutoff: 1200,
+  droneLevel: 0, droneFreq: 50, motorLevel: 0, motorFreq: 110, putterRate: 7.5, swellLevel: 0, swellCutoff: 300, swellRate: 0.1, swellDepth: 0.6, roarLevel: 0, roarCutoff: 1200,
   muffle: 1200, bubbleRate: 0, gravelRate: 0, trickleRate: 0, plopRate: 0, splashRate: 0, callRate: 0,
   ...p,
 });
@@ -192,6 +196,15 @@ export const AUDIO = {
   smoltMouth: { washCutoff: 0.6, droneLevel: 1.8, swellLevel: 0.07 },
   /** "Running dry": the creek's wash, texture and bubbles fall to `thinTo` of the river's at the lowest water; the pumps' hum (the drone) adds `humLevel` and rises from `humFrom` to `humTo` Hz as they draw. */
   dryRun: { thinTo: 0.35, humLevel: 0.09, humFrom: 46, humTo: 92, fullRange: 1.1 },
+  /**
+   * The gillnet skiffs idling at the ends of the return's net lines: a distant outboard, its level by
+   * distance (world units) to the nearest skiff, within `range` and shaped by `curve`. Kept quiet: `level`
+   * at the skiff itself (the coast's wash is 0.24), a muffled buzz at `freq` Hz whose level swings by
+   * `putterDepth` of itself at `putterRate` Hz, as an idling motor's beat. Rendered (`ambience-return-nets`),
+   * it lifts the motor's harmonics two to three times over the water's own sound there and the clip's
+   * overall level by under 0.5 dB.
+   */
+  outboard: { range: 45, curve: 1.6, level: 0.08, freq: 110, putterRate: 7.5, putterDepth: 0.7 },
   estuary: { swellLevel: 0.26, swellCutoffFrom: 380, swellCutoffTo: 900, swellRate: 0.11, swellDepth: 0.85, riverFade: 0.65, plopRate: 0.2 },
   /** The egg stage's flood (0..1 from the sim's flood level): a deep, rising rumble and rolling stones. */
   flood: { wash: 1.6, washCutoff: 0.9, drone: 2.5, texture: -0.5, gravelRate: 7, muffle: -0.35 },

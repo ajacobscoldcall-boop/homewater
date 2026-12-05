@@ -14,7 +14,7 @@ import { lakeView } from '../sim/stages/returnLake';
 import { smoltSection, smoltView } from '../sim/stages/smolt';
 import type { EntityKind } from '../sim/types';
 import type { World } from '../sim/world';
-import { dangerLevel, fallsNear, PREDATORS, type Place } from './mood';
+import { dangerLevel, fallsNear, outboardNear, PREDATORS, skiffSpots, type Place } from './mood';
 import { AUDIO } from './config';
 
 export interface HeardPredator {
@@ -71,6 +71,11 @@ export function readScene(w: World, out: AudioScene): AudioScene {
       place.falls = fallsNear(Math.sqrt(dx * dx + dz * dz));
       place.rapids = x >= RAPIDS_START && x < POOL_START && Math.abs(dz) < (lay?.riverHalf ?? 0) * 1.5;
     }
+    // The gillnet skiffs at the ends of the net lines (none when the fishery is closed).
+    const spots = skiffSpots(w.live('netLine').map((e) => ({ x: e.pos.x, halfWidth: (e.size?.z ?? 0) / 2 })), (fx, fz) => w.arena.floor(fx, fz), w.arena.surfaceY);
+    let near = 0;
+    for (const k of spots) near = Math.max(near, outboardNear(Math.hypot(k.x - x, k.z - b.pos.z)));
+    if (near > 0) place.outboard = near;
     const dry = dryView(w);
     if (dry) {
       place.pump = dry.pump;

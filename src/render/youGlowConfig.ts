@@ -12,6 +12,13 @@ export const YOU_GLOW = {
   pulse: { length: 5, speed: 4 },
   /** The steady glow among look-alikes, as a share of the peak: brood-mates (egg), the school (smolt), the crowd (spawn). */
   steady: { egg: 0.45, smolt: 0.3, spawn: 0.3 },
+  /**
+   * Fresh look 2: in lit water (the gravel by day, the spawning grounds) the additive glow hardly shows, so a soft
+   * ring circles the fish under it: a pale inner band with a dark outer edge, so one side or the other stands out
+   * against light water and dark. Shares of the sprite's half-width (the fish itself reaches about 2 / size of it):
+   * the pale band from `light[0]` to `light[1]`, the dark edge from `light[1]` to `dark`. `opacity` is its peak at full glow.
+   */
+  ring: { opacity: 0.6, light: [0.62, 0.7] as readonly [number, number], dark: 0.84 },
 } as const;
 
 /** Brood-mates in the egg stage are drawn a little darker than the player's own alevin (a multiply on their colours). */

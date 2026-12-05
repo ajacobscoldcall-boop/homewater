@@ -48,6 +48,8 @@
 /* Land and sea run past the view box, so a map shorter than its width fills the frame instead of showing bars. */
 .life-map-svg { width: 100%; height: auto; display: block; overflow: visible; font-family: var(--f-body); }
 .stage-card-map .life-map-svg { max-height: 42vh; }
+/* Fresh look 2: the stage's objective, above the map, marked as the thing to do. */
+.stage-card .card-objective { border-left: 3px solid var(--kype); padding: 6px 12px; background: rgba(143, 160, 74, 0.08); font-size: 15px; line-height: 1.45; }
 @media (max-height: 520px) { .stage-card-map .life-map-svg { max-height: 34vh; } }
 .stage-card-map .lm-stop-label { font-size: 19px; }
 .stage-card-map .lm-sub-year, .stage-card-map .lm-year { font-size: 16px; }

@@ -14,6 +14,7 @@ import type { World } from '../../sim/world';
 import { sharedWater } from '../water';
 import { buildFalls, fallsBreaks } from './falls';
 import { buildLakeHome } from './lakeHome';
+import { buildSetNets } from './setNets';
 import type { EnvParts } from './index';
 import { addLog, bladeClumpGeometry, byDetail, envMaterial, fbm, gridLines, hangingRoot, instanced, instancedCells, range, rockGeometry, rockLevel, seeded, smoothstep, stoneTint, terrain, TubeBuilder, type Detail, type Placement } from './kit';
 import { LandMask } from './landmask';
@@ -235,6 +236,9 @@ export function buildCoast(w: World, detail: Detail): EnvParts {
   const falls = buildFalls(w, detail);
   if (falls) group.add(falls.group);
   if (lake) group.add(lake.group);
+  // Set nets by the home mouth: scenery the sim has no net for (setNets.ts; design audit item C).
+  const setNets = buildSetNets(w, detail, ground);
+  if (setNets) group.add(setNets);
   return { group, ground, down: 0.7, ...(falls ? { update: (world: World, dt: number) => falls.update(world, dt) } : {}) };
 }
 

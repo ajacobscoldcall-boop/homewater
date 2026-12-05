@@ -14,14 +14,17 @@ import type { World } from '../sim/world';
 import type { ActiveThreat } from '../render/threats';
 import { threatFocus } from '../render/threats';
 import type { HudView, ThreatMarker, VitalRing } from './hudView';
-import { alevinView } from '../sim/stages/egg';
+import { h } from './dom';
+import { alevinView, type AlevinView } from '../sim/stages/egg';
+import { wrapAngle } from '../sim/vec';
+import { caption } from './text';
 import { fallsView } from '../sim/stages/falls';
 import { lakeView } from '../sim/stages/returnLake';
 import { returnWaterView } from '../sim/stages/returnWater';
-import { dryView } from '../sim/challenges/dryRun';
+import { DRY_GRAVEL, dryDrawLow, dryNeedDepth, dryView, isDryRiffle } from '../sim/challenges/dryRun';
 import { smoltView } from '../sim/stages/smolt';
 import { spawnState } from '../sim/stages/spawn';
-import { EDGE_SHADOW, MARKER_EDGE, VITALS } from './hudConfig';
+import { EDGE_SHADOW, MARKER_CAP, MARKER_EDGE, VITALS } from './hudConfig';
 
 type Project = (x: number, y: number, z: number) => { x: number; y: number; behind: boolean };
 
@@ -110,13 +113,101 @@ export function dryRings(w: World): VitalRing[] {
   return out;
 }
 
+/**
+ * Where the fish is in the dry creek, as the chip says it: a riffle, a pool or the gravel at the top. `deep` is
+ * whether its spot stays deep enough through the draw: by a pool's bank or in its shallow tail it does not, and
+ * calling that "a deep pool" told a fish about to be stranded it was safe (review 7). Pure.
+ */
+export function dryPlace(x: number, deep = true): string {
+  return isDryRiffle(x) ? 'on a riffle: get to a pool' : x >= DRY_GRAVEL ? '' : deep ? 'in a deep pool' : 'shallow here: get to deep water';
+}
+
 /** The challenge's water chip: what the pumps are doing, and the water's warmth when it matters. */
 export function dryChip(w: World): string {
   const v = dryView(w);
   if (!v) return '';
   const pumps = v.phase === 'warn' ? 'pumps starting' : v.phase === 'fall' || v.phase === 'hold' ? 'pumps drawing' : v.phase === 'recover' ? 'pumps easing' : '';
   const warm = v.temp >= w.p.get('dry.stressTemp') - VITALS.water.showBelow ? `water ${Math.round(v.temp)}°C` : '';
-  return [pumps, warm].filter(Boolean).join(' · ');
+  // Fresh look 2: from the low camera a pool and a riffle look alike, so while the pumps start or draw the chip
+  // says which the fish is in, the one thing the lines ask of it then ("wait in a deep pool").
+  const drawing = v.phase === 'warn' || v.phase === 'fall' || v.phase === 'hold';
+  const b = w.body.pos;
+  const deep = drawing && (dryDrawLow(w) ?? v.level) - w.arena.floor(b.x, b.z) >= dryNeedDepth(w) + VITALS.dry.deepMargin;
+  const where = drawing ? dryPlace(b.x, deep) : '';
+  return [pumps, where, warm].filter(Boolean).join(' · ');
+}
+
+/** The flow cue beside the yolk ring (egg stage, every life): '' none, 'into' facing into the shifting flow, 'turn' facing away. */
+export type FlowCue = '' | 'into' | 'turn';
+
+/** The caption IDs the cue shows (captions.json); a Field guide step that already says it covers them (tutorial.ts). */
+export const FLOW_CUE_IDS: Record<Exclude<FlowCue, ''>, string> = { into: 'egg.cue.into', turn: 'egg.cue.turn' };
+
+/** What the flow cue reads, from the alevin's view (the sim's own tolerances: alevin.alignTolerance, floodTolerance). */
+export interface FlowRead {
+  hatched: boolean;
+  /** A surge warning, a surge, or the flood coming or running: facing matters now. */
+  shifting: boolean;
+  /** Another event is under way in quiet water (the pocket, the sculpin, the silt): turning to the flow is not the point. */
+  busy: boolean;
+  /** The yolk is spent: the alevin should swim up, not face the flow. */
+  ready: boolean;
+  /** How far (rad) the alevin faces from upstream, and the tolerance it is held to right now. */
+  misalign: number;
+  tol: number;
+}
+
+export function flowRead(a: AlevinView, yaw: number, alignTol: number, floodTol: number): FlowRead {
+  const upstream = wrapAngle(a.currentAngle + Math.PI);
+  const flooding = a.flood === 'flood';
+  return {
+    hatched: a.phase === 'alevin',
+    shifting: a.warning || a.pulse || a.flood === 'warning' || flooding,
+    busy: a.threat === 'pocket' || a.threat === 'sculpin' || a.threat === 'silt',
+    ready: a.ready,
+    misalign: Math.abs(wrapAngle(yaw - upstream)),
+    tol: flooding ? floodTol : alignTol,
+  };
+}
+
+/**
+ * The flow cue over time (pure): "turn into the flow" while the alevin faces away (in quiet water only when nothing
+ * else is going on and the yolk isn't spent), "into the flow" while the flow shifts and it faces right, and for a
+ * moment after; held at the tolerance's edge so it doesn't flicker.
+ */
+export class FlowCueWatch {
+  cue: FlowCue = '';
+  private linger = 0;
+
+  reset(): void {
+    this.cue = '';
+    this.linger = 0;
+  }
+
+  step(r: FlowRead, dt: number): FlowCue {
+    if (!r.hatched) {
+      this.reset();
+      return this.cue;
+    }
+    const away = r.misalign > (this.cue === 'turn' ? r.tol * VITALS.flow.backShare : r.tol);
+    const matters = r.shifting || !(r.busy || r.ready);
+    if (away && matters) {
+      this.cue = 'turn';
+      this.linger = VITALS.flow.linger;
+    } else if (r.shifting) {
+      this.cue = 'into';
+      this.linger = VITALS.flow.linger;
+    } else if (this.cue !== '' && (this.linger -= dt) > 0) this.cue = 'into';
+    else this.cue = '';
+    return this.cue;
+  }
+}
+
+/** How the HUD is shown this frame, besides the world: Documentary view, and what the Field guide box says. */
+export interface VitalsShow {
+  documentary: boolean;
+  /** True if the Field guide step on screen already says this caption (its `covers`). */
+  guideSays?: (id: string) => boolean;
 }
 
 export class Vitals {
@@ -125,14 +216,16 @@ export class Vitals {
   private o2Shown = false;
   private leapLast: number | null = null;
   private leapAge = 0;
+  private flow = new FlowCueWatch();
 
-  update(hud: HudView, w: World, dt: number, playing: boolean): void {
+  update(hud: HudView, w: World, dt: number, playing: boolean, show: VitalsShow = { documentary: false }): void {
     const key = `${w.fish.id}|${w.stageIndex}`;
     if (key !== this.stageKey) {
       this.stageKey = key;
       this.fat.reset();
       this.o2Shown = false;
       this.leapLast = null;
+      this.flow.reset();
     }
     const rings: VitalRing[] = [];
     const alevin = alevinView(w);
@@ -175,6 +268,13 @@ export class Vitals {
     const s = spawnState(w);
     if (s) rings.push({ name: 'strength', value: s.vigour, level: energyLevel(s.vigour) });
     hud.rings('hud-vitals', rings);
+    // Beside the yolk ring: whether the alevin faces into the flow, in every life (off in Documentary view, and while
+    // the Field guide's step on screen says it already).
+    const cue = alevin && playing ? this.flow.step(flowRead(alevin, w.body.yaw, w.p.get('alevin.alignTolerance'), w.p.get('alevin.floodTolerance')), dt) : '';
+    const id = cue ? FLOW_CUE_IDS[cue] : '';
+    const flowText = id && !show.documentary && !show.guideSays?.(id) ? (caption(id) ?? '') : '';
+    hud.children('hud-flow', `${cue}|${flowText}`, () => (flowText ? [h('span', { class: `flow-${cue}` }, flowText)] : []));
+    hud.hidden('hud-flow', flowText === '');
     const chip = waterChip(w);
     hud.text('hud-water', chip);
     hud.hidden('hud-water', chip === '');
@@ -210,8 +310,23 @@ export function placeOnScreen(s: { x: number; y: number; behind: boolean }): { x
 }
 
 /** The default view's markers: a labelled ring on each threat, an arrow at the edge for ones off screen. */
-export function threatMarkers(list: readonly ActiveThreat[], project: Project): ThreatMarker[] {
-  return spreadEdgeMarkers(list.slice(0, 8).map((t) => ({ ...place(project, t.marker.x, t.marker.y, t.marker.z), label: t.label, hot: t.hot, opening: t.opening })));
+export function threatMarkers(list: readonly ActiveThreat[], project: Project, fish?: { x: number; y: number; z: number }): ThreatMarker[] {
+  return spreadEdgeMarkers(capMarkers(list, fish).slice(0, 8).map((t) => ({ ...place(project, t.marker.x, t.marker.y, t.marker.z), label: t.label, hot: t.hot, opening: t.opening })));
+}
+
+/**
+ * Of the labels in `MARKER_CAP`, only the nearest few to the fish keep a marker (fresh look 2: a crowd of "RIVAL"
+ * markers on the spawning bed); a hot one is always kept. The list's order is otherwise unchanged. Pure.
+ */
+export function capMarkers(list: readonly ActiveThreat[], fish?: { x: number; y: number; z: number }): ActiveThreat[] {
+  if (!fish) return [...list];
+  const keep = new Set<ActiveThreat>();
+  for (const [label, max] of Object.entries(MARKER_CAP)) {
+    const same = list.filter((t) => t.label === label && !t.hot);
+    same.sort((a, b) => Math.hypot(a.at.x - fish.x, a.at.y - fish.y, a.at.z - fish.z) - Math.hypot(b.at.x - fish.x, b.at.y - fish.y, b.at.z - fish.z));
+    for (const t of same.slice(0, max)) keep.add(t);
+  }
+  return list.filter((t) => t.hot || !(t.label in MARKER_CAP) || keep.has(t));
 }
 
 /**

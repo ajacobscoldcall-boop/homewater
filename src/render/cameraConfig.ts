@@ -87,3 +87,40 @@ export const CAMERA = {
  * than `gone` × the camera's distance to the fish, fading back by `full` ×. Plants beside and behind stay.
  */
 export const PLANT_NEAR = { outer: 0.32, inner: 0.2, gone: 0.3, full: 0.55 } as const;
+
+/**
+ * Hunters at the lens (fresh look 2, item 5): the low chase camera sits beside the fish, so a hunter striking
+ * across it often passed right by the lens and filled the screen with a dark shape. Render only; the sim's
+ * warnings and strikes are unchanged (hunterLens.ts, lensFade.ts).
+ *
+ * - `kinds`: the entity kinds whose drawn bodies the camera keeps clear of and fades near the lens.
+ * - Press: a hunter's body (a capsule round its drawn model, `radiusShare` of its thickness) whose surface comes
+ *   within `outer` × the boom's length of where the camera would be presses it fully at `inner` ×. The press
+ *   lengthens the boom by up to `longer` (share; only when the body is short of the camera's far side and not across
+ *   the line of sight to the fish, where backing off would only show it whole in front of the fish) and swings it up to `swing` rad away from the body. It comes in at `followIn` and goes at `followOut` (1/s),
+ *   and a weaker press waits `hold` s before it takes over, so a hunter passing by moves the camera once.
+ * - Reduced motion: no swing; the camera cuts to the pressed place when the press passes `cutAt` and cuts back only
+ *   after it has stayed below for `cutHold` s.
+ * - Fade: parts of a hunter nearer the lens than `fade.gone` × the camera's distance to the fish are dithered out,
+ *   fading back by `fade.full` × (like the plants, PLANT_NEAR). Off in first person and photo mode.
+ * - Death beat (`beat`): when the killer carrying the fish off would not fit the frame (its half-length plus
+ *   thickness, × `fit`, beyond the camera's distance from it), the camera eases over `seconds` (a cut with
+ *   reduced motion) to a spot side-on to the way it swims off, `angle` rad behind square, `fit` × that size from
+ *   the middle of the moment (capped at `maxDist`, never nearer than it was), raised by `rise` × the distance, and
+ *   looks `lookShare` of the way from the fish toward the killer's middle.
+ */
+export const LENS = {
+  kinds: ['trout', 'merganser', 'seal', 'orca', 'shark', 'birdShadow', 'gull'] as readonly string[],
+  radiusShare: 0.8,
+  outer: 0.55,
+  inner: 0.2,
+  longer: 0.6,
+  swing: 0.55,
+  followIn: 5,
+  followOut: 1.6,
+  hold: 0.8,
+  cutAt: 0.5,
+  cutHold: 1.2,
+  fade: { gone: 0.35, full: 0.7 },
+  beat: { fit: 1.25, angle: 0.35, maxDist: 14, rise: 0.12, seconds: 0.4, lookShare: 0.35 },
+} as const;

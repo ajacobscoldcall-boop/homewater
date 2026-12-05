@@ -35,6 +35,8 @@
 :root[data-touch='on'] #hud-bars { bottom: auto; top: 112px; }
 :root[data-touch='on'] #guide { top: 112px; width: min(340px, 40%); }
 :root[data-touch='on'] #hud-hint { display: none; }
+/* The flow cue beside the yolk ring, a little larger for a thumb's-length view of a phone. */
+:root[data-touch='on'] #hud-flow { font-size: 13px; padding: 3px 10px; background: rgba(4, 12, 16, 0.45); }
 :root[data-touch='on'] #hud-captions { right: auto; left: 50%; transform: translateX(-50%); bottom: 14px; width: min(calc(440px * var(--caption-scale, 1)), calc(100% - 480px)); min-width: 260px; }
 :root[data-touch='on'] #journal-chip .chip-key { display: none; }
 /* Under the Details and Pause buttons, clear of the rings row (Running dry bug hunt: with four rings and the pumps

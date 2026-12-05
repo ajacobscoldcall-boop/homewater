@@ -35,6 +35,11 @@ for (const [id, raw] of entries) {
     rows.push({ file: '(not recorded: stage card text)', stage: 'Stage cards', when, text: raw });
     continue;
   }
+  // HUD words (`<stage>.cue.*`, e.g. the flow cue beside the yolk ring) sit on screen beside a ring and are not narrated.
+  if (key === 'cue') {
+    rows.push({ file: '(not recorded: HUD word)', stage, when: 'Beside the rings, while it holds', text: raw });
+    continue;
+  }
   // Key placeholders ({key:burst}, {hold:act}) show the player's key on screen only; narration leaves them out.
   const text = raw.replace(/\s*\{(key|hold):\w+\}/g, '');
   const vars = [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);

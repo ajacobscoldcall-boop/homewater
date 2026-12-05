@@ -7,10 +7,11 @@ import paramFile from '../data/params.json';
 import type { Lineage } from '../sim/lineage';
 import { Params, type Difficulty, type ParamFile } from '../sim/params';
 import { populationFromConditions, yearFromPopulation } from '../sim/population';
+import type { Warmth } from '../sim/stages/oceanRoute';
 import type { FishIdentity, YearConditions } from '../sim/types';
 import type { Checkpoint } from '../sim/world';
 
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 export interface LifeSave {
   checkpoint: Checkpoint;
@@ -22,6 +23,8 @@ export interface LifeSave {
   deaths: Lineage['records'][number]['deaths'];
   /** Years in the nursery lake once the fish has left it (1 or 2), for the life route map; null before then or when not known (schema 6). */
   lakeYears?: number | null;
+  /** Ocean warmth rolled for each sea year once the life reached the sea, so a reload in the ocean keeps it; null before then or when not known (schema 9). */
+  seaWarmth?: Warmth[] | null;
 }
 
 export interface SaveFile {
@@ -77,6 +80,13 @@ const migrations: Record<number, Migration> = {
     const lineage = old.lineage ? upgradeLineage8(old.lineage as Record<string, unknown>) : old.lineage;
     const archive = Array.isArray(old.archive) ? (old.archive as Record<string, unknown>[]).map(upgradeLineage8) : [];
     return { ...old, lineage, archive };
+  },
+  // 8 -> 9: the life in progress keeps the ocean warmth rolled for each sea year (a reload at an ocean checkpoint
+  // keeps it). A life saved before then doesn't know it (null): if it reloads in the ocean, the years are rolled as
+  // they always were, so warm and cool years keep their odds rather than all reading typical.
+  8: (old) => {
+    const life = old.life && typeof old.life === 'object' ? { seaWarmth: null, ...(old.life as Record<string, unknown>) } : old.life;
+    return { ...old, life };
   },
 };
 
@@ -244,14 +254,6 @@ function setLsFlag(key: string, on: boolean): void {
     else localStorage.removeItem(key);
   } catch {
     // storage unavailable
-  }
-}
-
-export async function requestPersistence(): Promise<void> {
-  try {
-    await navigator.storage?.persist?.();
-  } catch {
-    // Not available; saves still work, but the browser may clear them.
   }
 }
 

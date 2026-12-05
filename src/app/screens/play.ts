@@ -81,9 +81,9 @@ export class PlayHud {
     const playing = app.mode === 'playing' && w.status === 'playing';
     const threats = playing ? activeThreats(w) : [];
     const project = (x: number, y: number, z: number) => app.renderer.project(x, y, z);
-    hud.threats('threats', access().documentaryView ? [] : threatMarkers(threats, project));
+    hud.threats('threats', access().documentaryView ? [] : threatMarkers(threats, project, w.body.pos));
     hud.edgeShadow('edge-shadow', access().documentaryView ? edgeShadow(threats, w.body.pos, project) : null);
-    this.vitals.update(hud, w, frameDt, playing);
+    this.vitals.update(hud, w, frameDt, playing, { documentary: access().documentaryView, guideSays: (id) => app.messages.guide.says(id) });
 
     // The ocean map: shown through each time skip at sea, and for the first moments of the season after it.
     const sea = oceanView(w);

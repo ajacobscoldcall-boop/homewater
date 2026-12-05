@@ -1,7 +1,10 @@
 /** The ?debug=1 playtest panel: stats, stage select, complete stage / kill fish, run report, the year's run size and water, trait editor. */
+import { touchActive } from '../input/touchMode';
 import { TRAIT_IDS } from '../sim/types';
+import { access } from '../ui/accessibility';
 import { $, h } from '../ui/dom';
 import type { App } from './App';
+import { runReport } from './runReport';
 
 /** Debug panel water presets: name, flow, temperature (YearConditions). */
 const DEBUG_WATER: [string, number, number][] = [
@@ -88,7 +91,26 @@ export class DebugPanel {
   private async copyReport(): Promise<void> {
     const app = this.app;
     const w = app.world;
-    const report = JSON.stringify({ build: import.meta.env.MODE, fps: Math.round(app.fps), drawCalls: app.renderer.drawCalls, graphics: app.graphics.describe(), run: w?.summary(), generation: app.lineage?.generation }, null, 2);
+    const report = runReport({
+      build: import.meta.env.MODE,
+      fps: app.fps,
+      drawCalls: app.renderer.drawCalls,
+      graphics: app.graphics.describe(),
+      run: w?.summary(),
+      generation: app.lineage?.generation,
+      settings: {
+        difficulty: app.lineage?.difficulty,
+        riverMode: app.lineage?.riverMode,
+        guided: !!w && app.guided(w),
+        gore: app.settings.gore,
+        quality: app.settings.quality,
+        muted: app.settings.muted,
+        touch: touchActive(),
+        ...access(),
+      },
+      lines: app.messages.log,
+      deaths: app.deaths,
+    });
     try {
       await navigator.clipboard.writeText(report);
     } catch {

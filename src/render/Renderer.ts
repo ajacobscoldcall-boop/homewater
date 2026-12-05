@@ -63,7 +63,10 @@ import { YouGlow } from './youGlow';
 import { NET_ENDS } from './netConfig';
 import { plantView } from './env/kit';
 import { BROOD_TINT } from './youGlowConfig';
-import { PLANT_NEAR, CAMERA } from './cameraConfig';
+import { PLANT_NEAR, CAMERA, LENS } from './cameraConfig';
+import { lensFade, lensFadeOn } from './lensFade';
+import { bodyCapsule } from './hunterBody';
+import type { Capsule } from './hunterLens';
 import { SceneryProbe } from './sceneryProbe';
 import { access, setAccess } from '../ui/accessibility';
 // Scale and looks (scaleConfig.ts): every model's drawn size, eggs, plankton swarms, drifting matter, the smolt run's night.
@@ -77,7 +80,7 @@ import { smoltView } from '../sim/stages/smolt';
 import { drawnBedTop, easeLift, restLift, type DrawnPatch } from './bedRest';
 import { BED } from './bedConfig';
 import { ReddThreats } from './reddThreats';
-import { REDD_FX } from './reddThreatsConfig';
+import { fleckNearFade, REDD_FX } from './reddThreatsConfig';
 import { createSculpin } from './sculpin';
 import { SCULPIN_TOP } from '../sim/stages/eggThreats';
 import { DryLook } from './dryLook';
@@ -335,12 +338,13 @@ export class Renderer {
     this.syncPlayer(w, frameDt);
     if (photo) {
       plantView.fish.value.w = 0;
+      lensFade.value.x = 0;
       this.photo.place(this.camera, w, this.player);
     }
     else this.updateCamera(w, frameDt);
     this.player?.updateMatrixWorld();
     this.youGlow.update(w, this.player, photo || this.cues.doc);
-    this.gore.update(w, frameDt, this.player, this.objects, this.camera);
+    this.gore.update(w, frameDt, this.player, this.objects, this.camera, { wide: this.lensCare && this.cameraMode !== 'first' && !photo, reducedMotion: access().reducedMotion, probe: this.cameraProbe(w) });
     // Scavengers: after the gore layer has laid the carcass down at the end of a life.
     const end = this.gore.endScene;
     this.scavengers.update(w, frameDt, { bears: this.bearsSeen, objects: this.objects, ending: end && end !== 'spent' && this.player ? this.player.position : null, ground: (x, z) => this.groundAt(w, x, z), gore: this.gore.mode === 'unflinching' ? 1 : 0 });
@@ -550,7 +554,9 @@ export class Renderer {
         const a = v.currentAngle + Math.PI + (Math.random() - 0.5) * 2;
         pt.set(Math.cos(a) * 2.5, -1.55 + Math.random() * 0.8, Math.sin(a) * 2.5);
       }
-      tmpS.set(flooding ? 2.4 : v.pulse ? 3 : 1.4, 1, 1);
+      // Shrunk away right at the lens, where one fleck was a large pale blob (fresh look 2).
+      const near = fleckNearFade(pt.distanceTo(this.camera.position));
+      tmpS.set((flooding ? 2.4 : v.pulse ? 3 : 1.4) * near, near, near);
       tmpQ.setFromAxisAngle(UP, -v.currentAngle);
       flow.setMatrixAt(i, tmpM.compose(pt, tmpQ, tmpS));
     });
@@ -808,6 +814,8 @@ export class Renderer {
       let obj = this.objects.get(e.id);
       if (!obj) {
         obj = adaptDetail(this.makeObject(w, e)); // quality: fish detail
+        // Hunters at the lens (lensFade.ts): their parts right by the camera dither out.
+        if (LENS.kinds.includes(e.kind)) lensFadeOn(obj);
         this.objects.set(e.id, obj);
         this.entityGroup.add(obj);
       }
@@ -1448,6 +1456,9 @@ export class Renderer {
   private eggAway = { x: 0, z: 1 };
   private eggToward = 3;
   private aim: CameraAim = {};
+  /** Hunters at the lens (hunterLens.ts, lensFade.ts): on by default; off only for before-and-after review shots. */
+  lensCare = true;
+  private hunterBodies: Capsule[] = [];
   private aimCentre = { x: 0, y: 0, z: 0 };
   private aimThreat = { x: 0, y: 0, z: 0 };
 
@@ -1491,6 +1502,20 @@ export class Renderer {
       if (falls.leapT !== null) a.side = 1;
       else if (fish.x > falls.poolStart && fish.x < falls.lipEnd) a.side = 0.6; // in the plunge pool, facing the step
     }
+    // Hunters near the fish: the camera keeps clear of their drawn bodies (cameraRig.ts, hunterLens.ts). Not in a
+    // death beat, which frames the killer itself (gore.ts).
+    const bodies = this.hunterBodies;
+    bodies.length = 0;
+    if (this.lensCare && w.status === 'playing') {
+      for (const e of w.entities) {
+        if (!e.alive || !LENS.kinds.includes(e.kind)) continue;
+        const obj = this.objects.get(e.id);
+        if (!obj) continue;
+        const cap = bodyCapsule(obj);
+        if (cap) bodies.push(cap);
+      }
+    }
+    a.hunters = bodies;
     const focus = this.cinematics.active ? null : threatFocus(this.threats, fish);
     if (focus) {
       const t = this.aimThreat;
@@ -1541,6 +1566,8 @@ export class Renderer {
     const on = this.cameraMode !== 'first' && !this.photo.active;
     plantView.fish.value.set(w.body.pos.x, w.body.pos.y, w.body.pos.z, on ? 1 : 0);
     plantView.cone.value.set(Math.cos(PLANT_NEAR.outer), Math.cos(PLANT_NEAR.inner), d * PLANT_NEAR.gone, d * PLANT_NEAR.full);
+    // Hunters' parts right by the lens dither out too (lensFade.ts); not in first person or photo mode.
+    lensFade.value.set(on && this.lensCare ? 1 : 0, d * LENS.fade.gone, d * LENS.fade.full);
   }
 }
 

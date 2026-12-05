@@ -151,6 +151,16 @@ export function deathLineId(cause: string, stage: string): string {
   return caption(own) ? own : `death.${cause}`;
 }
 
+/**
+ * The death screen's line when a sibling carries on (fresh look 2). `left` counts the sibling about to take over, so
+ * "2 siblings left" (as it read) was one more than the HUD showed a moment later; this says what is left after it.
+ */
+export function siblingCarriesOn(left: number, wild: boolean): string {
+  const after = left - 1;
+  if (after <= 0) return `A sibling carries on from the last checkpoint: the last of the brood.${wild ? ' If it dies too, the line ends here.' : ''}`;
+  return `A sibling carries on from the last checkpoint. After this one, ${siblingWords(after).toLowerCase()} left.`;
+}
+
 /** "Five siblings", "Two siblings": the counts come from params.json, so the setup page can't drift from the game. */
 export function siblingWords(n: number): string {
   const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];

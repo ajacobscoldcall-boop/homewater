@@ -4,6 +4,7 @@
  *
  *   npm run build && PW_PORT=4182 npm run perf -- [presets...] [--seconds=3] [--stages=fry,ocean] [--aa=on|off] [--shots=dir] [--dir=dist] [--lake]
  * --lake measures the return in the lake at its end instead of at sea.
+ * --coast measures the return near the coastline beside the home mouth, looking along the shore (where the set nets stand, env/setNets.ts).
  * --weather=rain|clear fixes the weather (weather.ts): rain is the costliest look (heavy cloud, rain rings, wind); clear has none.
  * --run=x sets the year's run size (1 = typical) before the spawning grounds are filled, so the crowd there is a known size.
  * --egg=silt measures the egg stage with the silt settled round the nest (eggThreats.ts), its heaviest look.
@@ -28,6 +29,7 @@ const shots = args.find((a) => a.startsWith('--shots='))?.split('=')[1];
 const forceAA = args.find((a) => a.startsWith('--aa='))?.split('=')[1];
 const only = args.find((a) => a.startsWith('--stages='))?.split('=')[1]?.split(',');
 const lake = args.includes('--lake');
+const coastView = args.includes('--coast');
 const weather = args.find((a) => a.startsWith('--weather='))?.split('=')[1];
 const runSize = Number(args.find((a) => a.startsWith('--run='))?.split('=')[1] ?? NaN);
 const eggLook = args.find((a) => a.startsWith('--egg='))?.split('=')[1];
@@ -101,6 +103,17 @@ try {
           const lay = w.stage.lake.layout;
           w.body.pos = { x: lay.start + 40, y: -3, z: 0 };
           w.body.yaw = 0.2;
+        });
+      }
+      // --coast: near the coastline beside the home mouth, looking along the shore at the set nets (env/setNets.ts).
+      if (coastView && stage === 'return') {
+        await page.evaluate(() => {
+          const w = window.__hw.app.world;
+          const hm = w.stage.homeMouth;
+          const side = hm > 0 ? -1 : 1;
+          w.body.pos = { x: 82, y: -2, z: hm + side * 6 };
+          w.body.yaw = side * 0.9;
+          w.stage.prevX = 82; // placed past the gillnet lines (the current drifts it back a few units), not across them
         });
       }
       if (eggLook === 'silt' && stage === 'egg') {

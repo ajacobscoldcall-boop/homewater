@@ -9,6 +9,7 @@
  * Coordinates: the fish is about 1 unit long, snout towards +x (0.5), tail
  * towards -x, back towards +y.
  */
+import { injectLensFade, lensUniform } from './lensFade';
 import * as THREE from 'three';
 import { bell, col, decal, finPatch, GeoBuilder, hash3, keyed, loft, smooth, type Ring } from './geo';
 // Gore: wounds and senescence drawn in the fish shader (goreShader.ts, driven by gore.ts).
@@ -703,6 +704,8 @@ export interface FishUniforms {
   uRim: { value: THREE.Color };
   /** A soft light from the camera's side on the flank (linear colour; black is off). */
   uFill: { value: THREE.Color };
+  /** Hunters at the lens (lensFade.ts): 1 dithers out the parts right by the camera. Off (0) for every fish but a hunter. */
+  uLensOn: { value: number };
 }
 
 /**
@@ -711,7 +714,7 @@ export interface FishUniforms {
  * vertical: the wave bends the body up and down (whales), not side to side.
  */
 export function fishMaterial(opts: { transparent?: boolean; opacity?: number; vertical?: boolean; roughness?: number; metalness?: number } = {}): THREE.MeshStandardMaterial {
-  const uniforms: FishUniforms = { uTime: { value: 0 }, uAmp: { value: 0.06 }, uRim: { value: new THREE.Color(0, 0, 0) }, uFill: { value: new THREE.Color(0, 0, 0) }, ...goreUniforms() };
+  const uniforms: FishUniforms = { uTime: { value: 0 }, uAmp: { value: 0.06 }, uRim: { value: new THREE.Color(0, 0, 0) }, uFill: { value: new THREE.Color(0, 0, 0) }, uLensOn: lensUniform(), ...goreUniforms() };
   const m = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: opts.roughness ?? 0.42,
@@ -735,6 +738,7 @@ export function fishMaterial(opts: { transparent?: boolean; opacity?: number; ve
         transformed.z += aFin.y * sign(position.z) * (0.006 + uAmp * 0.08) * sin(uTime * 0.6 + position.x * 20.0);`,
       );
     injectGore(shader);
+    injectLensFade(shader, uniforms.uLensOn);
     // Rim and fill (off unless set, e.g. the player's fish on the night smolt run): a moonlit edge, strongest
     // along the back, and a little light from the camera's side so the flank never sinks into the dark.
     shader.fragmentShader = shader.fragmentShader

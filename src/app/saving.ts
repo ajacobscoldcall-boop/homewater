@@ -34,7 +34,7 @@ export function buildSave(s: SaveInput): SaveFile | null {
   if (!l) return null;
   const w = s.world;
   const active = w && w.status !== 'lifeComplete' && w.fish.generation === l.current.generation;
-  const life: LifeSave | null = active ? { checkpoint: w.checkpoint, siblingsLeft: w.siblingsLeft, firstLife: w.firstLife, seed: s.lifeSeed, deaths: [...s.deaths], lakeYears: s.lakeYears ?? null } : null;
+  const life: LifeSave | null = active ? { checkpoint: w.checkpoint, siblingsLeft: w.siblingsLeft, firstLife: w.firstLife, seed: s.lifeSeed, deaths: [...s.deaths], lakeYears: s.lakeYears ?? null, seaWarmth: w.seaWarmth ? [...w.seaWarmth] : null } : null;
   if (active) l.current = w.fish;
   return { schemaVersion: SCHEMA_VERSION, savedAt: (s.now ?? new Date()).toISOString(), game: 'homewater', lineage: l, life, pendingOffspring: active ? null : s.pendingKids, archive: s.archive };
 }

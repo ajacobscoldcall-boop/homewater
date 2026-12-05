@@ -12,7 +12,7 @@ export type NavDir = 'up' | 'down' | 'left' | 'right';
 
 const FOCUSABLE = 'button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 /** Attributes that name the same control after a screen is redrawn. */
-const KEY_ATTRS = ['id', 'data-opt', 'data-quality', 'data-settings-tab', 'data-gore', 'data-bind', 'data-preset', 'data-habitat', 'data-lineage', 'data-journal-page'];
+const KEY_ATTRS = ['id', 'data-opt', 'data-quality', 'data-settings-tab', 'data-gore', 'data-bind', 'data-preset', 'data-habitat', 'data-lineage', 'data-journal-page', 'data-journey'];
 
 export interface Box {
   left: number;
@@ -100,7 +100,8 @@ export class MenuNav {
   /** Press the screen's Back button (Esc / B). Returns false if the screen has none. */
   back(): boolean {
     const vis = (sel: string) => [...this.root.querySelectorAll<HTMLButtonElement>(sel)].filter((b) => visible(b) && !b.disabled);
-    const btn = vis('[data-back]').at(-1) ?? vis('button[id$="-back"]').at(-1) ?? vis('button').filter((b) => b.textContent?.trim() === 'Back').at(-1);
+    // A panel opened in place (an ancestor's journey) closes before the screen goes back.
+    const btn = vis('[data-close]').at(-1) ?? vis('[data-back]').at(-1) ?? vis('button[id$="-back"]').at(-1) ?? vis('button').filter((b) => b.textContent?.trim() === 'Back').at(-1);
     if (!btn) return false;
     btn.click();
     return true;

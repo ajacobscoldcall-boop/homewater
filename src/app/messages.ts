@@ -87,6 +87,9 @@ export class Messages {
     const tier = captionTier(id);
     if (this.guided() && this.guide.covers(id, tier === 'warning')) {
       this.addLog(id, full, 'guide');
+      // Not shown, but it still happened: lines it makes untrue go (bug hunt 7).
+      this.queue.supersede(id, this.clock);
+      this.apply(this.queue.tick(this.clock));
       return null;
     }
     const text = caption(screenId(id), vars) ?? full;

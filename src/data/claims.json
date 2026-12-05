@@ -27,6 +27,8 @@
   "egg.intro": {"tag": "established", "refs": ["notes:Life stages and survival"]},
   "egg.hatch": {"tag": "established", "refs": ["notes:Second round of answers > Early life", "notes:Life stages and survival"]},
   "egg.flow": {"tag": "device", "why": "play: an instruction, event or screen line; states no biology"},
+  "egg.cue.into": {"tag": "device", "why": "HUD word beside the yolk ring: the alevin faces into the shifting flow; a game aid, no claim"},
+  "egg.cue.turn": {"tag": "device", "why": "HUD word beside the yolk ring: an instruction to face into the flow; a game aid, no claim"},
   "egg.loosening": {"tag": "device", "why": "play: an instruction, event or screen line; states no biology"},
   "egg.ready": {"tag": "established", "refs": ["notes:Second round of answers > Early life"]},
   "egg.emerge": {"tag": "established", "refs": ["notes:Second round of answers > Survival"]},

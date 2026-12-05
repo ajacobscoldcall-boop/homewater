@@ -152,6 +152,9 @@ export const GUIDE_CAPTIONS: readonly string[] = [
   'dry.seep',
 ];
 
+/** A female's lines from before the spawning act. */
+const FEMALE_BEFORE_SPAWNING = ['spawn.reddReady', 'spawn.waitMale', 'spawn.maleArrives', 'spawn.femaleChoice'] as const;
+
 /**
  * A line that makes others untrue: when it is queued, those still waiting are dropped and one on screen is cut,
  * so "Stranded!" never shows after "Back in deep enough water" (Running dry bug hunt).
@@ -166,6 +169,13 @@ export const SUPERSEDES: Readonly<Record<string, readonly string[]>> = {
   'dry.drawAgain': ['dry.easing', 'dry.easingAgain', 'dry.guide.move'],
   // At the screen: "pulling toward its screen" is out of date, "Pressed against the screen!" goes up at once.
   'dry.screen': ['dry.intake'],
+  // On the grounds, once the eggs are laid (bug hunt 7): waiting for a male, a male arriving and "you will spawn
+  // with the winner" are over. "Cover the eggs" comes the step after; on Field guide it is the guide's own step.
+  'spawn.femaleSpawned': FEMALE_BEFORE_SPAWNING,
+  'spawn.bury': FEMALE_BEFORE_SPAWNING,
+  // A male who has just fertilized her eggs no longer needs "She is ready to spawn. Get beside her, now."
+  'spawn.maleSpawned': ['spawn.femaleReady'],
+  'spawn.maleSpawnedAgain': ['spawn.femaleReady'],
 };
 
 /**

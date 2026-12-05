@@ -27,7 +27,7 @@ import type { World } from '../world';
 import { freshwaterScore } from './fry';
 import type { StageDef } from './index';
 import { lifeFor, sightingPending, stepOceanLife, type LifeState } from './oceanLife';
-import { AFTER_REVEAL, firstYearPlan, fullPlan, huntsShallow, laterPlan, seasonCaption, seasonFood, shallowShare, sizeOnRoute, warmthFrom, type Encounter, type SeasonPlan, type Warmth } from './oceanRoute';
+import { AFTER_REVEAL, firstYearPlan, fullPlan, huntsShallow, laterPlan, SEA_WARMTH_YEARS, seasonCaption, seasonFood, shallowShare, sizeOnRoute, validWarmth, warmthFrom, type Encounter, type SeasonPlan, type Warmth } from './oceanRoute';
 
 export type OceanPhase = 'season' | 'reveal' | 'skip';
 /** The scene being played: a season's encounter, or the maturation reveal. */
@@ -594,7 +594,11 @@ export const oceanStage: StageDef = {
   init(w, marker) {
     const p = w.p;
     // Ocean warmth for each possible year at sea, rolled up front so every life draws the same number.
-    const warmth = [0, 1, 2, 3].map(() => warmthFrom(p, w.rng.next()));
+    const rolled = Array.from({ length: SEA_WARMTH_YEARS }, () => warmthFrom(p, w.rng.next()));
+    // A sibling or a reload keeps the years this life already rolled (the draws above still happen, so the
+    // rest of the stage's dice fall as before); a fresh arrival at sea keeps what it rolled.
+    const warmth = validWarmth(w.seaWarmth, rolled.length) ? [...w.seaWarmth] : rolled;
+    w.seaWarmth = [...warmth];
     const years = w.progress.oceanYears;
     // A sibling resuming after the reveal keeps the decided route and starts at its checkpoint's season.
     const resume = marker > 0 && years !== null;

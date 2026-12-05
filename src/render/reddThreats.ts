@@ -70,7 +70,13 @@ export class ReddThreats {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.speckPos, 3));
-    this.specks = new THREE.Points(geo, new THREE.PointsMaterial({ color: fx.silt.colour, size: fx.silt.speckSize, transparent: true, opacity: 0, depthWrite: false }));
+    // Soft round dots (the disc), capped in size so a speck at the lens is never a big flat square (fresh look 2).
+    const speckMat = new THREE.PointsMaterial({ color: fx.silt.colour, map: disc, size: fx.silt.speckSize, transparent: true, opacity: 0, depthWrite: false });
+    speckMat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <logdepthbuf_vertex>', `gl_PointSize = min(gl_PointSize, ${fx.silt.speckMaxPx.toFixed(1)});\n#include <logdepthbuf_vertex>`);
+    };
+    speckMat.customProgramCacheKey = () => `siltSpecks${fx.silt.speckMaxPx}`;
+    this.specks = new THREE.Points(geo, speckMat);
     this.specks.frustumCulled = false;
     this.specks.visible = false;
     group.add(this.layer, this.film, this.specks);

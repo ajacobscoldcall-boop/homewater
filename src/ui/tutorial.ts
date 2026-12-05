@@ -84,6 +84,11 @@ export interface GuideStep {
   hold?: number;
   /** Passed over without being done, because the moment has gone by. */
   skipIf?: (s: GuideSnapshot, c: GuideCounts) => boolean;
+  /**
+   * Shown only once this holds; until then the guide box is hidden (fresh look 2: the silt step showed the moment
+   * the flood passed, before any silt came, and sent the alevin up to a "higher gap" it was then told to leave).
+   */
+  when?: (s: GuideSnapshot, c: GuideCounts) => boolean;
   /** A short progress readout, for example "3 / 5". */
   progress?: (s: GuideSnapshot, c: GuideCounts) => string;
   /** Caption IDs this step says already; they stay off screen while it is up (see guideCovers). */
@@ -110,6 +115,16 @@ const TURN_GOAL = 0.6;
 const DEPTH_GOAL = 0.6;
 /** Egg stage: water moving this freely counts as out of the pocket. */
 const FLOWING = 0.6;
+/**
+ * Fresh look 2: an onboarding step nobody did (a burst never pressed) held the guide on it for the whole lake summer,
+ * so the lake's own steps never showed. Once the summer's days begin, the controls lessons are passed over.
+ */
+const onboardingOver = (s: GuideSnapshot, c: GuideCounts) => n(c, 'fry.summer') > 0 || s.fryPhase === 'winter' || s.fryPhase === 'decide' || s.fryPhase === 'second';
+/**
+ * Fresh look 2: in the gravel nothing on screen says which way is upstream but the drifting flecks, so the steps
+ * that ask the alevin to face the flow say whether it does.
+ */
+export const facingLine = (s: GuideSnapshot): string => (!s.alevin?.hatched ? '' : s.alevin.aligned ? 'facing upstream' : 'not facing upstream yet: turn into the flow');
 
 export function guideSteps(stage: StageId, role: SpawnRole | null): GuideStep[] {
   switch (stage) {
@@ -122,7 +137,9 @@ export function guideSteps(stage: StageId, role: SpawnRole | null): GuideStep[] 
           hold: 0.5,
           // A first life's events can come before the first surge; then the later steps teach facing the flow.
           skipIf: (s, c) => !!s.alevin?.ready || n(c, 'warning.pocket', 'warning.sculpin', 'warning.flood', 'warning.silt') > 0,
-          covers: ['egg.flow'],
+          progress: facingLine,
+          // The facing line says what the flow cue beside the yolk ring would (vitals.ts flowCue): not both at once.
+          covers: ['egg.flow', 'egg.cue.into', 'egg.cue.turn'],
           keys: ['steer'],
         },
         {
@@ -143,20 +160,22 @@ export function guideSteps(stage: StageId, role: SpawnRole | null): GuideStep[] 
         {
           text: 'Rising, cloudy water means a flood. Get right down in the gravel {key:dive} and keep turning upstream until it passes.',
           done: (_s, c) => n(c, 'egg.floodOver') > 0,
-          covers: ['egg.floodComing', 'egg.flood'],
+          progress: facingLine,
+          covers: ['egg.floodComing', 'egg.flood', 'egg.cue.into', 'egg.cue.turn'],
           keys: ['steer', 'dive'],
         },
         {
           text: 'As silt clouds the water, head {key:forward} for a big stone with drifting specks beside it. Some of those gaps are low {key:dive}, some higher {key:rise}.',
           done: (_s, c) => n(c, 'egg.siltOver') > 0,
+          when: (_s, c) => n(c, 'warning.silt') > 0,
           covers: ['egg.siltComing', 'egg.silt'],
           keys: ['forward', 'dive', 'rise'],
         },
         {
           text: 'Keep facing upstream and stay low {key:dive}. Wait for the yolk to run low.',
           done: (s) => !!s.alevin?.ready,
-          progress: (s) => `yolk ${pct(s.yolk)}`,
-          covers: ['egg.loosening'],
+          progress: (s) => [`yolk ${pct(s.yolk)}`, facingLine(s)].filter(Boolean).join(' · '),
+          covers: ['egg.loosening', 'egg.cue.into', 'egg.cue.turn'],
           keys: ['steer', 'dive'],
         },
         { text: 'Now swim straight up {hold:rise}: up and away, toward the surface.', done: never, covers: ['egg.ready'], keys: ['rise'] },
@@ -167,11 +186,12 @@ export function guideSteps(stage: StageId, role: SpawnRole | null): GuideStep[] 
         {
           text: 'Swim {key:forward} and steer {key:steer}: turn one way, then the other.',
           done: (s, _c, o) => s.thrust > 0.3 && o.left >= TURN_GOAL && o.right >= TURN_GOAL,
+          skipIf: onboardingOver,
           covers: ['fry.controls'],
           keys: ['forward', 'steer', 'mouse'],
         },
-        { text: 'Change depth: hold dive {key:dive} until you sink, then hold rise {key:rise} until you climb.', done: (_s, _c, o) => o.down >= DEPTH_GOAL && o.up >= DEPTH_GOAL, keys: ['dive', 'rise'] },
-        { text: 'Now a burst {key:burst}: a quick dash that spends energy. Save it for escapes.', done: (_s, _c, o) => o.bursts > 0, keys: ['burst'] },
+        { text: 'Change depth: hold dive {key:dive} until you sink, then hold rise {key:rise} until you climb.', done: (_s, _c, o) => o.down >= DEPTH_GOAL && o.up >= DEPTH_GOAL, skipIf: onboardingOver, keys: ['dive', 'rise'] },
+        { text: 'Now a burst {key:burst}: a quick dash that spends energy. Save it for escapes.', done: (_s, _c, o) => o.bursts > 0, skipIf: onboardingOver, keys: ['burst'] },
         {
           text: 'Feed: the glowing plankton is just out past the weed edge. Swim through it.',
           done: (_s, c) => n(c, 'eat') >= EAT_GOAL,
@@ -192,7 +212,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null): GuideStep[] 
           keys: ['dive', 'rise'],
         },
         {
-          text: 'The cold months. Let go of {key:forward} and rest; take only food that drifts close.',
+          text: 'The cold months. Stop swimming and rest; take only food that drifts close.',
           done: (s) => s.fryPhase === 'decide' || s.fryPhase === 'second',
           progress: (s) => grownLine(s.fryGrowth),
           covers: ['fry.winterHint'],
@@ -412,7 +432,7 @@ export interface GuidePrompt {
 export function guidePrompt(state: GuideState, snap: GuideSnapshot): GuidePrompt | null {
   const steps = guideSteps(snap.stage, snap.role);
   const step = steps[state.index];
-  if (!step) return null;
+  if (!step || (step.when && !step.when(snap, state.counts))) return null;
   return { text: guideText(step.text), keys: step.keys ?? [], progress: step.progress?.(snap, state.counts) ?? null, step: state.index + 1, total: steps.length };
 }
 
@@ -424,7 +444,9 @@ export function guideSnapshot(w: World): GuideSnapshot {
   let alevin: GuideSnapshot['alevin'] = null;
   if (a) {
     const upstream = wrapAngle(a.currentAngle + Math.PI);
-    const aligned = Math.abs(wrapAngle(body.yaw - upstream)) < w.p.get('alevin.alignTolerance');
+    // The sim's own tolerance: tighter in the flood (egg.ts). With the wider one the facing line said "facing
+    // upstream" while the flood was working the alevin loose, and it hides the HUD's flow cue that would say turn (review 7).
+    const aligned = Math.abs(wrapAngle(body.yaw - upstream)) < w.p.get(a.flood === 'flood' ? 'alevin.floodTolerance' : 'alevin.alignTolerance');
     alevin = { hatched: a.phase === 'alevin', aligned, turning: a.warning, ready: a.ready, flowing: a.flowHere >= FLOWING, pocketSet: a.pocket.phase !== 'none' && a.pocket.phase !== 'forming' };
   }
   const female = sp ? w.live('female')[0] : undefined;
@@ -499,6 +521,15 @@ export class Guide {
   /** True if the step on screen (or, for a non-warning, one still to come) already says what this caption says. */
   covers(id: string, warning: boolean): boolean {
     return !!this.stage && guideCovers(this.stage, this.role, this.state.index, id, warning);
+  }
+
+  /**
+   * True if the step on screen right now already says this (its `covers`): a HUD word beside it would repeat it
+   * (the flow cue by the yolk ring, vitals.ts). Unlike `covers`, steps still to come don't count.
+   */
+  says(id: string): boolean {
+    if (!this.el || this.el.hidden || !this.stage) return false;
+    return !!guideSteps(this.stage, this.role)[this.state.index]?.covers?.includes(id);
   }
 
   /** Call every frame. `active` is false outside a guided life, or when not playing. */

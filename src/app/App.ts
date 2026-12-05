@@ -19,7 +19,8 @@ import { Params, type Difficulty, type ParamFile } from '../sim/params';
 import type { FishIdentity, SimEvent, StageId } from '../sim/types';
 import { World } from '../sim/world';
 import { challengeSetup, type ChallengeId } from '../sim/challenges';
-import { addToArchive, clearSave, readSave, requestPersistence, writeSave, type LifeSave, type SaveFile } from '../save/save';
+import { addToArchive, clearSave, readSave, writeSave, type LifeSave, type SaveFile } from '../save/save';
+import { askPersistOnce } from '../save/persist';
 import { $ } from '../ui/dom';
 // Menus: arrow keys / D-pad move focus, Enter / A choose, Esc / B go back one level (src/ui/menuNav.ts).
 import { MenuNav } from '../ui/menuNav';
@@ -159,7 +160,6 @@ export class App {
   private photoFrom: 'playing' | 'paused' = 'playing';
 
   async boot(): Promise<void> {
-    void requestPersistence();
     void loadNarration();
     const save = await readSave();
     if (save) this.archive = save.archive ?? [];
@@ -329,6 +329,8 @@ export class App {
     this.setDifficulty(opts.difficulty);
     this.retireLineage();
     this.lineage = foundLineage(this.params, opts);
+    // Ask the browser to keep the save, once per browser, now that a click started a line (persist.ts).
+    void askPersistOnce();
     this.deaths = [];
     this.pendingKids = null;
     this.startLife(null);
@@ -337,12 +339,15 @@ export class App {
   /** A stray carries on an extinct line in the same river. */
   foundFromStray(l: Lineage, seed: number, name: string): void {
     this.lineage = foundFromStray(this.params, l, seed, name);
+    void askPersistOnce();
     this.deaths = [];
     this.pendingKids = null;
     this.startLife(null);
   }
 
   continueSave(save: SaveFile): void {
+    // A line started before the game asked for persistent storage is asked on its first Continue instead.
+    void askPersistOnce();
     this.lineage = save.lineage;
     this.archive = save.archive ?? [];
     this.params = new Params(FILE, save.lineage.difficulty);
@@ -377,7 +382,7 @@ export class App {
     if (resume) {
       // The constructor starts the egg stage; drop its events so they don't show over the resumed stage.
       w.drainEvents();
-      w.restore(resume.checkpoint);
+      w.restore(resume.checkpoint, resume.seaWarmth ?? null);
       w.siblingsLeft = resume.siblingsLeft;
       // The saved fish had just died (the save was made on its death screen): reopen that screen.
       const last = resume.deaths.at(-1);

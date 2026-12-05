@@ -47,6 +47,7 @@ interface Graph {
   wash: Layer;
   texture: Layer & { lfo: OscillatorNode; depth: GainNode; drift: GainNode };
   drone: { osc: OscillatorNode; gain: GainNode };
+  motor: { osc: OscillatorNode; gain: GainNode; putter: OscillatorNode; depth: GainNode };
   swell: Layer & { lfo: OscillatorNode; depth: GainNode };
   roar: Layer;
   rain: Layer;
@@ -428,6 +429,12 @@ export class AudioEngine {
     const droneGain = gain(0, ambBus);
     const drone = osc('sine', E.droneFreq, droneGain);
 
+    // A distant outboard idling at the nets (silent elsewhere): a buzz under the world's muffle, its level puttering.
+    const motorGain = gain(0, ambBus);
+    const motor = osc('sawtooth', E.motorFreq, motorGain);
+    const motorDepth = gain(0, motorGain.gain);
+    const putter = osc('sine', E.putterRate, motorDepth);
+
     const swellGain = gain(0, ambBus);
     const swellFilter = filter('lowpass', 300, swellGain);
     loop(brown, swellFilter, AUDIO.noiseSeconds / 3, 1.04);
@@ -465,6 +472,7 @@ export class AudioEngine {
       wash: { filter: washFilter, gain: washGain },
       texture: { filter: texFilter, gain: texGain, lfo: texLfo, depth: texDepth, drift },
       drone: { osc: drone, gain: droneGain },
+      motor: { osc: motor, gain: motorGain, putter, depth: motorDepth },
       swell: { filter: swellFilter, gain: swellGain, lfo: swellLfo, depth: swellDepth },
       roar: { filter: roarFilter, gain: roarGain },
       rain: { filter: rainFilter, gain: rainGain },
@@ -543,6 +551,12 @@ export class AudioEngine {
     set(g.texture.drift.gain, p.wobbleRate * AUDIO.wobbleDrift.depth, a.wobbleRate * AUDIO.wobbleDrift.depth);
     set(g.drone.gain.gain, p.droneLevel, a.droneLevel);
     set(g.drone.osc.frequency, p.droneFreq, a.droneFreq);
+    // The motor putters between (1 - depth) and 1 of its level.
+    const pd = AUDIO.outboard.putterDepth;
+    set(g.motor.gain.gain, p.motorLevel * (1 - pd / 2), a.motorLevel * (1 - pd / 2));
+    set(g.motor.depth.gain, (p.motorLevel * pd) / 2, (a.motorLevel * pd) / 2);
+    set(g.motor.osc.frequency, p.motorFreq, a.motorFreq);
+    set(g.motor.putter.frequency, p.putterRate, a.putterRate);
     // The swell rises and falls between (1 - depth) and 1 of its level.
     set(g.swell.gain.gain, p.swellLevel * (1 - p.swellDepth / 2), a.swellLevel * (1 - a.swellDepth / 2));
     set(g.swell.depth.gain, (p.swellLevel * p.swellDepth) / 2, (a.swellLevel * a.swellDepth) / 2);

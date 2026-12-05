@@ -118,8 +118,9 @@ test('leaving a stage card for play stops its line, so the stage opening line is
   await expect.poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said.at(-1) ?? '')).toContain('Out of the gravel and into the lake');
   const n = await page.evaluate(() => (window as unknown as { __said: string[] }).__said.length);
   await page.evaluate(() => document.getElementById('btn-play')?.click());
-  // The lake's opening caption is read at once, not held behind the card's line until it had left the screen.
-  await expect.poll(() => page.evaluate((n) => (window as unknown as { __said: string[] }).__said.slice(n).join(' | '), n), { timeout: 4000 }).toContain('The lake.');
+  // The lake's opening caption is read at once, not held behind the card's line until it had left the screen (the stub's
+  // line lasts 30 s, so the default 15 s wait still tells the two apart; 4 s was too short for slow Firefox in CI).
+  await expect.poll(() => page.evaluate((n) => (window as unknown as { __said: string[] }).__said.slice(n).join(' | '), n)).toContain('The lake.');
 });
 
 test('a stage card does not read again a closing line already read aloud to its end', async ({ page }) => {

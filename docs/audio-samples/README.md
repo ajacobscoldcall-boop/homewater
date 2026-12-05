@@ -16,6 +16,7 @@ Levels are after the game's limiter at the default volume (70%). The script fail
 | [ambience-smolt-estuary](ambience/ambience-smolt-estuary.wav) | 14 s | From the river mouth into the estuary: the river fades and surf swells in toward the sea. | -7.8 dB | -21.1 dB |
 | [ambience-ocean-open](ambience/ambience-ocean-open.wav) | 16 s | The open ocean: low and vast, long swells overhead, and far off, now and then, an orca calling. | -10.6 dB | -22.1 dB |
 | [ambience-return-coast](ambience/ambience-return-coast.wav) | 10 s | The coast on the way home: swell and a low wash. | -9.7 dB | -22.2 dB |
+| [ambience-return-nets](ambience/ambience-return-nets.wav) | 12 s | Past a gillnet skiff on the way in: a faint outboard idling rises and falls as the fish passes. | -9.7 dB | -22.5 dB |
 | [ambience-return-river](ambience/ambience-return-river.wav) | 10 s | Inside the home river: a brighter rush. | -8.3 dB | -20.8 dB |
 | [ambience-return-riffle](ambience/ambience-return-riffle.wav) | 10 s | Over a riffle: louder and more turbulent. | -5.4 dB | -17.7 dB |
 | [ambience-return-falls-approach](ambience/ambience-return-falls-approach.wav) | 16 s | Swimming up to the falls: the roar rises from nothing to a thunder, through the rapids into the plunge pool. | -2.8 dB | -16.2 dB |
@@ -76,4 +77,4 @@ Levels are after the game's limiter at the default volume (70%). The script fail
 | [mix-fry-duck](mix/mix-fry-duck.wav) | 16 s | The lake as played: ambience and score; a narration line starts at 4 s and ends at 10 s, and music and ambience dip smoothly under it (the warning cue at 7 s is not ducked). | -8.3 dB | -26.7 dB |
 | [mix-falls](mix/mix-falls.wav) | 18 s | Up the rapids to the falls as played: score, roar rising, a bear warning at 8 s, a leap at 14 s. | -2.9 dB | -16.3 dB |
 
-Sound graph: 64 nodes built once; at most 10 one-shot voices at once in these clips. See docs/audio.md.
+Sound graph: 68 nodes built once (64 when the other clips were rendered); at most 10 one-shot voices at once in these clips. See docs/audio.md.

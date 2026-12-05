@@ -48,18 +48,25 @@ export class CaptionQueue {
 
   constructor(readonly cfg: CaptionQueueConfig = CAPTION_QUEUE) {}
 
+  /**
+   * Lines that `id` makes untrue go: dropped while waiting, cut on screen. Called for every line queued, and for a
+   * line the Field guide's step already says (it never shows, but what it says has still happened; bug hunt 7:
+   * "you will spawn with the winner" showed after the eggs were laid, because "Cover the eggs" was the guide's).
+   */
+  supersede(id: string, now: number, supersedes: Readonly<Record<string, readonly string[]>> = SUPERSEDES): void {
+    const gone = supersedes[id];
+    if (!gone?.length) return;
+    this.waiting = this.waiting.filter((w) => !gone.includes(w.id));
+    if (this.current && gone.includes(this.current.id)) {
+      this.hide(this.current, true);
+      this.nextAt = now;
+    }
+  }
+
   /** Queue a line. A warning cuts short a lower line on screen. What happened comes out of the next tick. */
   push(item: CaptionItem, now: number, supersedes: Readonly<Record<string, readonly string[]>> = SUPERSEDES): void {
     if ((this.current && sameLine(this.current, item)) || this.waiting.some((w) => sameLine(w, item))) return;
-    // Lines this one makes untrue go: dropped while waiting, cut on screen.
-    const gone = supersedes[item.id];
-    if (gone?.length) {
-      this.waiting = this.waiting.filter((w) => !gone.includes(w.id));
-      if (this.current && gone.includes(this.current.id)) {
-        this.hide(this.current, true);
-        this.nextAt = now;
-      }
-    }
+    this.supersede(item.id, now, supersedes);
     const cur = this.current;
     if (cur && item.tier === 'warning' && cur.tier !== 'warning') {
       // Cut the line on screen; it comes back first if it had barely been seen.

@@ -34,6 +34,7 @@ The graph has a fixed set of layers: a low wash (brown noise), a mid texture wit
 | Smolt, the river mouth and estuary | the river fades and surf swells in toward the sea | `smoltSection`, `smoltView().estuary` |
 | Ocean | low and vast, long swells overhead (fading deeper down), a far-off orca call now and then | depth |
 | Return, the coast | swell and a low wash | |
+| Return, the nets | a faint outboard idling near each gillnet skiff, a low putting buzz that rises as the fish nears the skiff at the end of a net line, gone when the fishery is closed (no lines out) | the `netLine` entities (`skiffSpots`, `outboardNear`) |
 | Return, the home river | a brighter rush; riffles louder; the rapids rougher still | `returnLayout`, `isRiffle`, the rapids' x range |
 | Return, the falls | a roar that rises and brightens as the fish nears the face | `fallsView().face`, `notchZ` |
 | Return, the lake crossing | quiet again, plops at the surface | `lakeView().inside` |
@@ -41,6 +42,8 @@ The graph has a fixed set of layers: a low wash (brown noise), a mid texture wit
 | Rain | a hiss and drops from above, fading with depth | `AudioEngine.setRain(0..1)` |
 
 Animals heard are only those the advisor's notes place there: orcas in the ocean (see the sound stream's open question in `docs/ADVISOR_NOTES.md`).
+
+**Outboards at the nets:** the skiffs are drawn at alternate ends of the return's net lines (`src/render/boats.ts`); `skiffSpots` in `mood.ts` puts the sound at the same ends and `readScene` gives the place `outboard`, 0 to 1 by distance to the nearest (`AUDIO.outboard.range` 45 units, shaped by `curve`). The sound is one small layer of its own (four nodes: a sawtooth at 110 Hz under the world's underwater muffle, its gain, and a 7.5 Hz putter on that gain), at most `AUDIO.outboard.level` (0.08) at the skiff itself. The existing drone could not carry it: a second pitch on the one sine drone only moved the drone's note, and at the drone's level the motor was lost in the coast's low wash. It is there to help find the nets by ear, in Documentary view too, and never to be loud: rendered (`ambience-return-nets` in `scripts/audio/page.ts`, `npm run audio:render -- ambience-return-nets`), passing a skiff lifts the motor's harmonics two to three times over the water's own sound in those bands and the clip's overall level by under 0.5 dB. With no nets out (a closed fishery) there are no lines, so no sound.
 
 **Rain hook:** the weather stream calls `app.audio.setRain(level)` (0 to 1) wherever it reads the weather each frame. Until then nothing calls it and there is no rain.
 
@@ -121,7 +124,7 @@ Until narration is recorded, the game can read its captions with the browser's o
 
 ## Cost and the node budget
 
-The graph is built once: **64 nodes** (limiter, buses and echo; wash, texture, drone, swell, roar, rain and swim layers on six looping noise sources; pad, bass, sweep and danger layer). A place only retunes it; continuous parameters update ten times a second and only when they change.
+The graph is built once: **68 nodes** (limiter, buses and echo; wash, texture, drone, outboard, swell, roar, rain and swim layers on six looping noise sources; pad, bass, sweep and danger layer). A place only retunes it; continuous parameters update ten times a second and only when they change.
 
 One-shot sounds are 2 to 5 nodes each, freed when they finish. Background sprinkles wait while 22 one-shot voices are already playing (`AUDIO.voices.max`); cues always play. In normal play about 3 to 13 voices sound at once.
 

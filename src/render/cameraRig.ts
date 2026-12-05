@@ -15,10 +15,13 @@
  *   too far), and eases back out slowly.
  * - Stays under the water surface, which is a hard visual line.
  * - A short shake on a near miss, off with reduced motion.
+ * - Hunters at the lens (`CameraAim.hunters`): a hunter's body coming close to where the camera would be eases the
+ *   boom longer and aside, away from it (hunterLens.ts); with reduced motion it cuts instead of swinging.
  *
  * Plain vector maths so it can be unit tested without WebGL. Tuning: cameraConfig.ts.
  */
-import { CAMERA, type CameraView } from './cameraConfig';
+import { CAMERA, LENS, type CameraView } from './cameraConfig';
+import { LensEase, lensPress, NO_PRESS, type Capsule } from './hunterLens';
 
 export interface V3 {
   x: number;
@@ -56,6 +59,8 @@ export interface CameraAim {
   /** A hot threat to bring on screen, and how strongly (0..1). Pass null while a cinematic shot plays. */
   threat?: V3 | null;
   threatWeight?: number;
+  /** Hunters' drawn bodies near the fish (hunterLens.ts): the camera keeps clear of them. */
+  hunters?: readonly Capsule[];
 }
 
 export interface FishPose {
@@ -171,6 +176,9 @@ export class CameraRig {
   private threatLook = 0;
   private lastThreat: V3 = { x: 0, y: 0, z: 0 };
   private centre: V3 = { x: 0, y: 0, z: 0 };
+  /** Hunters at the lens: the eased press (hunterLens.ts). */
+  private lens = new LensEase();
+  private lensCut = 0;
 
   /** Snap to the fish on the next update (a new stage, a teleport). */
   reset(): void {
@@ -190,6 +198,11 @@ export class CameraRig {
   /** How far the view is swung round to side-on (0..1), for tests and the debug panel. */
   get sideOnShare(): number {
     return this.sideOn;
+  }
+
+  /** How far the boom is pushed back (0..1) and swung aside (-1..1) by a hunter at the lens. */
+  get lensShare(): { longer: number; swing: number } {
+    return { longer: this.lens.longer, swing: this.lens.swing };
   }
 
   /** The boom's current swing toward a threat (rad). */
@@ -257,7 +270,7 @@ export class CameraRig {
     // Where the camera wants to be: behind the fish, off to its side (chase), swung round further for side-on
     // framing and toward a threat, and aside by `dodge` when blocked; under the surface.
     const spread = side * Math.max(0, aim.spread ?? 0);
-    const d = (v.boom.perScale * f.scale + v.boom.base) * (1 + c.frame.longer * side) + spread;
+    let d = (v.boom.perScale * f.scale + v.boom.base) * (1 + c.frame.longer * side) + spread;
     const up = v.boom.up + (c.frame.up - v.boom.up) * side;
     const back = v.boom.back;
     // Which side: open water when the stage starts, and again when a framed moment begins (side-on wants room).
@@ -277,7 +290,7 @@ export class CameraRig {
     const baseWant = this.sideSign * (v.side + (c.frame.angle - v.side) * side);
     if (snap) this.baseYaw = baseWant;
     else this.baseYaw += (baseWant - this.baseYaw) * follow(reducedMotion ? c.frame.followReduced : c.frame.follow, dt);
-    const baseYaw = this.baseYaw + this.swing;
+    let baseYaw = this.baseYaw + this.swing;
     const boomTo = (yawOffset: number, end: V3): V3 => {
       const h = heading(this.yaw + baseYaw + yawOffset, this.pitch, this.h);
       end.x = o.x - h.x * d * back;
@@ -286,6 +299,15 @@ export class CameraRig {
       end.y = Math.min(top, Math.max(probe.ground(end.x, end.z) + c.margin, end.y));
       return end;
     };
+    // Hunters at the lens: where the camera would be with no press, how hard hunters' bodies press on it there, and
+    // the eased push (longer, and aside away from the body). Reduced motion: a cut, no swing.
+    if (snap) this.lens.reset();
+    const press = aim.hunters?.length ? lensPress(boomTo(this.dodge, this.end2), f.pos, aim.hunters, d) : NO_PRESS;
+    this.lens.step(press, snap ? 0 : dt, reducedMotion);
+    d *= 1 + LENS.longer * this.lens.longer;
+    baseYaw += LENS.swing * this.lens.swing;
+    const cutNow = reducedMotion && this.lens.longer !== this.lensCut;
+    this.lensCut = this.lens.longer;
     const end = boomTo(this.dodge, this.end);
 
     // March the boom; if it has to pull in a long way, try rising instead.
@@ -332,6 +354,7 @@ export class CameraRig {
     // Ease the boom out slowly, pull it in fast, and never past the clear length.
     const soft = Math.max(0, clear - c.margin);
     if (this.boom < 0 || snap) this.boom = clear;
+    else if (cutNow) this.boom = Math.min(soft, len);
     else if (soft < this.boom) this.boom += (soft - this.boom) * follow(c.pullIn, dt);
     else this.boom += (Math.min(soft, len) - this.boom) * follow(c.easeOut, dt);
     this.boom = Math.min(this.boom, clear);

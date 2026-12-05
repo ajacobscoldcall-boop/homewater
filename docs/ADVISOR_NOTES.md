@@ -459,3 +459,9 @@ The "Running dry" challenge (src/sim/challenges/dryRun.ts) is a stand-alone leve
 - **Intakes and screens.** Fish pressed against an intake screen (impingement) tire and can die. Is this fair to show for adult salmon, which are usually too strong for screened intakes, or would the line be better about smaller fish? (Affects `dry.intake`, `dry.screen`, `death.intake`.)
 - **What the journal may say.** The entry says water taken from a stream lowers its flow, that low, warm water can make riffles hard to pass, and that heat and low oxygen harm migrating fish. Is there anything here the notes don't support, and is there a published source the advisor would point to for flow withdrawals and salmon passage?
 
+## Open questions from set nets as scenery
+
+Design audit item C. Render only: a few set nets stand along the shore beside the home river's mouth on the return (`src/render/env/setNets.ts`), shown neutrally as part of the landscape; the simulation has no net there and no caption names them.
+
+- **Set nets by the river mouth:** each is a line of floats running about 6-9 m out from the bank, its mesh hanging about 1.6 m below, a rope up the bank to a stake at the water's edge and a red buoy anchored at the outer end. Two to four of them, either side of the home mouth, in the water a few metres deep just off the bank. **Open:** is this a fair picture of shore-based set nets and subsistence nets near a Bristol Bay-type river mouth (length, depth, how they are anchored, how far apart), and are they set right beside a river's mouth or kept some distance from it?
+- **A plain caption:** the design wanted these shown without judgement. **Open:** should the game add one plain caption when the fish first passes them, and what should it say? A draft for you to change or drop: "Set nets along the shore: people here fish for salmon from the beach." Nothing is shown until you have checked the words.

@@ -111,7 +111,7 @@ describe('guide progression', () => {
     st = countGuideEvents(st, [ev('caption', 'egg.siltOver')]);
     st = advanceGuide(st, s, 0.1);
     expect(st.index).toBe(6);
-    expect(guidePrompt(st, s)?.progress).toBe('yolk 100%');
+    expect(guidePrompt(st, s)?.progress).toBe('yolk 100% · facing upstream');
     s = snap({ alevin: { hatched: true, aligned: true, turning: false, ready: true } });
     st = advanceGuide(st, s, 0.1);
     expect(st.index).toBe(7);

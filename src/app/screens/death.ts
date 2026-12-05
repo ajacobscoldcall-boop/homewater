@@ -4,13 +4,13 @@
  */
 import { lakeView } from '../../sim/stages/returnLake';
 import { deathBeatPlan } from '../../render/goreConfig';
-import { markExtinct, recordLife, strayRescue, type Lineage } from '../../sim/lineage';
+import { markExtinct, namesTaken, recordLife, strayRescue, type Lineage } from '../../sim/lineage';
 import type { World } from '../../sim/world';
 import { addToArchive, readSave } from '../../save/save';
 import { $, h } from '../../ui/dom';
 import { playDeathBeat } from '../../ui/endSequence';
 import { extinctionPanel } from '../../ui/lineageView';
-import { caption, deathLineId, DEATH_TITLES, STAGE_TITLES } from '../../ui/text';
+import { caption, deathLineId, DEATH_TITLES, siblingCarriesOn, STAGE_TITLES } from '../../ui/text';
 import type { App } from '../App';
 import { lifeRecord } from '../saving';
 import { showNaming } from './naming';
@@ -52,7 +52,7 @@ export function showDeath(app: App, w: World): void {
       h('p', { class: 'label' }, `${w.fish.name} · ${STAGE_TITLES[w.stageId]}`),
       h('h2', {}, DEATH_TITLES[cause]),
       h('p', {}, science),
-      h('p', { class: 'muted' }, `A sibling carries on from the last checkpoint. ${w.siblingsLeft} sibling${w.siblingsLeft === 1 ? '' : 's'} left.`),
+      h('p', { class: 'muted', id: 'death-sibling' }, siblingCarriesOn(w.siblingsLeft, l.difficulty === 'wild')),
     );
     showNaming(Math.floor(Math.random() * 1e9), [...l.usedNames, ...app.deaths.map((d) => d.name)], (name) => {
       l.usedNames.push(name);
@@ -115,7 +115,7 @@ export function showExtinction(app: App, l: Lineage, deathTitle: string, science
       onNewLineage: () => showSetup(app),
       onStray: () => {
         const seed = Math.floor(Math.random() * 2 ** 31);
-        showNaming(seed, [], (name) => app.foundFromStray(l, seed, name));
+        showNaming(seed, namesTaken(l), (name) => app.foundFromStray(l, seed, name));
       },
     }),
   );
@@ -127,5 +127,5 @@ export function strayFromTitle(app: App, save: { lineage: Lineage; archive?: Lin
   app.setDifficulty(l.difficulty);
   app.archive = save.archive ?? [];
   const seed = Math.floor(Math.random() * 2 ** 31);
-  showNaming(seed, [], (name) => app.foundFromStray(l, seed, name));
+  showNaming(seed, namesTaken(l), (name) => app.foundFromStray(l, seed, name));
 }

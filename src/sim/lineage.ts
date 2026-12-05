@@ -75,6 +75,9 @@ export interface Lineage {
 /** A lineage is known by its founder's name. */
 export const lineageName = (l: Lineage): string => l.usedNames[0] ?? l.records[0]?.name ?? l.current.name;
 
+/** Every name a line has used (its named fish, its records and its current fish), so a stray founding a new line in the same river is offered fresh names (bug hunt 7). */
+export const namesTaken = (l: Pick<Lineage, 'usedNames' | 'records' | 'current'>): string[] => [...new Set([...l.usedNames, ...l.records.map((r) => r.name), l.current.name])];
+
 export function suggestName(rng: Rng, used: readonly string[]): string {
   const free = NAMES.filter((n) => !used.includes(n));
   if (free.length) return rng.pick(free);

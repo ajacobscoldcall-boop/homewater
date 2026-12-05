@@ -1,0 +1,49 @@
+/**
+ * Hunters at the lens (fresh look 2, item 5): parts of a hunter right by the camera are dithered out, as the plants
+ * between the camera and the fish are (env/kit.ts plantView), so a body sweeping past the lens is not a dark wall.
+ *
+ * The code sits in every fish material (fishMesh.ts) and animal material (animals.ts) behind a per-material switch
+ * (`uLensOn`, 0 by default), so turning it on for a hunter compiles no new shader program (programKeeper.ts: a
+ * compile stalls a frame under software GL, and a hunter's first appearance is the worst moment for one).
+ * The Renderer turns it on for the hunters it draws and sets `lensFade` each frame. Tuning: cameraConfig.ts `LENS`.
+ */
+import * as THREE from 'three';
+
+/** x: 1 on, 0 off (first person, photo mode); y: nearer the lens than this (units) is gone; z: drawn whole from here. */
+export const lensFade = { value: new THREE.Vector3(0, 0, 0) };
+
+/** The per-material switch: add to the material's own uniforms. */
+export const lensUniform = (): { value: number } => ({ value: 0 });
+
+/** Add the fade to a MeshStandardMaterial's shader (call inside onBeforeCompile). `on` is the material's switch. */
+export function injectLensFade(shader: THREE.WebGLProgramParametersWithUniforms, on: { value: number }): void {
+  shader.uniforms.uLensFade = lensFade;
+  shader.uniforms.uLensOn = on;
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      '#include <common>',
+      `#include <common>
+      uniform vec3 uLensFade;
+      uniform float uLensOn;
+      float hwLensHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`,
+    )
+    .replace(
+      '#include <clipping_planes_fragment>',
+      `#include <clipping_planes_fragment>
+      if (uLensOn > 0.5 && uLensFade.x > 0.5) {
+        float hwSeen = smoothstep(uLensFade.y, uLensFade.z, length(vViewPosition));
+        if (hwSeen < hwLensHash(floor(gl_FragCoord.xy))) discard;
+      }`,
+    );
+}
+
+/** Turn the fade on for every material under an object that has the switch (a hunter's model). */
+export function lensFadeOn(obj: THREE.Object3D): void {
+  obj.traverse((o) => {
+    const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    for (const m of Array.isArray(mat) ? mat : mat ? [mat] : []) {
+      const u = (m.userData.uniforms as { uLensOn?: { value: number } } | undefined)?.uLensOn ?? (m.userData.lensOn as { value: number } | undefined);
+      if (u) u.value = 1;
+    }
+  });
+}

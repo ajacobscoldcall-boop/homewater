@@ -10,7 +10,7 @@
  * a lake with the home creek or river feeding it (or its beach), an outlet
  * river down to the sea. Coordinates are in a 1000 × 560 view box.
  */
-import type { LifeRecord } from '../sim/lineage';
+import type { LifeRecord, Lineage } from '../sim/lineage';
 import { STAGE_IDS, type DeathCause, type Habitat, type Sex, type StageId } from '../sim/types';
 
 export const MAP_W = 1000;
@@ -275,6 +275,12 @@ export function layoutLifeMap(m: MapInput): MapLayout {
   else if (m.state === 'died') {
     const last = m.deaths.at(-1);
     reached = last ? deathPoint(last, 0).i : s0;
+  } else if (m.stage === 'fry') {
+    // Fresh look 2: the fry stage is lived in the lake, so its card shows the fish there, not back at the nest
+    // where the stage's stretch of route begins (the creek down to the lake is behind it).
+    const [a, b] = spans.fry;
+    reached = a;
+    for (let i = a; i <= b; i++) if (dist(route[i]!, inlet) < dist(route[reached]!, inlet)) reached = i;
   } else reached = s0;
   function deathPoint(d: { stage: StageId; cause: DeathCause; where?: 'lake' }, k: number) {
     // On the lake crossing: spread along it.
@@ -317,7 +323,8 @@ export function layoutLifeMap(m: MapInput): MapLayout {
     event('return', FALLS, 'Past the falls', 'falls');
     event('return', crossing[Math.floor(crossing.length / 2)]!, 'Home across the lake', 'lake');
   }
-  if (m.state === 'spawned') event('spawn', nest, m.eggs ? `Spawned: ${m.eggs.toLocaleString('en')} eggs` : 'Spawned', 'nest');
+  // A male's eggs are the ones he fertilized (bug hunt 7: "Spawned: 2,100 eggs" read as if he had laid them).
+  if (m.state === 'spawned') event('spawn', nest, m.eggs ? `Spawned: ${m.eggs.toLocaleString('en')} eggs${m.sex === 'M' ? ' fertilized' : ''}` : 'Spawned', 'nest');
 
   // A label inside the top of each ring at sea.
   const years: YearLabel[] = Array.from({ length: sea }, (_, k) => {
@@ -414,6 +421,34 @@ export function mapFromRecord(rec: LifeRecord): MapInput {
     eggs: rec.result?.eggs ?? null,
     name: rec.name,
   };
+}
+
+/** An ancestor's journey, opened from its node in the family tree: the map input and the words around it. */
+export interface AncestorJourney {
+  record: LifeRecord;
+  input: MapInput;
+  /** The tree node's accessible name. */
+  label: string;
+  /** The panel's heading. */
+  title: string;
+}
+
+const possessive = (name: string) => (name.endsWith('s') ? `${name}'` : `${name}'s`);
+
+/** The tree node's accessible name: "Show <name>'s journey". */
+export function journeyLabel(name: string): string {
+  return `Show ${possessive(name)} journey`;
+}
+
+/**
+ * The journey of the line's fish in `generation`, from its saved life record (no save change: the
+ * records already hold habitat, sex, jack, sea and lake years, deaths and eggs). Null for a generation
+ * with no record yet (the fish living now, whose map is on its stage cards).
+ */
+export function ancestorJourney(l: Pick<Lineage, 'records'>, generation: number): AncestorJourney | null {
+  const record = l.records.find((r) => r.generation === generation);
+  if (!record) return null;
+  return { record, input: mapFromRecord(record), label: journeyLabel(record.name), title: `${possessive(record.name)} journey` };
 }
 
 /** The map for a life in progress, at the start of its current stage (stage cards). */

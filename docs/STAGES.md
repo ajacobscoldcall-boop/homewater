@@ -1,13 +1,15 @@
 # Homewater: Stage Design Tables
 
-One table per stage, written before the stage is built. Each table covers:
+One table per stage, first written before the stage was built and kept up to date as it changed. Each table covers:
 - **Verb:** what the player mostly does.
 - **Decision:** the real choice the player makes.
 - **Threats:** with how each one warns the player.
 - **Failure:** what ends this fish's life.
-- **Length:** the target length in milestone 1 (M1, grey boxes) and in the full game.
+- **Length:** how long the stage takes now, and the full-game target from the design brief.
 
-M1 is a crude whole life of about 5 minutes. Later milestones deepen each stage toward the full-game column without changing its shape.
+The **Now** column describes the game as built. The **Full game** column is the target or a later idea; where it says "Same", the stage already does it.
+
+Milestone 1 was a crude whole life of about 5 minutes. Every stage has been deepened since. A first life now takes about 15 minutes of bot play (a person likely 18-22 minutes), and a later life about 12 (`docs/balance/REPORT.md`). The owner's aim is a first life of 20-30 minutes, with later lives as shorter vignettes. Stage lengths below come from the balance report and the probes named in the decision log.
 
 The numbers live in `src/data/params.json`. The design here describes behaviour, not values.
 
@@ -15,15 +17,21 @@ The numbers live in `src/data/params.json`. The design here describes behaviour,
 
 | Input | Action |
 |---|---|
-| Mouse (click to capture) or A / D | Steer |
-| W | Swim forward |
+| Mouse (click to capture) or A / D (or the arrow keys) | Steer |
+| W | Swim forward (in the egg stage: crawl) |
 | S | Ease off and hold position against the current |
 | Space / C | Rise / dive |
-| Shift | Burst: fast, costs energy |
-| E | Stage action: dig, charge, or dart in |
-| V | Switch third-person / first-person |
+| Shift | Burst: a fast dash forward that costs energy (hold it at the falls to leap) |
+| E | Stage action: dig, cover the eggs, or dart in |
+| V | Camera: low chase, high, first-person |
 | H | Show or hide the detailed HUD |
+| J | Field journal |
+| G | Skip the Field guide steps |
+| P | Photo mode |
+| M | Mute |
 | Esc | Pause |
+
+Every key can be rebound (Settings, Controls). A standard gamepad works too, and a touch screen gets on-screen controls: a stick, Rise, Dive and Burst, and Act on the return and the grounds.
 
 ## 1. Egg and alevin
 
@@ -33,7 +41,7 @@ The advisor said eggs can do little, but alevin orient into the current (positiv
 |---|---|---|
 | **Verb** | Turn to face into the current (A/D or mouse). Sink (C) or rise (Space) within the gravel. Crawl (W) a short way through the gaps between the stones. Ride out one flood. | Same, with more varied flows |
 | **Decision** | **Sink:** deeper is more sheltered from surges. **Time the rise:** swim up toward the light once the yolk is nearly used. Rising early leaves you exposed to surges. Every move costs a little yolk, and leftover yolk becomes the fry's starting energy. **Where to lie:** out of still water; in the silt, beside the big stone whose gap is open at your height (low beside some stones, higher beside others); when the sculpin comes, down deep against a stone, and then not moving at all, because movement draws it. | Same |
-| **Threats** | **Flow surges:** the drifting flecks swing to a new direction, then surge. A misaligned alevin gets loosened. **The flood** (once, about a third of the way through the yolk): the water rises, darkens and clouds with silt for about 4 s (longer on Field guide, shorter on Wild) while the flow swings to the flood's direction; then about 7 s of scouring flow that swings suddenly from side to side. Only a fish deep in the gravel and facing upstream holds; the top of the gravel is stripped however well you face. **Brood-mates:** about a dozen alevin hatch around the player; the flood tears most of them out (more in high-water years) and surges take a few more, so the loss the advisor describes (only 10-20% of eggs emerge) is seen. The card after the flood says how many were lost. **The low-oxygen pocket** (first): the flecks around the alevin slow and stop, the water turns murky, and after a few seconds the oxygen falls; the oxygen and strength rings appear, the heartbeat starts as it weakens, and crawling out to moving water restores it. **The sculpin:** a mottled bottom fish glides in over the gravel (a warning and a marker), then noses into the gaps at one spot after another for about 7 s; movement and lying high give the alevin away, and even a still alevin in the open can be found, but one still and deep against a big stone is not. It may take a brood-mate. **Silt** (after the flood): the water clouds and dims and the flecks slow, then silt settles and clogs the gravel for about 16 s; water still moves only in the gap beside each large stone, at that stone's height. Brood-mates lying in clogged gravel are smothered, and a caption says how many are left. A first life meets all four in order (pocket, sculpin, flood, silt); later lives the flood and one other. | Plus freezing |
+| **Threats** | **Flow surges:** the drifting flecks swing to a new direction, then surge. A misaligned alevin gets loosened. **The flood** (once, when about two fifths of the yolk is used): the water rises, darkens and clouds with silt for about 4 s (longer on Field guide) while the flow swings to the flood's direction; then about 7 s of scouring flow that swings suddenly from side to side. Only a fish deep in the gravel and facing upstream holds; the top of the gravel is stripped however well you face. **Brood-mates:** about a dozen alevin hatch around the player; the flood tears most of them out (more in high-water years) and surges take a few more, so the loss the advisor describes (only 10-20% of eggs emerge) is seen. A caption after the flood says how many were lost. **The low-oxygen pocket** (first): the flecks around the alevin slow and stop, the water turns murky, and after a few seconds the oxygen falls; the oxygen and strength rings appear, the heartbeat starts as it weakens, and crawling out to moving water restores it. **The sculpin:** a mottled bottom fish glides in over the gravel (a warning and a marker), then noses into the gaps at one spot after another for about 7 s; movement and lying high give the alevin away, and even a still alevin in the open can be found, but one still and deep against a big stone is not. It may take a brood-mate. **Silt** (after the flood): the water clouds and dims and the flecks slow, then silt settles and clogs the gravel for about 16 s; water still moves only in the gap beside each large stone, at that stone's height. Brood-mates lying in clogged gravel are smothered, and a caption says how many are left. A first life meets all four in order (pocket, sculpin, flood, silt); later lives the flood and one other. | Plus freezing |
 | **Failure** | Washed out (scour), smothered (no oxygen), taken by a sculpin, or exhausted (yolk spent with no emergence) | Same |
 | **Length** | About 2 min in a first life (all four events); under a minute in later lives (the flood and one other), including a 4 s egg interlude | 2 min first life, then a 1 min vignette |
 
@@ -43,7 +51,7 @@ Built from authored moments and lived lake days, joined by time skips (the scene
 
 | Moment | What happens |
 |---|---|
-| **Weed-edge lesson** (early summer) | A plankton patch just outside the weeds. After a few seconds a Dolly Varden notices the fry, warns (rings, a longer warning than later ones), then chases. Darting into the weeds ends the chase. |
+| **Weed-edge lesson** (early summer) | A plankton patch just outside the weeds. After a few seconds (in a first life, once the fry has taken a few bites, and never in the first 15 s) a Dolly Varden notices the fry, warns (rings, a longer warning than later ones), then chases. Darting into the weeds ends the chase. |
 | **Lake days** (summer) | The summer is lived as lake days (about a minute each, two in the first summer): dawn, day, dusk, night, with the light and the sky following. By day the plankton sinks deep and thins out, the surface and the shallows are bright and warm (warm water burns growth), mergansers hunt from the surface, and a Dolly Varden sees a fry from far off near the top: keep deep and dark. From dusk to dawn the plankton is up near the surface: the best feeding is at dusk and dawn, in the half-light, when char see less far; at night it is too dark to feed well. One char keeps to the weed edge, the others patrol deep by day and rise from dusk to dawn, so neither depth is simply safe. |
 | **Winter under the ice** | Cold slows the fish, energy barely recovers, and every movement costs reserves. Food is a few drifting specks. Winter starts with more reserves after a good summer. With reserves empty, the fry burns its own growth. A slow predator still patrols. |
 | **Spring decision** | The ice breaks up. Follow the drifting current to the outlet to leave (most fish do), or wait in the weeds to stay another year. A hint says whether this year's growth was good. |
@@ -65,13 +73,13 @@ The advisor said predation during outmigration is the key bottleneck, and pictur
 
 | | Now | Full game |
 |---|---|---|
-| **Verb** | Ride the current downriver in a school of 40 smolts. Dodge, dive and burst. | Same, longer, with night runs |
-| **Decision** | **Stay with the school:** predators pick from the whole school, so close school-mates dilute your risk. A bird strike or seal lunge that reaches you among school-mates takes only one fish, and it is often another one (strongly on Field guide, a little on Wild). After a near miss, predators pick other fish for a moment (2-3 s on Field guide, under 1 s on Wild). **Spend energy:** bursts are limited. **Choose your water:** deep water avoids birds, banks give cover, and open water is fast. | Same |
+| **Verb** | Ride the current downriver at night in a school of 40 smolts. Dodge, dive and burst. Then cross the estuary at first light. | Same, longer |
+| **Decision** | **Stay with the school:** predators pick from the whole school, so close school-mates dilute your risk. A bird strike or seal lunge that reaches you among school-mates takes only one fish, and it is often another one (more strongly on Field guide). After a near miss, predators pick other fish for a moment (3 s on Field guide, 1.5 s on Wild). **Spend energy:** bursts are limited. **Choose your water:** deep water avoids birds, banks give cover, and open water is fast. | Same |
 | **Threats** | **Lake outlet:** char lunge from below, with a ring warning (none in the first 6 s after the card, `smolt.charStartGrace`); burst on downstream when one lunges. **River:** diving birds (a shadow on the surface) and mergansers (a splash ahead, a short dive, then an underwater chase). **River mouth:** gull flocks with several shadows, and seals (bubbles and a dark shape, then a straight lunge aimed ahead of the target). | Plus terns and larger fish |
-| **Failure** | Taken by a char, bird, merganser or seal | Same |
+| **Failure** | Taken by a char, bird, merganser, gull or seal | Same |
 | **Estuary** | The run ends in a brackish estuary at first light: salinity rises seaward and with depth under a fresher top layer. Readiness for salt water grows all run and faster in brackish water; water saltier than the fish is ready for drains energy and weakens recovery and burst. Hold at the fresh-salt boundary until ready, or push on and pay. Gulls at the mouth; seals show far ahead and keep their distance while they warn. Checkpoint at the estuary's edge. | Same |
 | **Also** | The stage-end card says how many of the 40 school-mates were taken | Same |
-| **Length** | About 50-80 s with the estuary | 4 min |
+| **Length** | About 1-1.3 min with the estuary (careful players longer: they hold at the fresh-salt boundary until ready) | 4 min |
 
 ## 4. Ocean years
 
@@ -89,10 +97,11 @@ A route through the seasons, joined by time skips with an ocean map, kept within
 |---|---|---|
 | **Verb** | Feed through the seasons and dodge each season's hunter | Same |
 | **Decision** | Each season, feed at the rich patch (more growth, but the season's hunter comes for a fish that lingers where the food is thickest) or keep to the thin patch (safer, slower growth). A warm year at sea has less food; a crowded year less in summer and autumn. | Same |
-| **Threats** | **Seal:** bubbles and a dark shape, then a lunge aimed ahead (keep your distance, then turn hard as it lunges). **Orca:** a silhouette and warning, then a charge (swim across its path). **Salmon shark:** a grey shape below, then a strike. Warnings are longer after the reveal (the fish is bigger). | Plus seabirds at the surface |
+| **Threats** | **Seal:** bubbles and a dark shape, then a lunge aimed ahead (keep your distance, then turn hard as it lunges). **Orca:** a silhouette and warning, then a charge (swim across its path). **Salmon shark:** a grey shape below, then a strike. Warnings are longer after the reveal on Field guide (the fish is bigger); on Wild they stay about as long as before it. Each season's hunter first passes once at the edge of sight, then hunts. | Plus seabirds hunting at the surface |
+| **Company** | Between hunts, loose schools of other sockeye cross at a distance (never in a pinks season), and seabirds rest on the surface overhead, seen through Snell's window. | Same |
 | **Failure** | Taken by an orca, seal or salmon shark; lost at sea at the turn of a later year | Same |
 | **Growth** | The fish is drawn and swims at its size along the route (about a third of adult size in the first summer). Bites before the reveal and the lake's freshwater score make `growthPerf` (jack odds, adult size); bites after it nudge adult size. | Same |
-| **Length** | A first life about 4-4.7 min at sea for 2-3 years (a jack about 2); later lives 2-3.5 min | 6 min |
+| **Length** | A first life about 4 min at sea for 2 years and 6 for 3 (a jack about 2); later lives about 3.5 min on average (2-4) | 6 min |
 
 ## 5. The return: navigation
 
@@ -100,9 +109,9 @@ The advisor said navigation is the most interesting challenge. Salmon follow the
 
 | | Now | Full game |
 |---|---|---|
-| **Verb** | Follow a faint magnetic track across open water to the coast, then pick the right river mouth and swim upstream following the scent | Same, longer, with a lake crossing |
-| **Decision** | **At sea:** stay on the track. It only shows when you are near it, so sweep to find it again. **At the nets:** find a gap; small fish slip through. **At the coast:** which mouth? Wrong rivers dead-end, so back out. **Upstream:** spend fat to burst, or rest in slack water. **In the rapids:** dash from boulder to boulder and rest in the slack water behind each. **At the falls:** rest deep in the plunge pool, then from its foot swim at the falls near the surface holding burst: the fish builds speed and leaps at the white water of the standing wave below the low step (a leap ring shows how good a leap from here would be, and every miss says why). A miss costs energy and a little fat and drops the fish back; the side channel opens after 2 misses (Field guide) or 3 (Wild): a longer climb that costs fat. **Across the lake:** wait while the spawning colours come on (cool deep water in a warm year), then follow the home scent to the right stream or beach; wrong ones dead-end. **At the fork:** test a branch and back out if the scent fades. | Same, plus timing against tides and fishery openings |
-| **Threats** | **Gillnets** across the approach. **Bears** at the riffles and on the lip of the falls (a shadow and a splash first). **Anglers' lures** swinging across the pools: if hooked, burst repeatedly to tear free. **Fat** running out, faster in warm, low-water years. **Heat** in warm, low-water years: heat stress builds in warm water and eases in cool pools, seeps and the lake below the thermocline; time spent heat-stressed adds to a lasting toll carried to the grounds, and only full stress in the very hottest water kills on the spot. | Plus eagles |
+| **Verb** | Follow a faint magnetic track across open water to the coast, then pick the right river mouth and swim upstream following the scent, then cross the nursery lake to the home stream or beach | Same, longer |
+| **Decision** | **At sea:** stay on the track. It only shows when you are near it, so sweep to find it again. **At the nets:** find a gap; small fish slip through. **At the coast:** which mouth? Wrong rivers dead-end, so back out. **Upstream:** spend fat to burst, or rest in slack water. **In the rapids:** dash from boulder to boulder and rest in the slack water behind each. **At the falls:** rest deep in the plunge pool, then from its foot swim at the falls near the surface holding burst: the fish builds speed and leaps at the white water of the standing wave below the low step (a leap ring shows how good a leap from here would be, and every miss says why). A miss costs energy and a little fat and drops the fish back; the side channel opens after 2 misses (Field guide) or 3 (Wild): a longer climb that costs fat. **Across the lake:** wait while the spawning colours come on (resting deep and still brings them on faster, and the deep water is cool in a warm year), then follow the home scent to the right stream or beach; wrong ones dead-end. **At the fork:** test a branch and back out if the scent fades. | Same, plus timing against tides and fishery openings |
+| **Threats** | **Gillnets** across the approach. **Bears** at the riffles and on the lip of the falls (a shadow and a splash first), and at the lake's stream mouths and beaches, where they reach only shallow water. **Anglers' lures** swinging across the pools: if hooked, burst repeatedly to tear free. **Fat** running out, faster in warm, low-water years. **Heat** in warm, low-water years: heat stress builds in warm water and eases in cool pools, seeps and the lake below the thermocline; time spent heat-stressed adds to a lasting toll carried to the grounds, and only full stress in the very hottest water kills on the spot. | Plus eagles |
 | **Company** | About a dozen other sockeye join at the home river's mouth and travel with the player: they hold in pools, jostle, try the falls (some fail), and split at the fork. A bear's swipe among them takes only one fish, and a bear may go for one of them instead of the player. | Same |
 | **Failure** | Caught in a net, taken by a bear, landed by an angler, exhausted, or killed by heat in extreme water | Same |
 | **Checkpoint** | Inside the home river; above the falls; at the lake | After each encounter |
@@ -125,9 +134,9 @@ The advisor's answers that shape this stage:
 | **Decision** | **Female:** which gravel. Medium cobble is best; coarse is hard to dig and fine gives the eggs less oxygen; the best patches draw more rival females, and on crowded grounds space goes first. Then cover the eggs at once, or chase a rival or a char first. **Large male:** when and where to meet a rival. Side-on and early beat head-on and late, but size still dominates. After spawning, leave for a second female (costs strength, bears come more often) or stay. **Jack:** fight for a spot, or wait in the open and risk the guard. Go at once, or let another jack go first. | Same |
 | **Threats** | **Rivals.** **Bears:** a shadow over a chosen fish, then a swipe. Bears choose males first, and jacks hiding in a spot are safe. **Other jacks:** taking your spot or your opening; there are more of them in jack-rich years. **Rival females** digging over the eggs, more often late in the season, on crowded grounds and on good gravel. **Egg thieves:** char come for uncovered eggs (a warning, then they eat until charged off or the eggs are covered); over a shallow redd a gull too, which only covering stops. **The crowd:** dozens of other spawners in a typical year, many more in a big run, a handful in a small one; the rivals come out of it, and the bear chooses among the crowd near it as well as the player. **Senescence:** strength drains on the grounds (faster when bursting) and never recovers; energy cannot rise above it. **A warm year's toll:** the heat toll carried up the river, plus crowding in warm water, means less strength on arrival, faster senescence and, before spawning, a chance of dying first. | Same |
 | **Failure** | No spawn before strength runs out (or the season's 180 s cap), taken by a bear, or (a burdened fish in a warm year) died before spawning | Same |
-| **Result** | **Female:** eggs laid × egg survival, where survival = gravel quality × burial × the share left after the redd was dug over (the first dig costs `spawn.superimposeLoss`, later ones less, at most `spawn.superimposeMax` in all) × (1 − the share char and gulls took) (`eggSurvival`); scored against an average female's young (`spawn.meanEggShare`, about 0.3 of a clutch). **Large male:** share of the eggs fertilized, from one or two females. **Jack:** each sneak adds a share that falls as jacks get commoner (`jackFrequencyFactor`), capped below a large male's. All are scored against the cohort. | Same |
+| **Result** | **Female:** eggs laid × egg survival, where survival = gravel quality × burial × the share left after the redd was dug over (the first dig costs `spawn.superimposeLoss`, later ones less, at most `spawn.superimposeMax` in all) × (1 − the share char and gulls took) (`eggSurvival`); scored against an average female's young (`spawn.meanEggShare`, about 0.3 of a clutch). **Large male:** share of the eggs fertilized, from one or two females, scored against an average male's share (`spawn.meanMaleShare`). **Jack:** each sneak adds a share that falls as jacks get commoner (`jackFrequencyFactor`), capped below a large male's, and is scored against an average male too. So each fish is scored against the average spawner of its sex that year. | Same |
 | **Then** | Death and decay as fades, then the eggs hatch, the recap and score, and the pick of the next fish from three offspring | Same, longer |
-| **Length** | About 2 min for a female or jack (until strength runs out), about 1 min for a large male who stays and 1.5 min for one who leaves | 5 min |
+| **Length** | About 1.5 min (senescence ends the stage; 180 s is the cap). A large male who stays may be done sooner. | 5 min |
 
 **Frequency-dependent jack success.** The run's jack share is the habitat's base rate × the year's run size (`yearJackFraction`). One sneak is worth `jackShareBase × (1 + k·ref) / (1 + k·share)`: 1× at the creek base rate, more when jacks are rarer, less when they are commoner. Jack-rich years also bring more rival jacks to the grounds (`rivalJackCount`), so openings are contested more, and large males lose a little more of their share to sneakers.
 
@@ -143,6 +152,17 @@ The advisor's answers that shape this stage:
 
 ## Siblings
 
-A dead fish is replaced by a sibling, which resumes at the last checkpoint. A checkpoint is the start of a stage, or past the nets in stage 5. "Field guide" mode gives 5 siblings and "Wild" gives 3. If every sibling dies before spawning:
+A dead fish is replaced by a sibling, which resumes at the last checkpoint. "Field guide" mode gives five siblings and "Wild" gives two (`lineage.siblings.*`), so a brood is six or three lives. Checkpoints:
+
+| Stage | Checkpoints |
+|---|---|
+| Egg and alevin | The start of the stage |
+| Fry | The start; the start of winter; the start of a second summer |
+| Smolt run | The start; the edge of the estuary |
+| Ocean | The start; the first winter far out (after the maturation reveal); each later spring |
+| Return | The start; inside the home river (past the nets); above the falls; at the lake |
+| Spawning | The start of the stage |
+
+A sibling shares what was decided before its checkpoint (jack or not, years at sea). If every sibling dies before spawning:
 - **"Field guide":** a stray from another stream continues the line.
-- **"Wild":** the line ends.
+- **"Wild":** the line ends. Then a new lineage, or a stray from this river founds a new line in the same river.

@@ -8,6 +8,7 @@ import type { Difficulty, Params } from './params';
 import { Rng } from './rng';
 import { CHALLENGES, type ChallengeId } from './challenges';
 import { STAGES, type Arena, type StageDef } from './stages';
+import { SEA_WARMTH_YEARS, validWarmth, type Warmth } from './stages/oceanRoute';
 import {
   STAGE_IDS,
   type DeathCause,
@@ -100,6 +101,12 @@ export class World {
    * sibling, a restored save or a playtest jump, whose next stage then derives them.
    */
   carry: { heatToll?: number } = {};
+  /**
+   * Ocean warmth rolled for each sea year when this life first reached the sea
+   * (ocean.ts). Kept for a sibling and saved with the life (saves schema 9), so a
+   * resume at an ocean checkpoint keeps the years already rolled; null until then.
+   */
+  seaWarmth: Warmth[] | null = null;
   private nextEntityId = 1;
   private shownOnce = new Set<string>();
 
@@ -240,8 +247,11 @@ export class World {
     this.emit('lifeComplete');
   }
 
-  /** Resume a saved life at a checkpoint. */
-  restore(cp: Checkpoint): void {
+  /** Resume a saved life at a checkpoint, with the sea years' warmth if the life had reached the sea. */
+  restore(cp: Checkpoint, seaWarmth: Warmth[] | null = null): void {
+    // A damaged list (a hand-edited or damaged save) is dropped here, not only when the ocean starts: a resume past
+    // the sea never re-rolls it, and a number or an object kept on the World made every later save throw (review 6).
+    this.seaWarmth = validWarmth(seaWarmth, SEA_WARMTH_YEARS) ? [...seaWarmth] : null;
     this.checkpoint = { stageIndex: cp.stageIndex, marker: cp.marker, progress: { ...cp.progress } };
     this.progress = { ...cp.progress };
     this.carry = {};
@@ -262,6 +272,7 @@ export class World {
     }
     this.checkpoint = { stageIndex: index, marker: 0, progress: { ...this.progress } };
     this.carry = {};
+    this.seaWarmth = null;
     this.startStage(index, 0);
   }
 

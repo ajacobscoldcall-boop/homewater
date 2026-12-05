@@ -80,6 +80,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 .vital.critical { opacity: 1; color: var(--sockeye); }
 .vital.critical .arc { stroke: var(--sockeye); animation: vital-pulse 0.8s ease-in-out infinite alternate; }
 @keyframes vital-pulse { from { opacity: 1; } to { opacity: 0.45; } }
+/* Egg stage, every life: whether the alevin faces into the flow (vitals.ts flowCue). Pale when it does, amber when it must turn. */
+#hud-flow { font: 500 12px var(--f-mono); text-shadow: 0 1px 2px #000; padding: 2px 8px; border-radius: 10px; border: 1px solid rgba(220, 245, 250, 0.45); color: #e6f4f7; }
+#hud-flow:has(.flow-turn) { color: var(--warn); border-color: rgba(240, 179, 90, 0.6); }
 #hud-water { font: 500 11px var(--f-mono); color: var(--warn); text-shadow: 0 1px 2px #000; padding: 2px 8px; border: 1px solid rgba(240, 179, 90, 0.5); border-radius: 10px; }
 /* Documentary view: a soft shadow at the edge toward a threat off screen (no labels, no arrows). */
 #edge-shadow { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0s 0.5s; background: radial-gradient(circle at var(--ex, 50%) var(--ey, 0%), rgba(2, 8, 12, 0.95) 0%, rgba(2, 8, 12, 0.55) 18%, transparent 42%); }
@@ -252,6 +255,15 @@ button.link:hover { background: none; color: #fff; }
 .gen.living .node { background: var(--bg); box-shadow: 0 0 0 2px var(--kype); }
 .gen.stray .node { box-shadow: 0 0 0 2px var(--kype); }
 .gen .card { padding: 6px 0; display: grid; gap: 2px; min-width: 0; }
+/* A recorded fish's node is a button that opens its journey below the tree. */
+.gen button.card { font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 4px; padding: 6px 8px; margin-left: -8px; cursor: pointer; }
+.gen button.card:hover { background: rgba(195, 209, 213, 0.08); }
+.gen button.card[aria-expanded='true'] { background: rgba(195, 209, 213, 0.1); box-shadow: inset 3px 0 0 var(--sockeye); }
+.ftree-wrap .tree-hint { margin: 0 0 4px; }
+.ancestor-journey { margin-top: 12px; padding: 12px; border: 1px solid var(--rule); border-radius: 6px; display: grid; gap: 10px; }
+.ancestor-journey .aj-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.ancestor-journey .aj-head h3 { margin: 0; font-family: var(--f-display); font-size: 19px; font-weight: 600; }
+.ancestor-journey .aj-close { margin-left: auto; padding: 6px 12px; font-size: 13px; }
 .gen .who { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .gen .who b { font-family: var(--f-display); font-size: 17px; font-weight: 600; }
 .gen .tag { font: 500 11px var(--f-mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }

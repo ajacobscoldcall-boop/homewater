@@ -206,8 +206,10 @@ export function stepWater(w: World, dt: number, resting: boolean): { reading: Wa
     stress -= p.get('return.water.recoverRate') * cool * (resting ? 1 : p.get('return.water.recoverMoving')) * dt;
   }
   s.heatStress = clamp01(stress);
-  if (isRefuge(w, reading)) {
-    const lay = returnLayout(w);
+  // A refuge is a pool, a seep or the lake's deep water: never the open sea before the coast, which is simply
+  // cool (bug hunt 7: "Cooler water in the deep pool" came at sea in a warm year, and was then spent for the river).
+  const lay = returnLayout(w);
+  if (lay && w.body.pos.x >= lay.coast && isRefuge(w, reading)) {
     const inLake = !!lay?.lake && w.body.pos.x > lay.riverEnd;
     w.emitOnce('caption', reading.seep > 0.4 ? 'return.coolSeep' : inLake ? 'return.lake.coolDeep' : 'return.coolPool');
   }

@@ -37,9 +37,11 @@ export function showStageCard(app: App, w: World, note: string | null = null, no
       h('h2', {}, STAGE_TITLES[w.stageId]),
       h('p', { id: 'card-place' }, place),
       h('p', { class: 'muted', id: 'card-year' }, stageYearLine(app.params, w.stageId, w.conditions), ' ', toggle),
-      stageCardMap(app, w),
       details,
-      app.guided(w) ? null : h('p', { class: 'muted small', id: 'card-objective' }, OBJECTIVES[w.stageId]),
+      // Fresh look 2: what to do comes before the map. Below it, the only instructions an unguided player gets
+      // (a Wild life, or a later one) sat under the sticky Begin button, below the fold.
+      app.guided(w) ? null : h('p', { class: 'card-objective', id: 'card-objective' }, OBJECTIVES[w.stageId]),
+      stageCardMap(app, w),
       h('div', { class: 'row sticky-actions' }, h('button', { class: 'primary', id: 'btn-play', onclick: () => app.play() }, w.stageIndex === 0 ? 'Begin' : 'Continue')),
     ),
   );

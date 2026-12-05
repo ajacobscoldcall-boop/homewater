@@ -77,6 +77,14 @@ export function warmthFrom(p: Params, u: number): Warmth {
   return 'typical';
 }
 
+/** How many sea years' warmth the ocean rolls up front (the most years at sea plus one spare; ocean.ts init). */
+export const SEA_WARMTH_YEARS = 4;
+
+/** A kept list of sea years' warmth (a save may be damaged): one valid value per possible year. */
+export function validWarmth(kept: unknown, years: number): kept is Warmth[] {
+  return Array.isArray(kept) && kept.length === years && kept.every((x) => x === 'warm' || x === 'cool' || x === 'typical');
+}
+
 /** Food in a season relative to a typical summer: season, ocean warmth and pink crowding. */
 export function seasonFood(p: Params, plan: SeasonPlan, warmth: Warmth, crowded: boolean): number {
   let f = p.get(`ocean.food.${plan.season}`);

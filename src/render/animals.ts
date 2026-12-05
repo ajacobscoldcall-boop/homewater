@@ -13,6 +13,7 @@
  * and scaled by the renderer; the bear, gull and merganser are built at game
  * scale (the salmon is about 1 unit, roughly 0.75 m).
  */
+import { injectLensFade, lensUniform } from './lensFade';
 import { createSculpin } from './sculpin';
 import * as THREE from 'three';
 import { bell, col, decal, finPatch, GeoBuilder, hash3, keyed, loft, noise3, ringPoint, smooth, spline, surfacePatch, surfaceStrip, tube, type Ring } from './geo';
@@ -63,7 +64,13 @@ function cached(key: string, build: () => THREE.BufferGeometry): THREE.BufferGeo
 }
 
 function mat(opts: { roughness?: number; metalness?: number; transparent?: boolean } = {}): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: opts.roughness ?? 0.85, metalness: opts.metalness ?? 0, side: THREE.DoubleSide, transparent: opts.transparent ?? false });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: opts.roughness ?? 0.85, metalness: opts.metalness ?? 0, side: THREE.DoubleSide, transparent: opts.transparent ?? false });
+  // Hunters at the lens (lensFade.ts): every animal carries the fade, off until the Renderer turns it on for a hunter.
+  const on = lensUniform();
+  m.userData.lensOn = on;
+  m.onBeforeCompile = (shader) => injectLensFade(shader, on);
+  m.customProgramCacheKey = () => 'animal';
+  return m;
 }
 
 function wrap(kind: string, root: THREE.Group, update: (p: AnimalPose) => void): Animal {

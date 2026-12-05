@@ -120,7 +120,7 @@ const NO_RECORDINGS = { has: () => false, url: () => '' };
 function busyScene(stage: StageId, t: number): AudioScene {
   const sc = emptyScene();
   sc.key = stage;
-  sc.place = { stage, depth: 2, flood: 1, light: 0.5, estuary: 0.8, mouth: true, inRiver: true, rapids: true, falls: 1, crowd: 110 };
+  sc.place = { stage, depth: 2, flood: 1, light: 0.5, estuary: 0.8, mouth: true, inRiver: true, rapids: true, falls: 1, crowd: 110, outboard: 1 };
   sc.swims = stage !== 'egg';
   sc.speed = 3;
   sc.thrust = 1;

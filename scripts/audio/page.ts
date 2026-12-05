@@ -69,6 +69,7 @@ const CLIPS: Clip[] = [
   ambience('smolt-estuary', 'From the river mouth into the estuary: the river fades and surf swells in toward the sea.', (t) => (t < 3 ? { stage: 'smolt', mouth: true } : { stage: 'smolt', estuary: Math.min(1, (t - 3) / 10) }), 14),
   ambience('ocean-open', 'The open ocean: low and vast, long swells overhead, and far off, now and then, an orca calling.', { stage: 'ocean', depth: 3 }, 16, { at: [[6, (e) => e.cue('farCall')]] }),
   ambience('return-coast', 'The coast on the way home: swell and a low wash.', { stage: 'return', inRiver: false, depth: 3 }),
+  ambience('return-nets', 'Past a gillnet skiff on the way in: a faint outboard idling rises and falls as the fish passes.', (t) => ({ stage: 'return', inRiver: false, depth: 3, outboard: Math.max(0, 1 - Math.abs(t - 6) / 6) }), 12),
   ambience('return-river', 'Inside the home river: a brighter rush.', { stage: 'return', inRiver: true }),
   ambience('return-riffle', 'Over a riffle: louder and more turbulent.', { stage: 'return', inRiver: true, riffle: true }),
   ambience('return-falls-approach', 'Swimming up to the falls: the roar rises from nothing to a thunder, through the rapids into the plunge pool.', (t) => {

@@ -665,3 +665,34 @@ The challenge changed shared render code (the water surface shader's above-water
 | lake | 24.0 ms (29.7 fps) | 25.5 ms (31.3 fps) | 86.0 ms (10.3 fps) | 87.0 ms (9.8 fps) |
 
 GPU ms per frame, medians of four runs. No slowdown. The challenge itself was not measured on its own.
+
+## Set nets as scenery (Sat 5 Dec)
+
+Design audit item C adds a few set nets along the shore by the home mouth on the return (`src/render/env/setNets.ts`): three draw calls whatever the count (twine and ropes as one set of lines, floats and buoys as one instanced draw, stakes and anchor stones as one merged mesh), two nets on Low and up to four on High. A first version drew the mesh as a textured, double-sided transparent panel like the gillnets; with the fish beside the nets it cost about 1-2 ms on Low and 2-6 ms on Medium (a panel filled every pixel behind it, twice), so the twine is drawn as lines, which cost only the pixels they cover.
+
+`perf.mjs --coast` (new) places the fish past the gillnet lines by the home mouth, looking along the shore at the nets; `perf-rounds.mjs` has it as case `coast`. Four rounds, before (`4a18a3a`) and after, pointer lock stubbed, on a machine shared with another session's browser tests, so single runs swing by 5 ms or more:
+
+| Case | Low before | Low after | Medium before | Medium after |
+|---|---|---|---|---|
+| return (at sea, the default start) | 21.5 ms (34.0 fps) | 23.5 ms (30.6 fps) | 77.0 ms (11.4 fps) | 75.5 ms (11.5 fps) |
+| lake | 20.5 ms (33.8 fps) | 21.0 ms (36.7 fps) | 78.0 ms (10.5 fps) | 101.0 ms (10.3 fps) |
+| coast (by the nets) | 29.0 ms (25.1 fps) | 28.0 ms (27.6 fps) | 89.5 ms (9.6 fps) | 89.0 ms (9.3 fps) |
+
+GPU ms per frame, medians of four runs; every run founds a new random lineage, so the scene differs between runs (the lake's Medium 101 ms is one such swing: the nets are far behind the fish there and fog-culled). Because the medians are this noisy, the nets were also timed directly: the same frozen frame rendered with the set nets shown and hidden, alternated 24 times (median of the fastest of five renders each), two lives per preset:
+
+| Where | Low, shown − hidden | Medium, shown − hidden |
+|---|---|---|
+| At sea (the start, nets 75+ units ahead) | +0.0 ms | −0.2 to +1.3 ms (noise) |
+| By the nets (fish at x 80 beside the home mouth) | +0.6 ms (lines 0.6, floats and stakes 0) | +0.9 to +3.5 ms (lines) |
+
+The nets cost nothing measurable at sea or in the lake; beside them, about 0.6 ms on Low (2%) and a few ms on Medium, within the swing of a single perf run. They add up to three draw calls when in view.
+
+## After the second autonomous weekend (5 Dec)
+
+Measured with `scripts/perf-rounds.mjs` under SwiftShader, before (`45d5767`, the start of the weekend) against after (`6ba3aee`: the ring round your fish, hunters at the lens with their fade, the flow cue, set nets, the outboard layer, the ancestor's journey). GPU ms (fps), medians.
+
+- **Every stage, the coast by the set nets and a sea season, 3 rounds, Low and Medium:** level within the noise except three cells that looked slower: smolt Low (20 → 26 ms), fry Medium (111 → 126 ms), ocean Medium (28 → 35 ms).
+- **Those three again, 6 rounds:** ocean Medium 32 → 29.5 ms (22.6 → 25.2 fps), smolt Medium 78 → 75.5 ms, fry Medium 108.5 → 111 ms, fry Low 20.5 → 22.5 ms, smolt Low 18.5 → 21 ms.
+- **Smolt and fry on Low, 6 rounds, with a third build that leaves the lens fade out of every fish material** (the fade's `discard` sits in all fish shaders behind a uniform, so it was the first suspect): smolt 21.5 / 20.0 / 20.5 ms (before / after / no fade), fry 21.5 / 21.0 / 21.5 ms.
+
+Conclusion: no measurable slowdown from the weekend's work; the first round's differences were run-to-run noise (each `perf.mjs` run founds a new random lineage). The lens fade stays in the fish materials. No checklist item: nothing visible changed.
