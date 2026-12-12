@@ -19,8 +19,9 @@
 import { yearEffects } from '../genetics';
 import { netLinesFor } from '../population';
 import { depthOf, swimStep } from '../swim';
-import type { Entity } from '../types';
-import { distXZ, v3 } from '../vec';
+import { worldClarity } from '../imprint';
+import type { Entity, Intent, Vec3 } from '../types';
+import { clamp, distXZ, v3 } from '../vec';
 import { heatStress, stepWater } from './returnWater';
 import type { World } from '../world';
 import { afterSwim, fallsCurrent, fallsFloor, FACE, inFallsZone, LIP_END, initFalls, isLipBear, lipBearHolds, lipBearWarnScale, stepPlayerLeap, type FallsState } from './falls';
@@ -45,6 +46,10 @@ const LAKE_RESUME_U = 28;
 const DEAD_END = 205;
 const RIFFLE_PERIOD = 34;
 const RIFFLE_PHASE = COAST + 26;
+/** A fish freed from the mesh runs along it this far off parallel, away from it (rad): geometry of the turn. */
+const NET_FREE_ANGLE = 0.3;
+/** A fish glancing off a net line is set back this far on its own side (u): geometry, a step clear of the mesh. */
+const GLANCE_SET_BACK = 0.3;
 
 interface ReturnState {
   homeMouth: number;
@@ -55,11 +60,24 @@ interface ReturnState {
   netsBehind?: boolean;
   /** A sibling resumed above the falls or at the lake (marker 2 and on): no "This is the river" line, and no home-river shot, far up it (bug hunt 6). */
   upRiver?: boolean;
+  /**
+   * A sibling resumed mid-river holds where it took over until the player first steers or swims, for at most
+   * `return.resumeHold` s (bug hunt 8: above the falls an idle sibling drifted back into the next pool's lure in 4 s
+   * and was landed at 6.6 s, or down to the lip bear). Seconds left, and where it holds.
+   */
+  resumeHold?: number;
+  resumeAt?: Vec3;
   scentTimer: number;
   trackTimer: number;
+  /** Seconds the fish has been too far off the track to sense it (return.lostTrackGrace). */
+  offTrackFor?: number;
   /** Bend of the magnetic track: start z and a mid-course offset. */
   trackStartZ: number;
   trackBend: number;
+  /** When the glancing-off line was last said (stage time). */
+  glanceSaidAt?: number;
+  /** Field guide's free touches of the mesh used, by net line x (AI first-timer fixes). */
+  netTouches?: Record<number, number>;
   hookPulls?: number;
   wasBursting?: boolean;
   /** Wrong rivers' smell timer (returnScent.ts). */
@@ -122,13 +140,70 @@ export function trackZ(w: World, x: number): number {
   return straight + s.trackBend * Math.sin(Math.PI * t);
 }
 
-function inGap(w: World, x: number, z: number): boolean {
-  return w.live('netGap').some((g) => Math.abs(g.pos.x - x) < 0.5 && Math.abs(g.pos.z - z) < g.radius);
+function inGap(w: World, x: number, z: number, margin = 0): boolean {
+  return w.live('netGap').some((g) => Math.abs(g.pos.x - x) < 0.5 && Math.abs(g.pos.z - z) < g.radius - margin);
 }
 
-function crossNet(w: World, lineX: number): void {
+/** The first and last gillnet lines' places across the approach when they are spread evenly (u). */
+const NET_FIRST = 52;
+const NET_LAST = 74;
+const NET_ONE = 60;
+
+/**
+ * Where the approach's gillnet lines stand (x, seaward first). Spread evenly from NET_FIRST to NET_LAST, as before,
+ * unless that leaves them closer than `spacing`: then they keep `spacing` apart, the last one still at NET_LAST, so a
+ * big run's extra lines reach further out to sea instead of crowding together (crowded nets: at 4-6 lines they stood
+ * 4.4-7.3 u apart, too close to line up for the next gap after passing one). Pure.
+ */
+export function netLineXs(lines: number, spacing: number): number[] {
+  if (lines <= 0) return [];
+  if (lines === 1) return [NET_ONE];
+  const step = Math.max((NET_LAST - NET_FIRST) / (lines - 1), spacing);
+  return Array.from({ length: lines }, (_, i) => NET_LAST - (lines - 1 - i) * step);
+}
+
+/** Free touches of the mesh left on this net line (Field guide: the first touch throws the fish back, scraped). */
+function netGraceLeft(w: World, lineX: number): boolean {
+  const s = st(w);
+  const grace = w.p.get(w.difficulty === 'wild' ? 'return.netGrace.wild' : 'return.netGrace.fieldGuide');
+  const used = s.netTouches?.[lineX] ?? 0;
+  return used < grace;
+}
+
+/**
+ * Whether a fish meeting a net line's mesh slides off it instead of being caught. Only a fish swimming head first into
+ * the mesh is caught by its gill covers: one meeting it at a slant (more than `return.netGlance` off head-on), one
+ * turning away from it as it touches (`return.netGlanceTurning`, wider), and one carried into it tail first by the
+ * current (AI Wild stray playtest: a fish stopped between close lines to turn drifted back into the line behind it
+ * and was caught) all glance off on their own side. `yawBefore` is the heading at the start of this step. Pure.
+ */
+export function glancesOff(p: World['p'], yaw: number, yawBefore: number, dir: number): boolean {
+  // How much of the heading points across the line the way the fish is crossing it (1 head first, -1 tail first).
+  const across = Math.cos(yaw) * dir;
+  const headFirst = p.get('return.netHeadFirst') > 0;
+  const into = headFirst ? across : Math.abs(across);
+  const turningAway = Math.abs(Math.cos(yaw)) < Math.abs(Math.cos(yawBefore)) - 1e-6;
+  const limit = turningAway ? Math.max(p.get('return.netGlance'), p.get('return.netGlanceTurning')) : p.get('return.netGlance');
+  return into < limit;
+}
+
+function crossNet(w: World, lineX: number, fromX: number, yawBefore: number): void {
   const p = w.p;
   if (inGap(w, lineX, w.body.pos.z)) return;
+  // A fish that meets the mesh at a slant, sliding along it or turning away, or that drifts into it tail first,
+  // glances off: only head first into it are its gill covers caught (AI first-timer fixes: a fish turning away from a
+  // net at its edge was caught all the same; crowded nets: and one turning against it, or drifting back into it).
+  const back = fromX < lineX ? -1 : 1;
+  if (glancesOff(p, w.body.yaw, yawBefore, -back)) {
+    const s = st(w);
+    w.body.pos.x = lineX + back * GLANCE_SET_BACK;
+    w.body.vel.x = 0;
+    if (w.stageTime - (s.glanceSaidAt ?? -Infinity) >= p.get('return.sayAgainGap')) {
+      s.glanceSaidAt = w.stageTime;
+      w.emit('caption', 'return.netGlance');
+    }
+    return;
+  }
   const size = (w.progress.adultSize ?? 1) + (w.fish.sex === 'M' ? p.get('return.maleNetBonus') : 0);
   const mesh = p.get('return.meshSize');
   const band = p.get('return.meshSlipBand');
@@ -137,12 +212,47 @@ function crossNet(w: World, lineX: number): void {
     return;
   }
   const catchChance = size > mesh + band ? 1 : (size - (mesh - band)) / (2 * band);
-  if (w.rng.chance(catchChance)) w.die('gillnet');
-  else {
+  if (w.rng.chance(catchChance)) {
+    if (netGraceLeft(w, lineX)) {
+      // Field guide: tangled for a moment, the fish twists free on the side it came from, scraped and tired.
+      const s = st(w);
+      s.netTouches = { ...s.netTouches, [lineX]: (s.netTouches?.[lineX] ?? 0) + 1 };
+      // Twisted free on its own side, turned to run along the mesh toward the nearest gap and a little away from it,
+      // so a fish still swimming on does not meet it again at once (AI replay: turned right round, seaward, the
+      // camera swung with it and the player lost the net and the track).
+      w.body.pos.x = lineX + back * p.get('return.netThrowBack');
+      w.body.vel.x = back * Math.abs(w.body.vel.x) * 0.5;
+      const z = w.body.pos.z;
+      const gap = w.live('netGap').filter((g) => Math.abs(g.pos.x - lineX) < 0.5).sort((a, b) => Math.abs(a.pos.z - z) - Math.abs(b.pos.z - z))[0];
+      const along = gap ? Math.sign(gap.pos.z - z) || 1 : 1;
+      w.body.yaw = Math.atan2(along * Math.cos(NET_FREE_ANGLE), back * Math.sin(NET_FREE_ANGLE));
+      w.body.energy = Math.max(0, w.body.energy - p.get('return.netGraceEnergy'));
+      w.emit('graze', 'net');
+      w.emit('warning', 'net');
+      w.emit('caption', 'return.netGrace');
+      return;
+    }
+    w.die('gillnet');
+  } else {
     // Squeezed through the mesh: the renderer draws net marks from this.
     w.emit('graze', 'net');
     w.emitOnce('caption', 'return.netSlip');
   }
+}
+
+/** A resumed sibling holds its place until the player first swims or steers, or the hold runs out (ReturnState.resumeHold). */
+function holdResumed(w: World, s: ReturnState, intent: Intent, dt: number): void {
+  if (!s.resumeHold || !s.resumeAt) return;
+  const moving = intent.forward > 0 || intent.turn !== 0 || intent.burst || intent.rise || intent.dive || intent.hold || intent.mouseX !== 0 || intent.mouseY !== 0;
+  // Moved by something else than one step's drift (a test or playtest tool placing the fish): no hold.
+  const placed = Math.hypot(w.body.pos.x - s.resumeAt.x, w.body.pos.z - s.resumeAt.z) > 1;
+  if (placed) s.resumeHold = 0;
+  s.resumeHold = moving ? 0 : Math.max(0, s.resumeHold - dt);
+  if (!s.resumeHold) return;
+  w.body.pos.x = s.resumeAt.x;
+  w.body.pos.z = s.resumeAt.z;
+  w.body.vel.x = 0;
+  w.body.vel.z = 0;
 }
 
 /**
@@ -165,7 +275,9 @@ function stepLures(w: World, intent: { burst: boolean; actionPressed: boolean; b
         lure.timer = p.get('return.hookTime');
         s.hookPulls = 0;
         w.emit('warning', 'hooked');
-        w.emitOnce('caption', 'return.hooked');
+        // Every hook says what to do and how many pulls it takes (AI first-timer round 2: a second fish hooked got no
+        // line at all, the once-a-fish line having gone, and a first one's line waited behind "give it a wide berth").
+        w.emit('caption', 'return.hooked', { pulls: Math.ceil(p.get('return.hookPulls') - 1e-9) });
       } else if (Math.hypot(lure.pos.x - fish.x, lure.pos.z - fish.z) < 7) {
         w.emitOnce('caption', 'return.angler');
       }
@@ -313,6 +425,10 @@ export const returnStage: StageDef = {
       w.progress.fat = Math.max(w.progress.fat, p.get('return.resumeFat'));
     }
     s.prevX = w.body.pos.x;
+    if (marker > 0) {
+      s.resumeHold = p.get('return.resumeHold');
+      s.resumeAt = { ...w.body.pos };
+    }
     if (marker > 0) s.netsBehind = true;
     if (marker > 1) s.upRiver = true;
     // A sibling resumed up the river gets the year's typical toll for the river below its checkpoint (heatToll.ts).
@@ -322,13 +438,18 @@ export const returnStage: StageDef = {
     // The fishery fishes harder in big runs and closes in small ones (population.ts).
     const lines = netLinesFor(p, w.conditions, p.get('return.netLines'));
     const gaps = p.get('return.netGaps');
+    const xs = netLineXs(lines, p.get('return.netLineSpacing'));
     for (let i = 0; i < lines; i++) {
-      const x = lines > 1 ? 52 + (i * 22) / (lines - 1) : 60;
+      const x = xs[i]!;
       s.netXs.push(x);
       w.spawn('netLine', v3(x, 0, 0), { size: v3(0.2, 7, HALF * 2) });
       for (let g = 0; g < gaps; g++) {
-        const z = w.rng.range(-HALF + 4, HALF - 4);
-        w.spawn('netGap', v3(x, 0, z), { radius: 1.8 });
+        // (Each gap's half-width is return.netGapRadius, drawn exactly as it is: gillnet.ts.)
+        // One gap of every line lies near the magnetic track, so a fish following it meets a way through, not only
+        // mesh (AI first-timer fixes); the others anywhere along the line. One draw per gap, as before.
+        const off = p.get('return.netTrackOffset');
+        const z = g === 0 ? Math.max(-HALF + 4, Math.min(HALF - 4, trackZ(w, x) + w.rng.range(-off, off))) : w.rng.range(-HALF + 4, HALF - 4);
+        w.spawn('netGap', v3(x, 0, z), { radius: p.get('return.netGapRadius') });
       }
     }
     // Bears at the riffles of the home river.
@@ -370,6 +491,7 @@ export const returnStage: StageDef = {
       return;
     }
     const stressed = 1 - p.get('return.water.stressThrust') * heatStress(w);
+    const yawBefore = w.body.yaw;
     const r = leaping
       ? { thrust: 1, burst: false }
       : swimStep(w, intent, dt, {
@@ -378,6 +500,7 @@ export const returnStage: StageDef = {
           regenScale: water.effects.regenFactor,
         });
     if (!leaping) afterSwim(w, intent, r.burst, dt);
+    holdResumed(w, s, intent, dt);
     const fish = w.body.pos;
     const L = p.get('return.length');
 
@@ -399,29 +522,47 @@ export const returnStage: StageDef = {
     for (const x of s.netXs) {
       const moved = Math.abs(fish.x - s.prevX) < 5; // ignore teleports (playtest tools)
       if (moved && ((s.prevX < x && fish.x >= x) || (s.prevX > x && fish.x <= x))) {
-        crossNet(w, x);
+        crossNet(w, x, s.prevX, yawBefore);
         if (w.status !== 'playing') return;
       }
     }
     if (s.netXs.length && !s.netsBehind && fish.x > Math.max(...s.netXs) + 3) w.emitOnce('caption', 'return.pastNets');
+    // Nets ahead: said as the first line comes into view ahead (AI first-timer fixes); the HUD marks where the fish would meet it.
+    if (!s.netsBehind && netAhead(w)) w.emitOnce('caption', 'return.netsAhead');
     s.prevX = fish.x;
 
-    // The magnetic track: markers appear ahead along it when the fish is close.
+    // The magnetic track: glows along it ahead of the fish while the fish is close enough to sense it. Each glow has
+    // its place along the track (every `trackSpacing`), out to `trackReach` ahead, and lasts `trackLife` (a little more
+    // or less each, so they shimmer out of step); a place whose glow has gone is lit again (AI first-timer fixes: the
+    // old glows, at random 2-16 u ahead for 1.4 s, vanished within a second of swimming).
     s.trackTimer -= dt;
     if (fish.x < COAST - 2 && s.trackTimer <= 0) {
-      s.trackTimer = 0.12;
-      const off = Math.abs(fish.z - trackZ(w, fish.x));
-      const sense = Math.max(0, 1 - off / 9);
+      s.trackTimer = p.get('return.trackTick');
+      const { off, sense } = trackSense(w);
       if (sense > 0) {
-        const tx = Math.min(COAST - 1, fish.x + w.rng.range(2, 16));
-        // Around the fish's own depth, so the shimmer shows ahead of it in the low chase view (it used to sit up to
-        // 3.5 u above a fish that starts 5 deep: at the top of the screen, under the Field guide).
-        const band = p.get('return.trackBand');
-        const ty = Math.max(-6, Math.min(-1, fish.y + w.rng.range(-band, band)));
-        w.spawn('track', v3(tx, ty, trackZ(w, tx) + w.rng.range(-0.6, 0.6)), { radius: 0.2, timer: 1.4, value: sense });
+        const spacing = p.get('return.trackSpacing');
+        const end = Math.min(COAST - 1, fish.x + p.get('return.trackReach'));
+        const lit = w.live('track');
+        let made = 0;
+        for (let sx = Math.ceil((fish.x + 2) / spacing) * spacing; sx <= end && made < TRACK_PER_TICK; sx += spacing) {
+          if (lit.some((m) => Math.abs(m.pos.x - sx) < spacing * 0.4)) continue;
+          // Around the fish's own depth, so the shimmer shows ahead of it in the low chase view (it used to sit up to
+          // 3.5 u above a fish that starts 5 deep: at the top of the screen, under the Field guide).
+          const band = p.get('return.trackBand');
+          const tx = sx + w.rng.range(-0.3, 0.3);
+          const ty = Math.max(-6, Math.min(-1, fish.y + w.rng.range(-band, band)));
+          const tz = trackZ(w, tx) + w.rng.range(-0.6, 0.6);
+          w.spawn('track', v3(tx, ty, tz), { radius: 0.2, timer: p.get('return.trackLife') * w.rng.range(0.8, 1.2), value: sense });
+          made++;
+        }
       }
-      // Each time the fish drifts off the track, not only the first (instruction audit).
-      say(w, 'return.lostTrack', off > 14, p.get('return.sayAgainGap'));
+      // Each time the fish drifts off the track, not only the first (instruction audit), as soon as the glows are
+      // gone, and again while it stays off (AI first-timer fixes: it came at 14 u off, once).
+      // After a moment off it (AI Wild playtest 2: one short turn brought it, so often it became noise).
+      const grace = p.get('return.lostTrackGrace');
+      const offNow = off >= p.get('return.trackSense');
+      if (grace > 0) s.offTrackFor = offNow ? (s.offTrackFor ?? 0) + p.get('return.trackTick') : 0;
+      say(w, 'return.lostTrack', grace > 0 ? (s.offTrackFor ?? 0) >= grace : offNow, p.get('return.sayAgainGap'), p.get('return.lostTrackRepeat'));
     }
     for (const m of w.live('track')) {
       m.timer -= dt;
@@ -485,6 +626,194 @@ export function returnLayout(w: World): ReturnLayout | null {
 }
 
 export { isRiffle };
+
+/** Below this speed (u/s) the way ahead is where the fish faces, not where it drifts (netAhead). */
+const MOVING = 0.8;
+
+/** At most this many of the track's glows are lit in one renewal (a fresh start fills the run in a few ticks). */
+const TRACK_PER_TICK = 3;
+
+/** How far off the magnetic track the fish is (u, across it) and how strongly it senses it (1 on it, 0 at `trackSense`). */
+function trackSense(w: World): { off: number; sense: number } {
+  const fish = w.body.pos;
+  const off = Math.abs(fish.z - trackZ(w, fish.x));
+  return { off, sense: Math.max(0, 1 - off / w.p.get('return.trackSense')) };
+}
+
+export interface TrackView {
+  /** Across the track (u). */
+  off: number;
+  /** 1 on the track, fading to 0 at `return.trackSense`. */
+  sense: number;
+  /** Too far off to sense it: no glows. */
+  lost: boolean;
+  /** The track `return.trackPullAhead` ahead of the fish, at its depth: where the HUD's hint points. With a net line
+   *  in between, the gap in it nearest the track. */
+  pull: Vec3;
+}
+
+/** The magnetic track as the fish senses it, while it is out at sea (the coast's approach); null elsewhere. Pure, no rng. */
+export function trackView(w: World): TrackView | null {
+  if (w.stageId !== 'return' || w.challenge || !w.stage || st(w).homeMouth === undefined) return null;
+  const fish = w.body.pos;
+  if (fish.x >= COAST - 2) return null;
+  const { off, sense } = trackSense(w);
+  const px = Math.min(COAST - 1, fish.x + w.p.get('return.trackPullAhead'));
+  const y = Math.max(-6, Math.min(-1, fish.y));
+  // A net line between the fish and that point: the pull leads to the track's own gap in it (every line has one near
+  // the track), not across the mesh (AI replay: the hint drew a fish back into the net it had just turned from).
+  const s = st(w);
+  const line = s.netXs.filter((x) => x > fish.x && x <= px).sort((a, b) => a - b)[0];
+  if (line !== undefined) {
+    const tz = trackZ(w, line);
+    const gap = w.live('netGap').filter((g) => Math.abs(g.pos.x - line) < 0.5).sort((a, b) => Math.abs(a.pos.z - tz) - Math.abs(b.pos.z - tz))[0];
+    if (gap) return { off, sense, lost: sense <= 0, pull: v3(line, y, gap.pos.z) };
+  }
+  return { off, sense, lost: sense <= 0, pull: v3(px, y, trackZ(w, px)) };
+}
+
+/** A hooked fish's fight with the line (AI first-timer round 2): pulls made and needed, seconds left. Null unless hooked. */
+export interface HookView {
+  pulls: number;
+  need: number;
+  left: number;
+  time: number;
+}
+
+export function hookView(w: World): HookView | null {
+  if (w.stageId !== 'return' || w.challenge || !w.stage) return null;
+  const lure = w.live('lure').find((l) => l.state === 'hooked');
+  if (!lure) return null;
+  const p = w.p;
+  return { pulls: st(w).hookPulls ?? 0, need: Math.ceil(p.get('return.hookPulls') - 1e-9), left: Math.max(0, lure.timer), time: p.get('return.hookTime') };
+}
+
+/**
+ * Out of a warning river bear's reach (AI first-timer round 2: "wait in deeper water" sent a fish nose first into the
+ * bank, where the bear took it): while a bear in the home river warns and its swipe, landing now, would reach the
+ * fish, the nearest spot in the river that it would not: clear of the swipe's radius round where it aims, or deep
+ * enough below its reach, preferring the pool downstream. Pure; the same reach rule as the strike (stepBear).
+ */
+export function bearEscape(w: World): Vec3 | null {
+  if (w.stageId !== 'return' || w.challenge || !w.stage || w.status !== 'playing') return null;
+  const s = st(w);
+  if (s.homeMouth === undefined) return null;
+  const p = w.p;
+  const fish = w.body.pos;
+  const L = p.get('return.length');
+  if (fish.x < COAST || fish.x > L) return null;
+  const reach = p.get('return.bearReachDepth') + p.get('return.bearDepthBodyBonus') * Math.max(0, w.fish.z.bodyDepth) + yearEffects(p, w.fish, w.conditions).bearReach;
+  const radius = p.get('return.bearStrikeRadius') * (0.75 + 0.35 * (w.progress.adultSize ?? 1));
+  const margin = p.get('return.escapeMargin');
+  const bear = w.live('bear').find((b) => b.state === 'warn' && b.home && b.pos.x < L && distXZ(b.home, fish) < radius + margin && depthOf(w) < reach + margin);
+  if (!bear?.home) return null;
+  const aim = bear.home;
+  const branch = bear.pos.x > FORK ? Math.sign(bear.pos.z - s.homeMouth) : 0;
+  let best: Vec3 | null = null;
+  let bestScore = Infinity;
+  for (let ring = 1; ring <= 4; ring++) {
+    const r = ring * 1.6;
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const x = fish.x + Math.cos(a) * r;
+      const z = fish.z + Math.sin(a) * r;
+      if (Math.abs(z - s.homeMouth) > RIVER_HALF - 0.6 || x < COAST + 2 || x > L - 1) continue;
+      if (x > FORK && branch !== 0 && Math.sign(z - s.homeMouth) !== branch) continue;
+      const floor = w.arena.floor(x, z);
+      const water = w.arena.surfaceY - floor;
+      if (water < p.get('return.escapeWater')) continue;
+      const clear = distXZ(aim, v3(x, 0, z)) > radius + margin;
+      const deep = water - 0.6 > reach + margin;
+      if (!clear && !deep) continue;
+      // Nearest first, and down into the pool below rather than on up the riffle the bear is fishing.
+      const score = r + p.get('return.escapeUpstreamCost') * Math.max(0, x - fish.x);
+      if (score < bestScore) {
+        bestScore = score;
+        const y = deep && !clear ? floor + 0.7 : clamp(fish.y, floor + 0.7, w.arena.surfaceY - 0.6);
+        best = v3(x, y, z);
+      }
+    }
+    if (best) break;
+  }
+  return best;
+}
+
+/**
+ * The home branch at the fork above the falls, for the HUD's "home" mark (AI first-timer round 2): while the fish is
+ * near the fork in the home river and its scent is clear enough to say which branch (the line returnScent.ts says),
+ * a point just up the home branch. Null for an unclear scent, which only says to try one. Pure.
+ */
+export function forkHome(w: World): Vec3 | null {
+  if (w.stageId !== 'return' || w.challenge || !w.stage) return null;
+  const s = st(w);
+  if (s.homeMouth === undefined) return null;
+  const p = w.p;
+  const fish = w.body.pos;
+  if (fish.x < FORK - p.get('return.forkSayFrom') || fish.x > FORK + p.get('return.forkMarkPast') || Math.abs(fish.z - s.homeMouth) > RIVER_HALF) return null;
+  if (worldClarity(w) < p.get('imprint.confusedBelow')) return null;
+  const x = Math.max(FORK + 4, fish.x + 5);
+  return v3(x, clamp(fish.y, w.arena.floor(x, s.homeMouth) + 0.8, -0.8), s.homeMouth + s.homeSide * RIVER_HALF * 0.5);
+}
+
+export interface NetAhead {
+  /** Where the fish's heading meets the nearest net line ahead (at the fish's depth). */
+  at: Vec3;
+  /** How far ahead (u, along the heading). */
+  dist: number;
+  /** That point is in a gap. */
+  gap: boolean;
+}
+
+/**
+ * The way the fish is actually going across the water (horizontal, unit): it drifts with the current and keeps some
+ * way on after a turn; where it faces when nearly still (AI replay: a "gap" read off the heading alone was missed by a
+ * fish still sliding sideways). Pure.
+ */
+export function fishWay(w: World): { x: number; z: number } {
+  const v = w.body.vel;
+  const sp = Math.hypot(v.x, v.z);
+  return sp > MOVING ? { x: v.x / sp, z: v.z / sp } : { x: Math.cos(w.body.yaw), z: Math.sin(w.body.yaw) };
+}
+
+/**
+ * The nearest gillnet line the fish is heading into, within `return.netWarnDistance`, and whether it would meet
+ * mesh or a gap there (AI first-timer fixes: the HUD marks it; the sim says "nets ahead"). Pure, no rng.
+ */
+export function netAhead(w: World): NetAhead | null {
+  if (w.stageId !== 'return' || w.challenge || w.status !== 'playing') return null;
+  const s = st(w);
+  if (!s.netXs?.length) return null;
+  const fish = w.body.pos;
+  const { x: hx, z: hz } = fishWay(w);
+  if (Math.abs(hx) < 0.15) return null;
+  const range = w.p.get('return.netWarnDistance');
+  // A gap is promised only well inside it, not at its edge (the fish's middle has to pass inside it).
+  const margin = w.p.get('return.netGapMargin');
+  let best: NetAhead | null = null;
+  for (const x of s.netXs) {
+    const t = (x - fish.x) / hx;
+    if (t <= 0 || t > range || (best && t >= best.dist)) continue;
+    const z = Math.max(-HALF, Math.min(HALF, fish.z + hz * t));
+    best = { at: v3(x, fish.y, z), dist: t, gap: inGap(w, x, z, margin) };
+  }
+  return best;
+}
+
+/**
+ * 0..1: how far the chase camera should come in behind the fish for the nets (Renderer's `CameraAim.lineUp`). 1 from
+ * the moment a net line is within `return.netWarnDistance` ahead until the fish is `past` u past the last one (the
+ * camera's own tuning, cameraConfig.ts), whichever way the fish faces (crowded nets: `netAhead` gave nothing while the fish turned across the
+ * approach between close lines, so the camera swung back to its side-on place just as a gap had to be aimed at).
+ * Pure, no rng.
+ */
+export function netLineUp(w: World, past: number): number {
+  if (w.stageId !== 'return' || w.challenge || w.status !== 'playing' || !w.stage) return 0;
+  const s = st(w);
+  if (!s.netXs?.length || s.netsBehind) return 0;
+  const fish = w.body.pos.x;
+  const range = w.p.get('return.netWarnDistance');
+  return s.netXs.some((x) => x - fish <= range && fish - x <= past) ? 1 : 0;
+}
 
 function scentLayout(w: World, L: number): ScentLayout {
   const s = st(w);

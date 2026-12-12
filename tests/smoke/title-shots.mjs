@@ -19,7 +19,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && !/fonts\./.test(m.text()) && errors.push(m.text()));
 if (OG) {
   await page.goto(`http://localhost:${PORT}/?quality=high&title=${OG}`);
-  await page.waitForFunction(() => window.__hw?.app.titleView.backdrop.active);
+  await page.waitForFunction(() => window.__hw?.app.titleView.backdrop.active && window.__hw.app.titleView.backdrop.draws > 0, null, { timeout: 120_000 }); // drawn (its shaders are warmed first, shaderWarm.ts)
   // The game's own wordmark and line, bottom left, over a soft shade; no menu.
   await page.addStyleTag({
     content: `#screen{display:none!important}
@@ -39,7 +39,7 @@ if (OG) {
 }
 for (const place of PLACES) {
   await page.goto(`http://localhost:${PORT}/?quality=${Q}&title=${place}`);
-  await page.waitForFunction(() => window.__hw?.app.titleView.backdrop.active);
+  await page.waitForFunction(() => window.__hw?.app.titleView.backdrop.active && window.__hw.app.titleView.backdrop.draws > 0, null, { timeout: 120_000 }); // drawn (its shaders are warmed first, shaderWarm.ts)
   if (process.env.MENU === '0') await page.addStyleTag({ content: '#screen{display:none!important}' });
   for (const at of AT) {
     await page.waitForTimeout(at * 1000);

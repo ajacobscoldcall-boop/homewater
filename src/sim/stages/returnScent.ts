@@ -66,7 +66,8 @@ export function stepReturnScent(w: World, lay: ScentLayout, s: ScentState, dt: n
   const flicker = blur * p.get('imprint.scentFlicker');
 
   if (fish.x > lay.coast - 22) {
-    const level = imprintLevel(p, imprintOf(p, w.progress));
+    // A stray adult was born in another river: this one's smell is new to it (imprint.strayAdult).
+    const level = w.strayAdult ? 'stray' : imprintLevel(p, imprintOf(p, w.progress));
     w.emitOnce('caption', `return.scent.${level}`);
   }
 
@@ -120,6 +121,13 @@ export function stepReturnScent(w: World, lay: ScentLayout, s: ScentState, dt: n
     sc.value = c * (1 - flicker * (0.5 + 0.5 * Math.sin(w.stageTime * 3.1 + sc.id * 2.3)));
     if (sc.pos.x < lay.coast) sc.pos.z += Math.sin(sc.id + w.stageTime) * 0.6 * dt;
     if (sc.timer <= 0 || sc.pos.x < lay.coast - 18) sc.alive = false;
+  }
+
+  // Below the fork above the falls: which branch home is, if the scent is clear enough to say (AI first-timer round 2:
+  // above the falls nothing said which way). Facing upstream (+x), +z is the right-hand branch (input.ts: steering
+  // right raises the yaw). An unclear scent only says to try one and back out if it fades.
+  if (fish.x > lay.fork - p.get('return.forkSayFrom') && fish.x < lay.fork && Math.abs(fish.z - lay.homeMouth) < lay.riverHalf) {
+    w.emitOnce('caption', c < p.get('imprint.confusedBelow') ? 'return.forkFaint' : lay.homeSide > 0 ? 'return.forkRight' : 'return.forkLeft');
   }
 
   // Close to a wrong river's smell: a poorly imprinted fish can't tell it from home.

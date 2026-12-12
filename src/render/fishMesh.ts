@@ -9,11 +9,14 @@
  * Coordinates: the fish is about 1 unit long, snout towards +x (0.5), tail
  * towards -x, back towards +y.
  */
+import { injectLensFade, lensUniform } from './lensFade';
 import * as THREE from 'three';
 import { bell, col, decal, finPatch, GeoBuilder, hash3, keyed, loft, smooth, type Ring } from './geo';
 // Gore: wounds and senescence drawn in the fish shader (goreShader.ts, driven by gore.ts).
 import { goreUniforms, injectGore } from './goreShader';
 import { SWIM_GLSL } from './swimWave';
+import { realLook } from './look/look';
+import { SKIN } from './look/lookConfig';
 
 export type FishLook =
   | 'alevin'
@@ -703,6 +706,8 @@ export interface FishUniforms {
   uRim: { value: THREE.Color };
   /** A soft light from the camera's side on the flank (linear colour; black is off). */
   uFill: { value: THREE.Color };
+  /** Hunters at the lens (lensFade.ts): 1 dithers out the parts right by the camera. Off (0) for every fish but a hunter. */
+  uLensOn: { value: number };
 }
 
 /**
@@ -711,7 +716,7 @@ export interface FishUniforms {
  * vertical: the wave bends the body up and down (whales), not side to side.
  */
 export function fishMaterial(opts: { transparent?: boolean; opacity?: number; vertical?: boolean; roughness?: number; metalness?: number } = {}): THREE.MeshStandardMaterial {
-  const uniforms: FishUniforms = { uTime: { value: 0 }, uAmp: { value: 0.06 }, uRim: { value: new THREE.Color(0, 0, 0) }, uFill: { value: new THREE.Color(0, 0, 0) }, ...goreUniforms() };
+  const uniforms: FishUniforms = { uTime: { value: 0 }, uAmp: { value: 0.06 }, uRim: { value: new THREE.Color(0, 0, 0) }, uFill: { value: new THREE.Color(0, 0, 0) }, uLensOn: lensUniform(), ...goreUniforms() };
   const m = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: opts.roughness ?? 0.42,
@@ -722,6 +727,11 @@ export function fishMaterial(opts: { transparent?: boolean; opacity?: number; ve
   });
   m.userData.uniforms = uniforms;
   const axis = opts.vertical ? 'y' : 'z';
+  // The photoreal look test (look/look.ts, High only, off by default): scales in the skin and a wetter, less plastic sheen.
+  if (realLook()) {
+    const own = m as unknown as { defines?: Record<string, string> };
+    own.defines = { ...(own.defines ?? {}), HW_REAL_SKIN: '' };
+  }
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -735,6 +745,7 @@ export function fishMaterial(opts: { transparent?: boolean; opacity?: number; ve
         transformed.z += aFin.y * sign(position.z) * (0.006 + uAmp * 0.08) * sin(uTime * 0.6 + position.x * 20.0);`,
       );
     injectGore(shader);
+    injectLensFade(shader, uniforms.uLensOn);
     // Rim and fill (off unless set, e.g. the player's fish on the night smolt run): a moonlit edge, strongest
     // along the back, and a little light from the camera's side so the flank never sinks into the dark.
     shader.fragmentShader = shader.fragmentShader
@@ -751,9 +762,69 @@ export function fishMaterial(opts: { transparent?: boolean; opacity?: number; ve
           totalEmissiveRadiance += uFill * diffuseColor.rgb * hwFacing;
         }`,
       );
+    injectSkin(shader);
   };
   m.customProgramCacheKey = () => `fish-${axis}`;
   return m;
+}
+
+/**
+ * The photoreal look test's skin (under HW_REAL_SKIN): overlapping scales in rows along the body, in the fish's own
+ * coordinates, as a bump in the normal (faded where a scale is smaller than a couple of pixels), darker scale pockets,
+ * and roughness that varies with them, so the flank reads as wet scaled skin rather than smooth plastic.
+ */
+function injectSkin(shader: THREE.WebGLProgramParametersWithUniforms): void {
+  const pars = /* glsl */ `
+  #ifdef HW_REAL_SKIN
+  float hwScaleH(vec2 p) {
+    vec2 q = p * vec2(${SKIN.scales.toFixed(1)}, ${(SKIN.scales * 1.25).toFixed(1)});
+    float row = floor(q.y);
+    q.x += 0.5 * mod(row, 2.0);
+    vec2 f = vec2(fract(q.x), fract(q.y));
+    // Each scale is a disc whose free edge faces the tail (+x is the head); the next scale back overlaps its front.
+    float d = length((f - vec2(0.15, 0.5)) * vec2(1.0, 0.95));
+    float d2 = length((f - vec2(1.15, 0.5)) * vec2(1.0, 0.95));
+    float h = (1.0 - smoothstep(0.35, 0.72, d)) * smoothstep(0.2, 0.62, d2);
+    return h;
+  }
+  vec3 hwBump(vec3 surfPos, vec3 surfNorm, vec2 dHdxy) {
+    vec3 sx = dFdx(surfPos); vec3 sy = dFdy(surfPos);
+    vec3 r1 = cross(sy, surfNorm); vec3 r2 = cross(surfNorm, sx);
+    float det = dot(sx, r1);
+    vec3 grad = sign(det) * (dHdxy.x * r1 + dHdxy.y * r2);
+    return normalize(abs(det) * surfNorm - grad);
+  }
+  #endif`;
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', `#include <common>\n${pars}`)
+    .replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      #ifdef HW_REAL_SKIN
+      float hwSkin = 1.0 - step(0.001, abs(vGFin.x) + abs(vGFin.y));
+      vec2 hwSP = vec2(-vGObj.x, vGObj.y + 0.37 * vGObj.z);
+      float hwSH = hwScaleH(hwSP);
+      float hwSFade = hwSkin * (1.0 - smoothstep(0.12, 0.3, fwidth(hwSP.x) * ${SKIN.scales.toFixed(1)}));
+      diffuseColor.rgb *= 1.0 - 0.05 * hwSFade * (1.0 - hwSH);
+      #endif`,
+    )
+    .replace(
+      '#include <metalnessmap_fragment>',
+      `#include <metalnessmap_fragment>
+      #ifdef HW_REAL_SKIN
+      roughnessFactor = mix(roughnessFactor, ${SKIN.roughness.toFixed(2)}, 0.6) * (1.0 + 0.25 * hwSFade * (1.0 - hwSH));
+      #endif`,
+    )
+    .replace(
+      '#include <normal_fragment_maps>',
+      `#include <normal_fragment_maps>
+      #ifdef HW_REAL_SKIN
+      {
+        float hb = hwSH * ${SKIN.bump.toFixed(3)} * 0.02 * hwSFade;
+        normal = hwBump(-vViewPosition, normal, vec2(dFdx(hb), dFdy(hb)));
+      }
+      #endif`,
+    );
 }
 
 export function setSwim(obj: THREE.Object3D, phase: number, amp: number): void {

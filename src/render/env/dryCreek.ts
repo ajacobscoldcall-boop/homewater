@@ -55,11 +55,11 @@ export function buildDryCreek(w: World, detail: Detail): EnvParts {
     if (bank > 0) out.lerp(earth, bank * 0.8);
     // Late-summer grass, browned, on the land above the full-water mark.
     if (h > 0.3) out.lerp(grass, smoothstep(0.3, 1.0, h) * 0.85);
-  }, envMaterial({ caustics: 1, grain: { amount: 0.5, scale: 3 }, wet: true }), 30, 3);
+  }, envMaterial({ caustics: 1, grain: { amount: 0.5, scale: 3 }, wet: true, surface: { bed: 'dryCreek' } }), 30, 3);
   group.add(...land);
 
   // Stones: thick on the riffles (they break the surface as it falls), scattered in pools, boulders on the banks.
-  const rockMat = envMaterial({ caustics: 1, roughness: 0.92, grain: { amount: 0.3, scale: 5 }, wet: true });
+  const rockMat = envMaterial({ caustics: 1, roughness: 0.92, grain: { amount: 0.3, scale: 5 }, wet: true, surface: 'rock' });
   const cobbleGeo = rockGeometry(17, rockLevel(detail, false), { base: 0xffffff, flat: 0.62, rough: 0.16 });
   const boulderGeo = rockGeometry(9, rockLevel(detail, true), { base: 0xffffff, flat: 0.7, rough: 0.26, moss: 0.4 });
   const tint = (l: number) => stoneTint(rand, l * 0.62);
@@ -107,7 +107,7 @@ export function buildDryCreek(w: World, detail: Detail): EnvParts {
     m.setPosition(x, -0.25, side * (half - 0.6));
     addLog(tb, rand, m, range(rand, 4, 6.5), range(rand, 0.15, 0.24), bark.clone().multiplyScalar(range(rand, 0.85, 1.15)), 3);
   });
-  group.add(new THREE.Mesh(tb.build(), envMaterial({ caustics: 0.5, roughness: 1, wet: true })));
+  group.add(new THREE.Mesh(tb.build(), envMaterial({ caustics: 0.5, roughness: 1, wet: true, surface: 'bark' })));
 
   // Dry grass leaning over the banks, and a little algae on the riffle stones.
   const grassGeo = bladeClumpGeometry(rand, { blades: 7, width: 0.03, segs: 4, spread: 0.3, bend: 1.1, base: 0x6a6334, tip: 0x9a8f52 });
@@ -153,7 +153,7 @@ export function buildDryCreek(w: World, detail: Detail): EnvParts {
   }
 
   // The intake: two concrete headwalls (the sim's walls), a deck over the bay, a dark bay behind the screen.
-  const concrete = envMaterial({ caustics: 0.6, grain: { amount: 0.25, scale: 4 }, wet: true });
+  const concrete = envMaterial({ caustics: 0.6, grain: { amount: 0.25, scale: 4 }, wet: true, surface: 'concrete' });
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, colour: number) => {
     const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0, 2, 2, 2);
     const c = new THREE.Color(colour);

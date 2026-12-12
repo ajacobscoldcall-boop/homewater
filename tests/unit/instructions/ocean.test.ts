@@ -131,7 +131,7 @@ describe('ocean: feeding', () => {
         void thinBites;
       }
     }
-  });
+  }, 90_000); // about 10 s alone; past 30 s while the whole suite and other work share the machine
 
   it('"feed there to grow": with no hunter about, the rich patch gives clearly more food than the thin one in the same time', () => {
     for (const season of [0, 1, 2]) {
@@ -227,7 +227,7 @@ describe('ocean: hunters', () => {
       expect(yes).toBeGreaterThan(feeding + 0.05);
       expect(old).toBeLessThan(yes - 0.05);
     }
-  });
+  }, 120_000); // about 28 s alone; slower while other work shares the machine
 
   it('pinks: "Get to the food first": chasing the nearest food among the pinks still feeds the fish', () => {
     let chased = 0;

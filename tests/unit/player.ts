@@ -4,18 +4,18 @@
  * Holds keys by action name, the way a person does, and turns them into
  * Intent exactly as src/input/input.ts does for the keyboard: the steer keys
  * ramp (rampTurn), forward is 0 or 1, ease off is `hold`, and the press edges
- * (burstPressed, risePressed, actionPressed) are set only on the step a key
- * goes down. No mouse unless a test asks for it.
+ * (burstPressed, risePressed, actionPressed, passPressed) are set only on the step a key
+ * goes down, and a burst press dashes at least INPUT_FEEL.tapDash however soon it is let go. No mouse unless a test asks for it.
  *
  * A person also needs time to read a line and react: `react` waits that long
  * after the moment a caption or warning appears before the test's keys start.
  */
-import { rampTurn } from '../../src/input/feel';
+import { rampTurn, TAP_DASH_STEPS } from '../../src/input/feel';
 import { NO_INTENT, type Intent, type SimEvent } from '../../src/sim/types';
 import type { World } from '../../src/sim/world';
 import { wrapAngle } from '../../src/sim/vec';
 
-export type Key = 'left' | 'right' | 'forward' | 'easeOff' | 'rise' | 'dive' | 'burst' | 'act';
+export type Key = 'left' | 'right' | 'forward' | 'easeOff' | 'rise' | 'dive' | 'burst' | 'act' | 'pass';
 
 export const SEC = 60;
 /** A typical time to notice a warning and press a key (s). */
@@ -27,6 +27,8 @@ export class Player {
   private keys = new Set<Key>();
   private fresh = new Set<Key>();
   private turn = 0;
+  /** Steps of burst a quick press still gives (Input's tap dash, INPUT_FEEL.tapDash). */
+  private tapLeft = 0;
   /** Mouse pitch to send each step, in pixels (only if a test uses the mouse). */
   mouseY = 0;
   /** Every event the world has emitted since the player started. */
@@ -60,6 +62,8 @@ export class Player {
   }
 
   intent(): Intent {
+    // As Input does: a burst press dashes at least INPUT_FEEL.tapDash, however soon it is let go.
+    if (this.fresh.has('burst')) this.tapLeft = TAP_DASH_STEPS;
     const want = (this.keys.has('right') ? 1 : 0) - (this.keys.has('left') ? 1 : 0);
     this.turn = rampTurn(this.turn, want, 1 / SEC);
     const i: Intent = {
@@ -70,13 +74,15 @@ export class Player {
       mouseY: this.mouseY,
       rise: this.keys.has('rise'),
       dive: this.keys.has('dive'),
-      burst: this.keys.has('burst'),
+      burst: this.keys.has('burst') || this.tapLeft > 0,
       action: this.keys.has('act'),
       actionPressed: this.fresh.has('act'),
       risePressed: this.fresh.has('rise'),
       burstPressed: this.fresh.has('burst'),
+      passPressed: this.fresh.has('pass'),
     };
     this.fresh.clear();
+    this.tapLeft = Math.max(0, this.tapLeft - 1);
     return i;
   }
 

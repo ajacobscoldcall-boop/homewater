@@ -7,10 +7,11 @@ import { describe, expect, it } from 'vitest';
 import { smoltSection, smoltView } from '../../../src/sim/stages/smolt';
 import type { Difficulty } from '../../../src/sim/params';
 import type { Entity } from '../../../src/sim/types';
+import { dist } from '../../../src/sim/vec';
 import type { World } from '../../../src/sim/world';
-import { advanceGuide, countGuideEvents, freshGuideState, guideKey, guideSnapshot, guideSteps, type GuideState } from '../../../src/ui/tutorial';
+import { advanceGuide, countGuideEvents, freshGuideState, guideKey, guidePrompt, guideSnapshot, guideSteps, type GuideState } from '../../../src/ui/tutorial';
 import { newWorld } from '../helpers';
-import { Player, REACTION, READ } from '../player';
+import { Player, REACTION, READ, type Key } from '../player';
 
 const SMOLT = 2;
 type Predator = 'char' | 'bird' | 'merganser' | 'seal';
@@ -24,8 +25,8 @@ interface SmoltScratch {
 const scratch = (w: World) => w.stage as unknown as SmoltScratch;
 
 /** A smolt run with only the named predators active (null: none). */
-function smolt(opts: { seed?: number; difficulty?: Difficulty; only?: Predator[]; school?: boolean; x?: number; depth?: number } = {}): { w: World; pl: Player } {
-  const { w } = newWorld({ startStage: SMOLT, seed: opts.seed ?? 11, difficulty: opts.difficulty ?? 'fieldGuide' });
+function smolt(opts: { seed?: number; difficulty?: Difficulty; only?: Predator[]; school?: boolean; x?: number; depth?: number; set?: Record<string, number> } = {}): { w: World; pl: Player } {
+  const { w } = newWorld({ startStage: SMOLT, seed: opts.seed ?? 11, difficulty: opts.difficulty ?? 'fieldGuide', set: opts.set });
   const only = new Set(opts.only ?? []);
   if (!only.has('char')) for (const t of w.live('trout')) t.alive = false;
   if (opts.school === false) for (const s of w.live('smolt')) s.alive = false;
@@ -136,11 +137,11 @@ describe('smolt run: the memory of home', () => {
 
 describe('smolt run: predators', () => {
   /** Survival over seeds for a response to a predator's warning. */
-  function survival(kind: Predator, respond: (pl: Player) => void, opts: { difficulty?: Difficulty; x?: number; depth?: number; school?: boolean; seconds?: number; seeds?: number } = {}): number {
+  function survival(kind: Predator, respond: (pl: Player) => void, opts: { difficulty?: Difficulty; x?: number; depth?: number; school?: boolean; seconds?: number; seeds?: number; set?: Record<string, number> } = {}): number {
     let alive = 0;
     const n = opts.seeds ?? 24;
     for (let i = 0; i < n; i++) {
-      const { w, pl } = smolt({ seed: 300 + i, only: [kind], school: opts.school ?? false, difficulty: opts.difficulty, x: opts.x, depth: opts.depth });
+      const { w, pl } = smolt({ seed: 300 + i, only: [kind], school: opts.school ?? false, difficulty: opts.difficulty, x: opts.x, depth: opts.depth, set: opts.set });
       // The predator comes once the fish is up to cruising speed.
       if (kind === 'bird') scratch(w).birdTimer = 2.5;
       if (kind === 'merganser') scratch(w).mergTimer = 2.5;
@@ -219,7 +220,8 @@ describe('smolt run: predators', () => {
       pl.hold('forward', 'burst');
       pl.faceKeys(dir === 'downstream' ? 0 : dir === 'across' ? (w.body.pos.z > m.pos.z ? 1.2 : -1.2) : awayFrom(w, m), 0.3);
     };
-    const run = (respond: (pl: Player) => void, d: Difficulty) => survival('merganser', respond, { difficulty: d, x: 100, depth: 1.5, seconds: 5, seeds: 40 });
+    // In the straight river (the split's faster main channel, smoltChannels.ts, would carry even a still fish past it).
+    const run = (respond: (pl: Player) => void, d: Difficulty) => survival('merganser', respond, { difficulty: d, x: 100, depth: 1.5, seconds: 5, seeds: 40, set: { 'smolt.channelChoice.enabled': 0 } });
     for (const d of ['fieldGuide', 'wild'] as const) {
       expect(run(burst('downstream'), d)).toBeGreaterThanOrEqual(0.95);
       expect(run(doNothing, d)).toBeLessThan(0.5);
@@ -287,5 +289,203 @@ describe('estuary', () => {
     pl.hold('rise', 'easeOff');
     const fresh = pl.until(() => smoltView(w)!.over === 0, 5);
     expect(fresh).toBe(true);
+  });
+});
+
+// ---------- The choice of channel (smoltChannels.ts, 11 Dec) ----------
+
+/** A smolt run from just past the outlet's char: the river's own predators as they come, the side channel's char kept. */
+function toSplit(opts: { seed?: number; difficulty?: Difficulty; set?: Record<string, number> } = {}): { w: World; pl: Player } {
+  const { w } = newWorld({ startStage: SMOLT, seed: opts.seed ?? 11, difficulty: opts.difficulty ?? 'fieldGuide', set: opts.set });
+  const x = 70;
+  for (const t of w.live('trout')) if (t.pos.x < 80) t.alive = false;
+  w.body.pos.x = x;
+  for (const s of w.live('smolt')) s.pos.x += x - 6;
+  return { w, pl: new Player(w) };
+}
+
+/**
+ * The literal player through the split: holds W; keeps to the middle ("Keep to the middle for the main channel") or,
+ * once the split's line has been read, steers right into the side channel and follows it; dives under a bird's shadow
+ * ("dive from their shadows") and bursts on downstream from a merganser or a char ("burst on downstream").
+ */
+function throughSplit(pl: Player, way: 'main' | 'side', respond = true): void {
+  const w = pl.w;
+  let readAt = -1;
+  let dive = 0;
+  let burst = 0;
+  pl.for(40, () => {
+    const v = smoltView(w)!.channel!;
+    const fish = w.body.pos;
+    if (readAt < 0 && pl.saw('smolt.split')) readAt = w.stageTime;
+    const read = readAt >= 0 && w.stageTime - readAt >= READ;
+    const last = pl.seen.at(-1);
+    if (respond && last?.type === 'warning') {
+      if (last.key === 'bird') dive = 2 + REACTION;
+      if (last.key === 'merganser') burst = 2.5 + REACTION;
+    }
+    // "If one lunges, burst on downstream": a char coming at this fish (seen a reaction time late).
+    const lunge = w.live('trout').some((c) => c.state === 'chase' && (c.value ?? 0) === 0 && dist(c.pos, fish) < 9);
+    if (respond && lunge && burst <= 0) burst = 2 + REACTION;
+    dive -= 1 / 60;
+    burst -= 1 / 60;
+    const keys: Key[] = ['forward'];
+    if (dive > 0 && dive < 2) keys.push('dive');
+    if (burst > 0 && burst < 2.5) keys.push('burst');
+    // Where to head: the middle of the main channel, or the side channel's water a few lengths on.
+    const ahead = fish.x + 6;
+    const tz = way === 'side' && read && fish.x < v.x1 ? (ahead > v.x0 ? v.sideZ(ahead) : 9) : 0;
+    pl.toward(ahead, tz, keys, 0.15);
+    return fish.x > v.x1 + 15;
+  });
+}
+
+const SPLIT_SEEDS = Array.from({ length: 16 }, (_, i) => i + 1);
+
+describe('smolt run: the choice of channel', () => {
+  it('"The river splits round an island ahead": the line comes before the split, with the Field guide step, and either way rejoins before the mouth', () => {
+    const { w, pl } = toSplit();
+    const g = guide(pl);
+    const v0 = smoltView(w)!.channel!;
+    let saidAt = -1;
+    let stepShown = false;
+    pl.hold('forward');
+    pl.for(20, () => {
+      g.tick();
+      if (saidAt < 0 && pl.saw('smolt.split')) saidAt = w.body.pos.x;
+      if (/river splits/.test(guidePrompt(g.state(), guideSnapshot(w))?.text ?? '')) stepShown = true;
+      return w.body.pos.x > v0.x0;
+    });
+    expect(saidAt).toBeGreaterThan(v0.x0 - w.p.get('smolt.channel.seeAhead') - 10);
+    expect(saidAt).toBeLessThan(v0.x0);
+    expect(stepShown).toBe(true);
+    expect(v0.x1).toBeLessThan(w.p.get('smolt.mouthStart'));
+  });
+
+  it('"Keep to the middle for the main channel; steer right into the side channel": doing so takes that channel, and the line for it follows', () => {
+    for (const way of ['main', 'side'] as const)
+      for (const seed of SPLIT_SEEDS.slice(0, 6)) {
+        const { w, pl } = toSplit({ seed });
+        throughSplit(pl, way);
+        const v = smoltView(w)?.channel;
+        if (w.status === 'dead') continue;
+        expect(v?.chosen, `${way} seed ${seed}`).toBe(way);
+        expect(pl.saw(way === 'side' ? 'smolt.sideChannel' : 'smolt.mainChannel')).toBe(true);
+        expect(pl.saw(way === 'side' ? 'smolt.mainChannel' : 'smolt.sideChannel')).toBe(false);
+      }
+  });
+
+  it('the trade-off holds over seeds: the main channel is quicker with birds overhead; the side channel slower with no birds and char waiting', () => {
+    const blank = () => ({ t: 0, birds: 0, chars: 0, n: 0, dead: 0, lost: 0 });
+    const totals = { main: blank(), side: blank() };
+    for (const d of ['fieldGuide', 'wild'] as const)
+      for (const way of ['main', 'side'] as const)
+        for (const seed of SPLIT_SEEDS) {
+          const { w, pl } = toSplit({ seed, difficulty: d });
+          const T = totals[way];
+          // Warnings while the fish is in the split.
+          const step = pl.step.bind(pl);
+          pl.step = () => {
+            const from = pl.seen.length;
+            step();
+            const v = smoltView(w)?.channel;
+            // In the chosen channel's own water through the split.
+            if (!v || w.body.pos.x < v.x0 || w.body.pos.x > v.x1 || v.at !== way) return;
+            for (const e of pl.seen.slice(from)) {
+              if (e.type === 'warning' && e.key === 'bird') T.birds++;
+              if (e.type === 'warning' && e.key === 'char') T.chars++;
+            }
+          };
+          throughSplit(pl, way);
+          const v = smoltView(w)!.channel!;
+          T.n++;
+          if (w.status === 'dead') T.dead++;
+          if (w.status === 'dead' && process.env.SPLIT_DBG) console.log('DEAD', d, way, seed, w.deathCause, w.body.pos.x.toFixed(0));
+          // Time through the whole split, either way (its ends lie in the main channel's water).
+          T.t += v.time.main + v.time.side;
+          T.lost += v.lost[way];
+        }
+    const m = (k: 'main' | 'side') => ({ t: totals[k].t / totals[k].n, birds: totals[k].birds / totals[k].n, chars: totals[k].chars / totals[k].n, dead: totals[k].dead / totals[k].n, lost: totals[k].lost / totals[k].n });
+    const main = m('main');
+    const side = m('side');
+    if (process.env.SPLIT_DBG) console.log('SPLIT', JSON.stringify({ main, side }));
+    expect(main.t).toBeLessThan(side.t - 2);
+    expect(main.birds).toBeGreaterThan(1);
+    expect(side.birds).toBe(0);
+    expect(side.chars).toBeGreaterThan(0.8);
+    expect(main.chars).toBe(0);
+    // The open channel costs the school more of its fish.
+    expect(main.lost).toBeGreaterThan(side.lost);
+    // Following the lines, either way is survivable.
+    expect(main.dead).toBeLessThan(0.15);
+    expect(side.dead).toBeLessThan(0.15);
+  });
+
+  it('the school follows the fish into either channel: school-mates stay round it, in its channel\'s water', () => {
+    for (const way of ['main', 'side'] as const) {
+      const { w, pl } = toSplit({ seed: 4 });
+      let frames = 0;
+      let close = 0;
+      let wrong = 0;
+      let mates = 0;
+      const throughOnce = () => {
+        const v = smoltView(w)!.channel!;
+        const x = w.body.pos.x;
+        if (x > v.x0 + 25 && x < v.x1 - 25) {
+          frames++;
+          if (near(w) >= 3) close++;
+          for (const s of w.live('smolt')) {
+            if (s.pos.x < v.x0 + 5 || s.pos.x > v.x1 - 5) continue;
+            mates++;
+            if ((s.pos.z > 8.01 ? 'side' : 'main') !== way) wrong++;
+          }
+        }
+      };
+      const step = pl.step.bind(pl);
+      pl.step = () => {
+        const s = w.stage as unknown as SmoltScratch;
+        s.birdTimer = s.mergTimer = s.sealTimer = 1e9;
+        for (const t of w.live('trout')) t.alive = false;
+        throughOnce();
+        step();
+      };
+      throughSplit(pl, way, false);
+      expect(frames, way).toBeGreaterThan(60);
+      expect(close / frames, way).toBeGreaterThan(0.9);
+      expect(wrong / Math.max(1, mates), way).toBeLessThan(0.02);
+    }
+  });
+
+  it('a char under the side channel\'s roots: "burst on downstream" gets a lone fish clear; doing nothing does not', () => {
+    const run = (respond: boolean, d: Difficulty) => {
+      let alive = 0;
+      for (const seed of SPLIT_SEEDS) {
+        const { w, pl } = toSplit({ seed, difficulty: d });
+        for (const s of w.live('smolt')) s.alive = false;
+        const step = pl.step.bind(pl);
+        pl.step = () => {
+          const s = w.stage as unknown as SmoltScratch;
+          s.birdTimer = s.mergTimer = s.sealTimer = 1e9;
+          step();
+        };
+        throughSplit(pl, 'side', respond);
+        if (w.status !== 'dead') alive++;
+      }
+      return alive / SPLIT_SEEDS.length;
+    };
+    expect(run(true, 'fieldGuide')).toBeGreaterThanOrEqual(0.95);
+    const wild = run(true, 'wild');
+    expect(wild).toBeGreaterThanOrEqual(0.85);
+    // On Wild a fish that does nothing is caught (Field guide's char is slower and warns longer).
+    expect(run(false, 'wild')).toBeLessThan(wild - 0.4);
+  });
+
+  it('with smolt.channelChoice.enabled 0 the river is straight as before: no split, no line', () => {
+    const { w, pl } = toSplit({ set: { 'smolt.channelChoice.enabled': 0 } });
+    expect(w.arena.max.z).toBe(8);
+    expect(smoltView(w)!.channel).toBeNull();
+    pl.hold('forward');
+    pl.for(25);
+    expect(pl.saw('smolt.split')).toBe(false);
   });
 });

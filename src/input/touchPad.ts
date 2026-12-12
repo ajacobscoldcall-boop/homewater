@@ -13,12 +13,12 @@ import { stickCurve } from './feel';
 import { TOUCH } from './touchConfig';
 
 /** The on-screen controls. The stick steers and swims; each button is one action. */
-export type TouchControl = 'stick' | 'rise' | 'dive' | 'burst' | 'act' | 'pause' | 'details';
-export const TOUCH_BUTTONS = ['rise', 'dive', 'burst', 'act', 'pause', 'details'] as const;
+export type TouchControl = 'stick' | 'rise' | 'dive' | 'burst' | 'act' | 'pass' | 'pause' | 'details';
+export const TOUCH_BUTTONS = ['rise', 'dive', 'burst', 'act', 'pass', 'pause', 'details'] as const;
 export type TouchButton = (typeof TOUCH_BUTTONS)[number];
 
 /** The action each button drives (the keyboard's actions, so toggles and captions follow). */
-export const BUTTON_ACTION: Record<TouchButton, Action> = { rise: 'rise', dive: 'dive', burst: 'burst', act: 'act', pause: 'pause', details: 'details' };
+export const BUTTON_ACTION: Record<TouchButton, Action> = { rise: 'rise', dive: 'dive', burst: 'burst', act: 'act', pass: 'pass', pause: 'pause', details: 'details' };
 
 export interface StickRead {
   /** -1..1, right positive, after the dead zone and the stick curve (feel.ts). */

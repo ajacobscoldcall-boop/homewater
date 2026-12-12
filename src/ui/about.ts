@@ -11,8 +11,9 @@ function touches(): [string, string][] {
   return [
     ['Stick (lower left)', 'Put a thumb anywhere in the lower left. Push up to swim, left or right to steer, pull straight back to ease off and hold against the current'],
     ['Rise / Dive', 'Rise / dive (in the egg stage, Rise wriggles)'],
-    ['Burst', 'Burst: fast, but burns energy (and fat on the return). Steer and burst at the same time'],
+    ['Burst', 'Burst: fast, but burns energy fast (and fat on the return): keep bursts short. Steer and burst at the same time'],
     ['Act', 'On the return and the spawning grounds: pull free of a hook, dig or cover the redd, charge, or dart in as a jack'],
+    ['Pass', 'Shown beside Act once a female has covered her eggs and guarded a while: let the rest of the season pass'],
     ['i (top right)', 'Show details: energy, fat, growth and depth, and on the return the water temperature, oxygen and heat stress'],
     ['❚❚ (top right)', 'Pause: settings, the field journal and photo mode'],
     ['Tap', 'Choose in menus; scroll long pages with a finger'],
@@ -27,12 +28,15 @@ function keys(): [string, string][] {
     [k('forward'), 'Swim forward'],
     [k('easeOff'), 'Ease off and hold position against the current'],
     [`${k('rise')} / ${k('dive')}`, `Rise / dive (in the egg stage: up and down in the gravel, and ${k('forward')} crawls)`],
-    [k('burst'), 'Burst: fast, but burns energy (and fat on the return)'],
+    [k('burst'), 'Burst: fast, but burns energy fast (and fat on the return): keep bursts short'],
     [k('act'), 'Act: dig or cover the redd, or dart in as a jack'],
-    [k('view'), 'Switch between third- and first-person'],
+    [k('pass'), 'Let the season pass: a female who has covered her eggs and guarded a while can end the season there'],
+    [k('view'), 'Camera: low chase, high, or first-person'],
     [k('details'), 'Show details: energy, fat, growth and depth, and on the return the water temperature, oxygen and heat stress'],
     [k('sound'), 'Sound on or off'],
-    [k('pause'), `Pause (${k('journal')} opens the field journal while paused)`],
+    [k('journal'), 'Field journal'],
+    [k('photo'), 'Photo mode: hold the scene still and take a picture'],
+    [k('pause'), 'Pause'],
     [k('guide'), 'Skip the step-by-step guide on a first life'],
     ['Arrow keys, Enter, Esc', 'Move through menus, choose, and go back (a gamepad’s D-pad, A and B do the same)'],
   ];
@@ -41,10 +45,10 @@ function keys(): [string, string][] {
 const STAGES: [string, string][] = [
   ['Egg and alevin', 'Hatch in the gravel, face the current, crawl out of still water and silt, keep still when a sculpin probes, then swim up out of the gravel.'],
   ['Fry in the lake', 'Lake days: hide in the weeds, keep deep by day and feed at dusk and dawn, wait out the winter, then leave or stay another year.'],
-  ['The smolt run', 'Leave the lake at night with your school, past char, birds and a seal, then wait in the estuary until you are ready for salt water.'],
+  ['The smolt run', 'Leave the lake at night with your school, past char, birds and a seal. Where the river splits, take the fast open channel or the slow one under the roots. Then wait in the estuary until you are ready for salt water.'],
   ['Ocean years', 'Season by season, feed in the rich patch or the safer thin one, and swim across the path of a charging orca, seal or salmon shark.'],
   ['The return', 'Follow the magnetic track home, thread the nets, smell your river, slip past bears and anglers, leap the falls, and wait in the lake until your colours come on.'],
-  ['Spawning', 'Dig a redd, fight for a mate, or sneak in as a jack.'],
+  ['Spawning', 'Choose where to dig a redd (the best gravel among other redds, or a quieter patch), cover your eggs and guard them, fight for a mate, or sneak in as a jack.'],
 ];
 
 export function howToPlayPanel(back: () => void): HTMLElement {
@@ -52,11 +56,11 @@ export function howToPlayPanel(back: () => void): HTMLElement {
     'div',
     { class: 'panel info-panel', id: 'panel-howto' },
     h('p', { class: 'label' }, 'How to play'),
-    h('h2', {}, 'One life, egg to spawning'),
+    h('h2', { 'data-focus-start': true }, 'One life, egg to spawning'),
     h(
       'p',
       {},
-      'You are one sockeye salmon. Each stage asks one thing of you: hide, feed, flee, find your way, or win a mate. If you die, a sibling carries on. If you spawn, choose one of your offspring and play the next generation.',
+      'You are one sockeye salmon. Each stage asks one thing of you: hide, feed, flee, find your way, or win a mate. If you die, a sibling carries on. If you spawn, choose one of your offspring and play the next generation. On Wild, a line whose whole brood dies ends; a stray adult, in from the sea, can then start a new line in the same river.',
     ),
     h(
       'table',

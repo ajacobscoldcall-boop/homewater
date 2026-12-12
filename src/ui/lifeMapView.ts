@@ -47,6 +47,8 @@ export function lifeMap(input: MapInput, o: LifeMapOptions = {}): HTMLElement {
   svg.append(s('path', { d: WRONG_BRANCH, class: 'lm-river other' }));
   for (const [hab, d] of Object.entries(INLETS)) svg.append(s('path', { d, class: `lm-river inlet${hab === m.habitat ? ' home' : ''}` }));
   svg.append(s('polyline', { points: pts(RIVER_DOWN), class: 'lm-river main' }));
+  // Where the smolt took a channel round the island (known only during the life): the side channel too.
+  if (m.branch) svg.append(s('polyline', { points: pts(m.branch), class: 'lm-river branch', 'data-branch': input.channel ?? '' }));
   svg.append(s('ellipse', { cx: LAKE.cx, cy: LAKE.cy, rx: LAKE.rx, ry: LAKE.ry, class: 'lm-lake' }));
   if (m.habitat === 'beach') svg.append(s('path', { d: 'M 266 146 Q 316 132 366 148', class: 'lm-beach' }));
   // Falls (a step across the river), rapids (ripples) and the nets (a float line).
@@ -107,7 +109,7 @@ export function lifeMap(input: MapInput, o: LifeMapOptions = {}): HTMLElement {
     svg.append(s('text', { x: 18, y: MAP_H - 18, class: 'lm-year-kind' }, `The year: ${kinds.join(', ')}`));
   }
 
-  return h('figure', { class: 'life-map', id: o.id ?? 'life-map', 'data-state': input.state, 'data-stage': input.stage }, h('div', { class: 'lm-frame' }, svg), timeline(m));
+  return h('figure', { class: `life-map${m.strayIn ? ' stray-in' : ''}`, id: o.id ?? 'life-map', 'data-state': input.state, 'data-stage': input.stage, 'data-joined': input.joined ?? 'egg' }, h('div', { class: 'lm-frame' }, svg), timeline(m));
 }
 
 /** The years as a bar: gravel, lake, sea and home, filled as far as the fish has lived. */
@@ -124,7 +126,7 @@ function timeline(m: MapLayout): HTMLElement {
         h('b', {}, p.label),
       ),
     ),
-    h('span', { class: 'lm-total' }, `About ${m.totalYears} years from egg to spawning`),
+    h('span', { class: 'lm-total' }, m.strayIn ? 'Born in another river: here for its last summer' : `About ${m.totalYears} years from egg to spawning`),
   );
 }
 
@@ -132,5 +134,8 @@ function describe(input: MapInput, m: MapLayout): string {
   const home = input.habitat === 'beach' ? 'a lake beach' : `a ${input.habitat}`;
   const deaths = m.marks.filter((k) => k.kind === 'death').map((k) => k.label);
   const where = input.state === 'spawned' ? 'The fish came home and spawned.' : input.state === 'died' ? 'The life ended on the way.' : `The fish is at the ${input.stage} stage.`;
-  return `Route map of one life: from ${home}, through the lake, down the river to the sea and home. ${where}${deaths.length ? ` Lost: ${deaths.join('; ')}.` : ''}`;
+  const route = m.strayIn
+    ? `a stray from another river, in from the sea to the coast, up this river and across the lake to ${home}.`
+    : `from ${home}, through the lake, down the river to the sea and home.`;
+  return `Route map of one life: ${route} ${where}${deaths.length ? ` Lost: ${deaths.join('; ')}.` : ''}`;
 }

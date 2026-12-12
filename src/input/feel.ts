@@ -10,7 +10,16 @@ export const INPUT_FEEL = {
   keyTurnRelease: 0.06,
   /** Stick response curve exponent: finer near the centre, full at the edge. */
   stickCurve: 1.6,
+  /**
+   * The shortest burst a press gives (s): a key, button or touch let go sooner still dashes this long, so a quick tap
+   * is a short dash you can see (AI playtests, 11 Dec: a 33 ms tap burst for two sim steps, the energy ring never
+   * moved, and a press and release inside one frame did nothing at all). Held longer, the burst lasts as long as held.
+   */
+  tapDash: 0.3,
 } as const;
+
+/** Sim steps a burst press keeps the burst on for at least (INPUT_FEEL.tapDash at 60 Hz). */
+export const TAP_DASH_STEPS = Math.round(INPUT_FEEL.tapDash * 60);
 
 /** One sim step of the keyboard turn ramp, towards `target` (-1, 0 or 1). */
 export function rampTurn(current: number, target: number, dt: number): number {

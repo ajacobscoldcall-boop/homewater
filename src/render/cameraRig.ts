@@ -15,10 +15,13 @@
  *   too far), and eases back out slowly.
  * - Stays under the water surface, which is a hard visual line.
  * - A short shake on a near miss, off with reduced motion.
+ * - Hunters at the lens (`CameraAim.hunters`): a hunter's body coming close to where the camera would be eases the
+ *   boom longer and aside, away from it (hunterLens.ts); with reduced motion it cuts instead of swinging.
  *
  * Plain vector maths so it can be unit tested without WebGL. Tuning: cameraConfig.ts.
  */
-import { CAMERA, type CameraView } from './cameraConfig';
+import { CAMERA, LENS, type CameraView } from './cameraConfig';
+import { LensEase, lensPress, NO_PRESS, type Capsule } from './hunterLens';
 
 export interface V3 {
   x: number;
@@ -56,6 +59,13 @@ export interface CameraAim {
   /** A hot threat to bring on screen, and how strongly (0..1). Pass null while a cinematic shot plays. */
   threat?: V3 | null;
   threatWeight?: number;
+  /** How far the boom may swing toward the threat (rad); `CAMERA.threat.maxSwing` when absent. */
+  threatSwing?: number;
+  /** Hunters' drawn bodies near the fish (hunterLens.ts): the camera keeps clear of them. */
+  hunters?: readonly Capsule[];
+  /** 0..1: how far to bring the chase view in behind the fish, off its side (a gillnet line ahead on the return: the
+   *  way the fish is heading is then the middle of the screen; AI first-timer fixes). */
+  lineUp?: number;
 }
 
 export interface FishPose {
@@ -171,6 +181,9 @@ export class CameraRig {
   private threatLook = 0;
   private lastThreat: V3 = { x: 0, y: 0, z: 0 };
   private centre: V3 = { x: 0, y: 0, z: 0 };
+  /** Hunters at the lens: the eased press (hunterLens.ts). */
+  private lens = new LensEase();
+  private lensCut = 0;
 
   /** Snap to the fish on the next update (a new stage, a teleport). */
   reset(): void {
@@ -192,6 +205,11 @@ export class CameraRig {
     return this.sideOn;
   }
 
+  /** How far the boom is pushed back (0..1) and swung aside (-1..1) by a hunter at the lens. */
+  get lensShare(): { longer: number; swing: number } {
+    return { longer: this.lens.longer, swing: this.lens.swing };
+  }
+
   /** The boom's current swing toward a threat (rad). */
   get threatSwing(): number {
     return this.swing;
@@ -201,7 +219,12 @@ export class CameraRig {
     const c = CAMERA;
     const v = c.views[this.view];
     const snap = !this.started;
-    const fh = heading(f.yaw, f.pitch, this.hf);
+    // The pitch the camera follows: the fish's, but no steeper than the way it is actually travelling, so a fish
+    // still tilted down (or up) after it has reached the bed (or the surface) doesn't tip the view onto the mud
+    // (AI first-timer playtest).
+    const ep = travelPitch(f);
+    const boomPitch = ep > 0 ? ep * c.viewPitch.riseShare : ep;
+    const fh = heading(f.yaw, ep, this.hf);
     // Side-on framing and the threat swing, smoothed.
     const sideWant = this.view === 'chase' ? Math.max(0, Math.min(1, aim.side ?? 0)) : 0;
     let swingWant = 0;
@@ -213,7 +236,8 @@ export class CameraRig {
         const wgt = Math.max(0, Math.min(1, aim.threatWeight ?? 1));
         const bearing = Math.atan2(t.z - f.pos.z, t.x - f.pos.x);
         const delta = wrap(bearing - (this.yaw + this.sideSign * v.side));
-        swingWant = Math.max(-c.threat.maxSwing, Math.min(c.threat.maxSwing, delta * c.threat.swingShare)) * wgt;
+        const maxSwing = aim.threatSwing ?? c.threat.maxSwing;
+        swingWant = Math.max(-maxSwing, Math.min(maxSwing, delta * c.threat.swingShare)) * wgt;
         lookWant = wgt;
         this.lastThreat.x = t.x;
         this.lastThreat.y = t.y;
@@ -233,7 +257,7 @@ export class CameraRig {
     const side = this.sideOn;
     if (snap) {
       this.yaw = f.yaw;
-      this.pitch = f.pitch * v.pitchShare;
+      this.pitch = boomPitch * v.pitchShare;
       this.pivot.x = f.pos.x;
       this.pivot.y = f.pos.y;
       this.pivot.z = f.pos.z;
@@ -242,7 +266,7 @@ export class CameraRig {
       this.dodge = 0;
     } else {
       this.yaw += wrap(f.yaw - this.yaw) * follow(reducedMotion ? c.yawFollowReduced : c.yawFollow, dt);
-      this.pitch += (f.pitch * v.pitchShare * (1 - side) - this.pitch) * follow(c.pitchFollow, dt);
+      this.pitch += (boomPitch * v.pitchShare * (1 - side) - this.pitch) * follow(c.pitchFollow, dt);
       const k = follow(c.pivotFollow, dt);
       this.pivot.x += (f.pos.x - this.pivot.x) * k;
       this.pivot.y += (f.pos.y - this.pivot.y) * k;
@@ -257,7 +281,7 @@ export class CameraRig {
     // Where the camera wants to be: behind the fish, off to its side (chase), swung round further for side-on
     // framing and toward a threat, and aside by `dodge` when blocked; under the surface.
     const spread = side * Math.max(0, aim.spread ?? 0);
-    const d = (v.boom.perScale * f.scale + v.boom.base) * (1 + c.frame.longer * side) + spread;
+    let d = (v.boom.perScale * f.scale + v.boom.base) * (1 + c.frame.longer * side) + spread;
     const up = v.boom.up + (c.frame.up - v.boom.up) * side;
     const back = v.boom.back;
     // Which side: open water when the stage starts, and again when a framed moment begins (side-on wants room).
@@ -274,10 +298,11 @@ export class CameraRig {
       if (trySide(-this.sideSign, a) > here + 0.3) this.sideSign = -this.sideSign;
     }
     this.framing = framing;
-    const baseWant = this.sideSign * (v.side + (c.frame.angle - v.side) * side);
+    const lineUp = Math.max(0, Math.min(1, aim.lineUp ?? 0)) * (1 - side);
+    const baseWant = this.sideSign * (v.side * (1 - lineUp) + (c.frame.angle - v.side) * side);
     if (snap) this.baseYaw = baseWant;
     else this.baseYaw += (baseWant - this.baseYaw) * follow(reducedMotion ? c.frame.followReduced : c.frame.follow, dt);
-    const baseYaw = this.baseYaw + this.swing;
+    let baseYaw = this.baseYaw + this.swing;
     const boomTo = (yawOffset: number, end: V3): V3 => {
       const h = heading(this.yaw + baseYaw + yawOffset, this.pitch, this.h);
       end.x = o.x - h.x * d * back;
@@ -286,6 +311,15 @@ export class CameraRig {
       end.y = Math.min(top, Math.max(probe.ground(end.x, end.z) + c.margin, end.y));
       return end;
     };
+    // Hunters at the lens: where the camera would be with no press, how hard hunters' bodies press on it there, and
+    // the eased push (longer, and aside away from the body). Reduced motion: a cut, no swing.
+    if (snap) this.lens.reset();
+    const press = aim.hunters?.length ? lensPress(boomTo(this.dodge, this.end2), f.pos, aim.hunters, d) : NO_PRESS;
+    this.lens.step(press, snap ? 0 : dt, reducedMotion);
+    d *= 1 + LENS.longer * this.lens.longer;
+    baseYaw += LENS.swing * this.lens.swing;
+    const cutNow = reducedMotion && this.lens.longer !== this.lensCut;
+    this.lensCut = this.lens.longer;
     const end = boomTo(this.dodge, this.end);
 
     // March the boom; if it has to pull in a long way, try rising instead.
@@ -302,11 +336,16 @@ export class CameraRig {
       return best;
     };
     let best = tryRise(this.march(o, end, probe), end);
+    const usedDodge = this.dodge;
     // Still cramped (a bank or rock right behind): swing the boom aside, smoothly, towards open water.
     let dodgeWant = this.dodge;
+    let wantClear = best.clear;
+    const cramped = best.clear < c.dodge.snapBelow * best.len;
     if (best.clear < c.dodge.below * best.len) {
       let bestClear = best.clear;
-      for (const off of c.dodge.offsets) {
+      // Against the fish, the search goes on round to the side and the front (AI first-timer round 2: in the rapids by
+      // a bank the swings behind were all blocked while open water lay beside the fish).
+      for (const off of cramped ? [...c.dodge.offsets, ...c.dodge.wide] : c.dodge.offsets) {
         const e = boomTo(off, this.end2);
         const t = tryRise(this.march(o, e, probe), e);
         if (t.clear > bestClear + 0.05) {
@@ -314,16 +353,21 @@ export class CameraRig {
           dodgeWant = off;
         }
       }
+      wantClear = bestClear;
     } else if (this.dodge !== 0) {
       // Clear again: come back behind the fish once straight behind is open too.
       const e = boomTo(0, this.end2);
       const t = this.march(o, e, probe);
       if (t.clear >= c.dodge.below * t.len) dodgeWant = 0;
     }
-    if (snap) this.dodge = dodgeWant;
+    // So cramped the camera would sit against the fish (AI first-timer round 2: in the rapids, by a bank, it was inside
+    // the player's own fish), with clear water another way: cut there rather than swing slowly while the fish moves on.
+    const cut = !snap && cramped && dodgeWant !== this.dodge && wantClear >= best.clear + c.dodge.cutGain * best.len;
+    if (snap || cut) this.dodge = dodgeWant;
     else this.dodge += (dodgeWant - this.dodge) * follow(c.dodge.follow, dt);
     if (Math.abs(this.dodge) < 1e-3 && dodgeWant === 0) this.dodge = 0;
-    if (dodgeWant !== this.dodge) best = tryRise(this.march(o, boomTo(this.dodge, end), probe), end);
+    // The boom as swung this frame (a cut included: its march so far was for the old swing).
+    if (this.dodge !== usedDodge) best = tryRise(this.march(o, boomTo(this.dodge, end), probe), end);
     const { clear, len } = best;
     const dir = this.dir;
     dir.x = best.dir.x;
@@ -332,6 +376,7 @@ export class CameraRig {
     // Ease the boom out slowly, pull it in fast, and never past the clear length.
     const soft = Math.max(0, clear - c.margin);
     if (this.boom < 0 || snap) this.boom = clear;
+    else if (cutNow || cut) this.boom = Math.min(soft, len);
     else if (soft < this.boom) this.boom += (soft - this.boom) * follow(c.pullIn, dt);
     else this.boom += (Math.min(soft, len) - this.boom) * follow(c.easeOut, dt);
     this.boom = Math.min(this.boom, clear);
@@ -369,8 +414,9 @@ export class CameraRig {
       lz *= s;
     }
     const lw = this.lookWant;
+    const vp = c.viewPitch;
     lw.x = f.pos.x + fh.x * ahead + lx;
-    lw.y = f.pos.y + fh.y * ahead + ly - la.down * ahead;
+    lw.y = f.pos.y + (fh.y * ahead + ly) * vp.lookPitchShare - la.down * ahead;
     lw.z = f.pos.z + fh.z * ahead + lz;
     // Side-on framing: centre on what is framed (the fish and a rival, say).
     const cen = aim.centre;
@@ -399,6 +445,11 @@ export class CameraRig {
         lw.z += (dz / dl) * m;
       }
     }
+    // A bank rising ahead (the lake's shelf, a channel's side): lift the gaze over it rather than fill the screen with
+    // sand (AI Wild playtest 2b). Then the pitch limits, which keep the fish in frame.
+    liftOverSlope(this.pos, lw, probe.ground, c.slopeLift, f.pos);
+    // Never tip the view onto the bed or up at the sky (but always keep the fish itself in frame).
+    clampViewPitch(this.pos, lw, f.pos, vp[this.view], vp.fishMargin);
     if (snap) {
       this.look.x = lw.x;
       this.look.y = lw.y;
@@ -420,4 +471,64 @@ export class CameraRig {
     const dir = { x: dx / len, y: dy / len, z: dz / len };
     return { clear: clearLength(o, dir, len, probe), len, dir };
   }
+}
+
+/**
+ * Lift the look point so the line of sight from the camera clears ground that rises at least `lift.rise` above the bed
+ * under it, for a stretch beyond it (`lift.reach` ×
+ * the distance to the look point, sampled `lift.samples` times) by `lift.margin`: looking at a bank that rises ahead,
+ * the view tips up over it instead of filling with the slope (AI Wild playtest 2b). Changes `look.y` only. Pure.
+ */
+export function liftOverSlope(cam: V3, look: V3, ground: (x: number, z: number) => number, lift: { reach: number; samples: number; margin: number; rise: number; overFish: number }, fish?: V3): void {
+  const dx = look.x - cam.x;
+  const dz = look.z - cam.z;
+  const hd = Math.hypot(dx, dz);
+  if (hd < 0.3) return;
+  // Only ground that rises ahead (a bank, a shelf): looking down at a level bed is what the view is for.
+  const here = ground(look.x, look.z);
+  let need = -Infinity;
+  for (let i = 1; i <= lift.samples; i++) {
+    const k = 1 + ((lift.reach - 1) * i) / lift.samples;
+    const gr = ground(cam.x + dx * k, cam.z + dz * k);
+    if (gr < here + lift.rise) continue;
+    const g = gr + lift.margin;
+    // The look height that puts the line of sight at g at this distance.
+    need = Math.max(need, cam.y + (g - cam.y) / k);
+  }
+  // No higher than `overFish` rad above the line to the fish: the fish stays well inside the frame.
+  if (fish) {
+    const hf = Math.max(0.3, Math.hypot(fish.x - cam.x, fish.z - cam.z));
+    const cap = cam.y + Math.tan(Math.atan2(fish.y - cam.y, hf) + lift.overFish) * hd;
+    need = Math.min(need, cap);
+  }
+  if (need > look.y) look.y = need;
+}
+
+/**
+ * Keep the look point within `lim.down`/`lim.up` rad of level as seen from the camera, widened as far as needed to
+ * keep the fish `margin` rad inside that range. Changes `look.y` only. Pure.
+ */
+export function clampViewPitch(cam: V3, look: V3, fish: V3, lim: { down: number; up: number }, margin: number): void {
+  const hd = Math.hypot(look.x - cam.x, look.z - cam.z);
+  if (hd < 0.3) return;
+  const hf = Math.max(0.3, Math.hypot(fish.x - cam.x, fish.z - cam.z));
+  const fishPitch = Math.atan2(fish.y - cam.y, hf);
+  const down = Math.min(1.45, Math.max(lim.down, -fishPitch + margin));
+  const up = Math.min(1.45, Math.max(lim.up, fishPitch + margin));
+  const pitch = Math.atan2(look.y - cam.y, hd);
+  if (pitch < -down) look.y = cam.y - Math.tan(down) * hd;
+  else if (pitch > up) look.y = cam.y + Math.tan(up) * hd;
+}
+
+/**
+ * The fish's pitch, limited to the pitch of its travel: diving at the bed (or rising into the surface) it is tilted
+ * but no longer moving that way, so the camera levels. Below `CAMERA.viewPitch.travelSpeed` the fish is treated as
+ * not travelling (level). Pure.
+ */
+export function travelPitch(f: { pitch: number; vel: V3 }): number {
+  const h = Math.hypot(f.vel.x, f.vel.z);
+  const speed = Math.hypot(h, f.vel.y);
+  const tp = speed < CAMERA.viewPitch.travelSpeed ? 0 : Math.atan2(f.vel.y, h);
+  if (Math.sign(tp) !== Math.sign(f.pitch)) return 0;
+  return Math.abs(tp) < Math.abs(f.pitch) ? tp : f.pitch;
 }

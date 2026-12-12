@@ -115,11 +115,32 @@ function fakeGl(): THREE.WebGLRenderer & { renders: number } {
     setPixelRatio: (r: number) => {
       gl.ratio = r;
     },
+    // The shader warm-up (src/render/shaderWarm.ts) compiles and draws into one pixel, scissored, before the first
+    // real frame: those draws are not counted.
+    scissor: false,
+    extensions: { has: () => false },
+    properties: { get: () => ({}) },
+    compile: () => new Set<THREE.Material>(),
+    getScissorTest: () => gl.scissor,
+    setScissorTest: (on: boolean) => {
+      gl.scissor = on;
+    },
+    getScissor: (v: THREE.Vector4) => v.set(0, 0, 1280, 720),
+    setScissor: () => {},
     render: () => {
-      gl.renders++;
+      if (!gl.scissor) gl.renders++;
     },
   };
   return gl as unknown as THREE.WebGLRenderer & { renders: number };
+}
+
+/**
+ * Frames until the backdrop draws: a new place waits one frame (the menu paints first) and warms its shaders a few
+ * a frame (docs/performance.md, "Load"). Returns how many frames that took.
+ */
+function untilDrawn(b: TitleBackdrop, place: (typeof TITLE_PLACES)[number], opts: { still: boolean; phone: boolean }): number {
+  for (let i = 1; i <= 500; i++) if (b.frame(1 / 60, place, opts)) return i;
+  return Infinity;
 }
 
 describe('title backdrop: building and freeing', () => {
@@ -137,7 +158,9 @@ describe('title backdrop: building and freeing', () => {
         const gl = fakeGl();
         const b = new TitleBackdrop(gl, (m) => released.add(m));
         for (const place of TITLE_PLACES) {
-          expect(b.frame(1 / 60, place, { still: false, phone: false })).toBe(true);
+          // Not on the first frame (the menu is painted first), and drawn within a few frames.
+          expect(b.frame(1 / 60, place, { still: false, phone: false })).toBe(false);
+          expect(untilDrawn(b, place, { still: false, phone: false })).toBeLessThan(500);
           expect(b.place).toBe(place);
           const scene = (b as unknown as { built: { scene: THREE.Scene } }).built.scene;
           const geos = new Set<THREE.BufferGeometry>();
@@ -166,14 +189,14 @@ describe('title backdrop: building and freeing', () => {
     applyPreset('high');
     const gl = fakeGl();
     const b = new TitleBackdrop(gl, () => {});
-    b.frame(0.016, 'creek', { still: false, phone: true });
+    untilDrawn(b, 'creek', { still: false, phone: true });
     expect((b as unknown as { built: { level: string } }).built.level).toBe('low');
     const n = gl.renders;
     for (let i = 0; i < 10; i++) b.frame(0.016, 'creek', { still: true, phone: true });
     expect(gl.renders).toBe(n + 1);
     // A change of graphics level builds it again and draws the still frame anew.
     b.invalidate();
-    b.frame(0.016, 'creek', { still: true, phone: true });
+    untilDrawn(b, 'creek', { still: true, phone: true });
     expect(gl.renders).toBe(n + 2);
     b.dispose();
   });

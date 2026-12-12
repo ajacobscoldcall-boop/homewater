@@ -148,6 +148,86 @@ test('every menu fits a tablet and a phone held sideways', async ({ browser }) =
   }
 });
 
+/** The element a tap at the middle of this one lands on is it (or inside it): nothing covers it, and it is on screen. */
+async function uncovered(page: Page, sel: string): Promise<true | string> {
+  // true when the element's centre is on screen and not under another element; otherwise what is in the way, so a
+  // browser this machine can't run still explains a failure in CI.
+  return page.evaluate((sel) => {
+    const el = document.querySelector(sel) as HTMLElement | null;
+    if (!el) return `${sel} missing`;
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    const where = `centre ${Math.round(x)},${Math.round(y)} in ${innerWidth}x${innerHeight} (visual ${visualViewport?.width}x${visualViewport?.height} +${visualViewport?.offsetTop})`;
+    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return `${where}: off screen`;
+    const hit = document.elementFromPoint(x, y);
+    if (hit && (hit === el || el.contains(hit))) return true;
+    return `${where}: under ${hit ? `${hit.tagName}#${hit.id}.${hit.className}` : 'nothing'}`;
+  }, sel);
+}
+
+test('short screens: the title, setup, a death screen and the pause menu fit a phone held sideways (AI phone fixes)', async ({ browser }) => {
+  for (const viewport of [
+    { width: 844, height: 390 },
+    { width: 915, height: 412 },
+    { width: 1024, height: 768 },
+  ]) {
+    const tag = `${viewport.width}x${viewport.height}`;
+    const ctx = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    await page.addInitScript(() => localStorage.setItem('homewater.access', JSON.stringify({ cinematics: false })));
+    await page.goto('./?quality=low');
+    await page.locator('#btn-new').waitFor();
+    // The title: every choice on screen without scrolling.
+    const below = await page.evaluate(() => [...document.querySelectorAll('#title .menu-item')].filter((e) => e.getBoundingClientRect().bottom > innerHeight).map((e) => e.id));
+    expect(below, `title choices below the fold at ${tag}`).toEqual([]);
+    await page.screenshot({ path: `${SHOTS}/touch-${tag}-title-fits.png` });
+    // Setup: the pinned Back/Next row is one thin line, and a choice under it can be scrolled clear of it.
+    await page.locator('#btn-new').tap();
+    const row = (await page.locator('#screen .sticky-actions').boundingBox())!;
+    if (viewport.height < 520) expect(row.height, `setup's pinned row at ${tag}`).toBeLessThanOrEqual(60);
+    await expect(page.locator('#btn-setup-next')).toBeInViewport();
+    await page.locator('[data-preset="quick"]').scrollIntoViewIfNeeded();
+    expect(await uncovered(page, '[data-preset="quick"]'), `quick start under the pinned row at ${tag}`).toBe(true);
+    await page.locator('#btn-setup-next').tap();
+    await page.locator('#btn-accept-name').tap();
+    await page.locator('#btn-play').tap();
+    await page.evaluate(() => window.__hw!.step(20));
+    // A death screen: the name field is not under the Accept row.
+    await page.evaluate(() => {
+      window.__hw!.app.world!.die('exhaustion');
+      window.__hw!.step(0);
+    });
+    await expect(page.locator('#screen')).toContainText('A sibling carries on', { timeout: 30_000 });
+    await expect(page.locator('#own-name')).toBeVisible();
+    // The touch controls go on the next frame after play stops; a slow browser may not have drawn it yet.
+    await expect(page.locator('#touch')).toBeHidden();
+    expect(await uncovered(page, '#own-name'), `name field covered at ${tag}`).toBe(true);
+    expect(await uncovered(page, '#btn-accept-name'), `Accept covered at ${tag}`).toBe(true);
+    await page.screenshot({ path: `${SHOTS}/touch-${tag}-death.png` });
+    await page.locator('#btn-accept-name').tap();
+    await page.locator('#btn-play').tap();
+    await page.evaluate(() => window.__hw!.step(10));
+    // Pause, Settings scrolled to its end, Back: the pause menu starts at its top with Resume on screen (it stayed
+    // scrolled, Resume off the top).
+    await page.locator('#touch .t-pause').tap();
+    await page.locator('#btn-pause-settings').tap();
+    await page.locator('#btn-access').tap();
+    await page.evaluate(() => (document.getElementById('screen')!.scrollTop = 99999));
+    await page.locator('#btn-access-back').tap();
+    await expect(page.locator('#btn-resume')).toBeVisible();
+    expect(await page.evaluate(() => document.getElementById('screen')!.scrollTop), `pause menu scrolled at ${tag}`).toBe(0);
+    expect(await uncovered(page, '#btn-resume'), `Resume off screen at ${tag}`).toBe(true);
+    await page.screenshot({ path: `${SHOTS}/touch-${tag}-pause-after-settings.png` });
+    // The journal from there opens at its top, heading and all.
+    await page.locator('#btn-pause-journal').tap();
+    await expect(page.locator('#journal')).toBeVisible();
+    const top = await page.evaluate(() => document.querySelector('#journal h2')!.getBoundingClientRect().top);
+    expect(top, `journal heading cut off at ${tag}`).toBeGreaterThanOrEqual(0);
+    await ctx.close();
+  }
+});
+
 test('on touch the journal chip keeps clear of the ocean map', async ({ browser }) => {
   // The chip sits under Details and Pause on touch; the ocean map moves to the top right while the Field guide
   // shows. Both at once (a guided first life's time skip at sea) must not overlap.

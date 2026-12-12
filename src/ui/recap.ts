@@ -91,9 +91,11 @@ function lifePage(i: RecapInput): Node[] {
       { class: 'stats' },
       stat(role, r ? r.eggs.toLocaleString() : '0'),
       stat('Life history', rec.sex === 'F' ? `${rec.oceanYears ?? '?'} years at sea` : rec.isJack ? 'Jack, 1 year at sea' : `Large male, ${rec.oceanYears ?? '?'} years at sea`),
-      stat('Years in the lake', rec.lakeYears ? String(rec.lakeYears) : '1'),
+      // A stray adult founding the line lived its lake years in another river.
+      rec.joined === 'return' ? stat('Born', 'In another river: a stray') : stat('Years in the lake', rec.lakeYears ? String(rec.lakeYears) : '1'),
       stat('Siblings lost', String(lost.length)),
     ),
+    rec.joined === 'return' ? h('p', { class: 'recap-stray', id: 'recap-stray' }, caption('recap.strayAdult') ?? '') : null,
     r?.detail ? h('p', { class: 'muted' }, r.detail) : null,
     lifeMap(mapFromRecord(rec), { events: true, conditions: rec.conditions, id: 'recap-map' }),
     h('p', { class: 'muted small' }, caption('recap.mapNote') ?? ''),

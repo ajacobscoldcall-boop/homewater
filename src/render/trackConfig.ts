@@ -14,9 +14,12 @@ export const TRACK_LOOK = {
   faintFloor: 0.4,
   /** Twinkle in the default view: depth (0..1) and speed (rad/s). */
   twinkle: { depth: 0.35, speed: 7 },
-  /** Glows fade out between these distances from the camera (they ignore the water's fog, so murky water at Low still shows them). */
-  fadeNear: 18,
-  fadeFar: 34,
-  /** The sim's marker lifetime (s), for the fade in and out. */
-  life: 1.4,
+  /** Glows fade out between these distances from the camera (they ignore the water's fog, so murky water at Low still shows them):
+   *  the run ahead (return.trackReach, 24 u) dims gradually toward its far end (AI first-timer fixes). */
+  fadeNear: 12,
+  fadeFar: 36,
+  /** A glow fades in over this long after it is lit, and out over its last `fadeOut` seconds (the sim's glows last
+   *  return.trackLife, about 2.6 s; the old sine over 1.4 s left each at full strength for a moment only). */
+  fadeIn: 0.35,
+  fadeOut: 0.6,
 } as const;

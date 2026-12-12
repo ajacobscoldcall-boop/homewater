@@ -38,3 +38,10 @@ body.photo-mode #view:active { cursor: grabbing; }
 :root[data-touch='on'] #photo-panel { right: 112px; }
 :root[data-touch='on'] #photo-panel button { min-height: 40px; }
 :root[data-touch='on'] #photo-hint { bottom: auto; top: 16px; }
+
+/* A picture taken (AI phone playtest): a short white flash (opacity only; none with reduced motion) and a note. */
+#photo-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+#photo-flash.on { animation: photo-taken 320ms ease-out both; }
+@keyframes photo-taken { from { opacity: 0.7; } to { opacity: 0; } }
+:root[data-motion='reduced'] #photo-flash.on { animation: none; }
+#photo-saved { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); pointer-events: none; font: 600 14px var(--f-body); color: var(--fg); background: rgba(10, 32, 38, 0.9); border: 1px solid var(--kype); border-radius: 14px; padding: 6px 14px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); }

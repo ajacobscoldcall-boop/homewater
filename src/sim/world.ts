@@ -8,6 +8,7 @@ import type { Difficulty, Params } from './params';
 import { Rng } from './rng';
 import { CHALLENGES, type ChallengeId } from './challenges';
 import { STAGES, type Arena, type StageDef } from './stages';
+import { SEA_WARMTH_YEARS, validWarmth, type Warmth } from './stages/oceanRoute';
 import {
   STAGE_IDS,
   type DeathCause,
@@ -53,8 +54,19 @@ export interface LifeSetup {
   seed: number;
   startStage?: number;
   firstLife?: boolean;
+  /**
+   * The fry's teaching Dolly Varden keeps a first life's timing (it waits for the guide's feeding goal, never before
+   * `fry.lessonMinFirst`): a first life, and any life the Field guide still guides (AI first-timer round 2b: a guided
+   * stray's fry was taken 11 s into the lake). Defaults to `firstLife`.
+   */
+  lessonGrace?: boolean;
   /** A stand-alone challenge level (challenges/): its StageDef replaces the life's stages; never saved. */
   challenge?: ChallengeId;
+  /**
+   * A stray adult founding a line (lineage.strayAdult.*): the life starts at the return, in from the sea, with its
+   * earlier stages filled in from a typical life elsewhere and a faint memory of this river (imprint.strayAdult).
+   */
+  strayAdult?: boolean;
 }
 
 export const freshProgress = (): LifeProgress => ({
@@ -77,8 +89,12 @@ export class World {
   readonly conditions: YearConditions;
   readonly difficulty: Difficulty;
   readonly firstLife: boolean;
+  /** The fry lesson's first-life timing (LifeSetup.lessonGrace). */
+  readonly lessonGrace: boolean;
   /** The challenge being played, or null for a life (challenges/). */
   readonly challenge: ChallengeId | null;
+  /** This fish is a stray adult that founded the line, in from the sea (LifeSetup.strayAdult); its life began at the return. */
+  readonly strayAdult: boolean;
   progress: LifeProgress = freshProgress();
   body: Body = { pos: v3(), vel: v3(), yaw: 0, pitch: 0, energy: 1, scale: 1, burst: false, thrust: 0 };
   stageIndex = 0;
@@ -100,6 +116,18 @@ export class World {
    * sibling, a restored save or a playtest jump, whose next stage then derives them.
    */
   carry: { heatToll?: number } = {};
+  /**
+   * Ocean warmth rolled for each sea year when this life first reached the sea
+   * (ocean.ts). Kept for a sibling and saved with the life (saves schema 9), so a
+   * resume at an ocean checkpoint keeps the years already rolled; null until then.
+   */
+  seaWarmth: Warmth[] | null = null;
+  /**
+   * This fish restarts the nest after a brood-mate died in it (a sibling at the egg stage's checkpoint). Not saved:
+   * continueWithSibling sets it, and App sets it before restore() from the life's saved deaths. On a difficulty with
+   * `alevin.siblingShortNest.<difficulty>` on, the nest then plays as in a later life (eggThreats.ts `fullNest`).
+   */
+  nestRetry = false;
   private nextEntityId = 1;
   private shownOnce = new Set<string>();
 
@@ -113,12 +141,26 @@ export class World {
     this.conditions = setup.conditions;
     this.difficulty = setup.difficulty;
     this.firstLife = setup.firstLife ?? false;
+    this.lessonGrace = setup.lessonGrace ?? this.firstLife;
     this.challenge = setup.challenge ?? null;
     this.siblingsLeft = this.challenge ? 0 : setup.siblings;
+    this.strayAdult = !this.challenge && !!setup.strayAdult;
     // A challenge plays as the adult stage it is drawn like (the return: an adult fish in fresh water).
-    const start = setup.startStage ?? (this.challenge ? STAGE_IDS.indexOf('return') : 0);
+    const returnAt = STAGE_IDS.indexOf('return');
+    if (this.strayAdult) this.fillStrayAdult(returnAt);
+    const start = this.strayAdult ? returnAt : (setup.startStage ?? (this.challenge ? returnAt : 0));
     this.checkpoint = { stageIndex: start, marker: 0, progress: { ...this.progress } };
     this.startStage(start, 0);
+  }
+
+  /**
+   * A stray adult's life before it came in from the sea, filled in as a typical life elsewhere (the same values a
+   * playtest jump uses: lake and sea growth, then its role, sea years and adult size decided as for any fish), with
+   * this river's smell only faintly known (imprint.strayAdult): it was born in another river.
+   */
+  private fillStrayAdult(upTo: number): void {
+    for (let i = 0; i < upTo; i++) STAGES[STAGE_IDS[i] as StageId].fillProgress?.(this);
+    this.progress.imprint = this.p.get('imprint.strayAdult');
   }
 
   get stageId(): StageId {
@@ -140,10 +182,14 @@ export class World {
     this.body = { pos: v3(), vel: v3(), yaw: 0, pitch: 0, energy: 1, scale: 1, burst: false, thrust: 0 };
     const def = this.stageDef;
     this.arena = def.arena(this);
+    // A stray adult comes in from the sea to a river it was not born in: its own opening line, said before the
+    // lines the return's start emits (the track's), so it is seen first (stray adult playtest).
+    const strayIntro = marker === 0 && this.strayAdult && this.stageId === 'return';
+    if (strayIntro) this.emit('caption', 'return.introStray');
     def.init(this, marker);
     // The stage's opening line describes its start; a sibling or reload at a mid-stage checkpoint starts elsewhere,
     // and its stage card already says where (bug hunt 4: "Nearing the coast" for a fish starting in the lake).
-    if (marker === 0) this.emit('caption', def.intro ?? `${this.stageId}.intro`);
+    if (marker === 0 && !strayIntro) this.emit('caption', def.intro ?? `${this.stageId}.intro`);
   }
 
   step(intent: Intent): void {
@@ -229,6 +275,7 @@ export class World {
     // One-time captions are per fish: a sibling sees them again.
     this.shownOnce.clear();
     this.carry = {};
+    if (STAGE_IDS[this.checkpoint.stageIndex] === 'egg') this.nestRetry = true;
     this.startStage(this.checkpoint.stageIndex, this.checkpoint.marker);
     return sib;
   }
@@ -240,8 +287,11 @@ export class World {
     this.emit('lifeComplete');
   }
 
-  /** Resume a saved life at a checkpoint. */
-  restore(cp: Checkpoint): void {
+  /** Resume a saved life at a checkpoint, with the sea years' warmth if the life had reached the sea. */
+  restore(cp: Checkpoint, seaWarmth: Warmth[] | null = null): void {
+    // A damaged list (a hand-edited or damaged save) is dropped here, not only when the ocean starts: a resume past
+    // the sea never re-rolls it, and a number or an object kept on the World made every later save throw (review 6).
+    this.seaWarmth = validWarmth(seaWarmth, SEA_WARMTH_YEARS) ? [...seaWarmth] : null;
     this.checkpoint = { stageIndex: cp.stageIndex, marker: cp.marker, progress: { ...cp.progress } };
     this.progress = { ...cp.progress };
     this.carry = {};
@@ -262,6 +312,8 @@ export class World {
     }
     this.checkpoint = { stageIndex: index, marker: 0, progress: { ...this.progress } };
     this.carry = {};
+    this.seaWarmth = null;
+    this.nestRetry = false;
     this.startStage(index, 0);
   }
 

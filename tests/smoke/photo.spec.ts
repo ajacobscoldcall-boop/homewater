@@ -68,6 +68,9 @@ test('photo mode pauses, moves, captures a PNG and restores the game', async ({ 
   const head = fs.readFileSync(path!).subarray(0, 8);
   expect([...head]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   await expect(page.locator('#photo-status')).toContainText('Saved homewater-ocean-');
+  // A sign on screen that the picture was taken, whether or not the panel is open (AI phone playtest).
+  await expect(page.locator('#photo-saved')).toHaveText('Picture saved');
+  await expect(page.locator('#photo-flash')).toHaveClass(/on/);
 
   // Leave: same state, same camera, HUD back, playing again (read before the next frame can step).
   const after = await page.evaluate(() => {

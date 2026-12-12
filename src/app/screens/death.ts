@@ -4,13 +4,13 @@
  */
 import { lakeView } from '../../sim/stages/returnLake';
 import { deathBeatPlan } from '../../render/goreConfig';
-import { markExtinct, recordLife, strayRescue, type Lineage } from '../../sim/lineage';
+import { lineageName, markExtinct, namesTaken, recordLife, strayRescue, type Lineage } from '../../sim/lineage';
 import type { World } from '../../sim/world';
 import { addToArchive, readSave } from '../../save/save';
 import { $, h } from '../../ui/dom';
 import { playDeathBeat } from '../../ui/endSequence';
 import { extinctionPanel } from '../../ui/lineageView';
-import { caption, deathLineId, DEATH_TITLES, STAGE_TITLES } from '../../ui/text';
+import { caption, deathLineId, DEATH_TITLES, siblingCarriesOn, STAGE_TITLES } from '../../ui/text';
 import type { App } from '../App';
 import { lifeRecord } from '../saving';
 import { showNaming } from './naming';
@@ -18,6 +18,9 @@ import { showScreen } from './screen';
 import { showSetup } from './setup';
 import { showStageCard } from './stageCard';
 import { showTitle } from './title';
+
+/** Field guide: the last of the brood died, and a stray carries the line on. */
+const BROOD_GONE = 'The whole brood is gone. But salmon sometimes stray from other streams, and a stray has found its way into yours.';
 
 /** The sim reported a death: record and save it, play the death beat if there is one, then the death screen. */
 export function onDeath(app: App, w: World): void {
@@ -52,11 +55,16 @@ export function showDeath(app: App, w: World): void {
       h('p', { class: 'label' }, `${w.fish.name} · ${STAGE_TITLES[w.stageId]}`),
       h('h2', {}, DEATH_TITLES[cause]),
       h('p', {}, science),
-      h('p', { class: 'muted' }, `A sibling carries on from the last checkpoint. ${w.siblingsLeft} sibling${w.siblingsLeft === 1 ? '' : 's'} left.`),
+      h('p', { class: 'muted', id: 'death-sibling' }, siblingCarriesOn(w.siblingsLeft, l.difficulty === 'wild')),
     );
+    // Read aloud after the death line (keyboard-and-voice playtest: "four siblings left" and "the last of the brood"
+    // were shown but never said).
+    app.messages.speakAfter(`death.sibling.${w.siblingsLeft}`, siblingCarriesOn(w.siblingsLeft, l.difficulty === 'wild'));
     showNaming(Math.floor(Math.random() * 1e9), [...l.usedNames, ...app.deaths.map((d) => d.name)], (name) => {
       l.usedNames.push(name);
       w.continueWithSibling(name);
+      // The way the lost fish went down the river is not its sibling's.
+      app.smoltChannel = null;
       app.messages.newFish();
       app.pending = w.drainEvents();
       void app.save();
@@ -69,13 +77,14 @@ export function showDeath(app: App, w: World): void {
   recordLife(l, rec);
   app.deaths = [];
   if (l.difficulty === 'fieldGuide') {
+    app.messages.speakAfter('death.broodGone', BROOD_GONE);
     showScreen(
       h(
         'div',
         { class: 'panel' },
         h('h2', {}, DEATH_TITLES[cause]),
         h('p', {}, science),
-        h('p', {}, 'The whole brood is gone. But salmon sometimes stray from other streams, and a stray has found its way into yours.'),
+        h('p', { id: 'death-brood' }, BROOD_GONE),
         h(
           'div',
           { class: 'row' },
@@ -97,6 +106,10 @@ export function showDeath(app: App, w: World): void {
     );
   } else {
     markExtinct(l);
+    // Read aloud after the death line: the line has ended, and a stray could start it again.
+    app.messages.speakAfter('lineage.ends', `The ${lineageName(l)} line ends.`);
+    app.messages.speakAfter('lineage.extinct', null);
+    app.messages.speakAfter('lineage.strayOffer', null);
     app.archive = addToArchive(app.archive, l);
     void app.save();
     showExtinction(app, l, `${DEATH_TITLES[cause]}`, science);
@@ -115,7 +128,7 @@ export function showExtinction(app: App, l: Lineage, deathTitle: string, science
       onNewLineage: () => showSetup(app),
       onStray: () => {
         const seed = Math.floor(Math.random() * 2 ** 31);
-        showNaming(seed, [], (name) => app.foundFromStray(l, seed, name));
+        showNaming(seed, namesTaken(l), (name) => app.foundFromStray(l, seed, name));
       },
     }),
   );
@@ -127,5 +140,5 @@ export function strayFromTitle(app: App, save: { lineage: Lineage; archive?: Lin
   app.setDifficulty(l.difficulty);
   app.archive = save.archive ?? [];
   const seed = Math.floor(Math.random() * 2 ** 31);
-  showNaming(seed, [], (name) => app.foundFromStray(l, seed, name));
+  showNaming(seed, namesTaken(l), (name) => app.foundFromStray(l, seed, name));
 }

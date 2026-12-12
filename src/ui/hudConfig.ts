@@ -25,15 +25,47 @@ export const VITALS = {
   water: { showBelow: 1.5, stressShown: 0.02 },
   /**
    * "Running dry": the water ring is full at full water and empty `range` units lower; it reads falling or rising
-   * when the level moves faster than `trendShown` u/s; the heat ring shows above `heatShown` stress.
+   * when the level moves faster than `trendShown` u/s; the heat ring shows above `heatShown` stress. While the pumps
+   * start or draw, the chip calls the fish's spot a deep pool only if the water there stays at least `deepMargin`
+   * deeper than the fish needs through the draw (review 7).
    */
-  dry: { range: 1.1, trendShown: 0.01, heatShown: 0.12 },
+  dry: { range: 1.1, trendShown: 0.01, heatShown: 0.12, deepMargin: 0.1 },
   /**
    * The smolt run's estuary: the "salt ready" ring shows from `ringFrom` and the water chip from `chipFrom`
    * (fractions into the estuary; negative is upstream of it, at the river mouth); salinity above `seaAbove`
    * reads as salt water.
    */
   salt: { ringFrom: -0.3, chipFrom: 0, seaAbove: 0.7 },
+  /**
+   * Egg stage, every life (fresh look 2, item 6): a word beside the yolk ring while the flow is shifting or the
+   * alevin faces away from it (`flowCue` in vitals.ts). "turn into the flow" holds until the alevin is back within
+   * `backShare` of the sim's tolerance (so it doesn't flicker at the edge); "into the flow" stays `linger` s after
+   * the shift ends or the alevin turns back.
+   */
+  flow: {
+    backShare: 0.85,
+    linger: 1.2,
+    /**
+     * AI first-timer playtest: the cue now says which way to turn ("turn left (A)"); within `round` rad of straight
+     * behind, either way serves and it says "turn into the flow". The arrow beside the alevin points upstream on
+     * screen: `away` px from the alevin's centre, measured over a `probe`-unit step upstream; hidden when that step
+     * is shorter than `minPx` on screen (upstream straight along the line of sight).
+     */
+    round: 0.35,
+    arrow: { away: 58, probe: 0.4, minPx: 6 },
+  },
+  /**
+   * The lake's bird chip (AI first-timer playtest, item 5): while a merganser is about, whether the fry is deep enough
+   * for it. "Too shallow here" when the bed under the fish is within `bedMargin` (u) of the bird's reach, so no dive
+   * there gets clear.
+   */
+  bird: { bedMargin: 0.4 },
+  /**
+   * The stage objective (top right) shows by itself for `show` s at the start of each stage and of each of the fry's
+   * moments (summer, winter, spring), not only behind H (AI first-timer playtest: the fry's best instruction was
+   * found only by pressing H).
+   */
+  objective: { show: 14 },
   /** Ring geometry (SVG units): radius and stroke. */
   ring: { r: 15, stroke: 3 },
 } as const;
@@ -42,9 +74,111 @@ export const VITALS = {
 export const EDGE_SHADOW = { warn: 0.45, hot: 0.8 } as const;
 
 /**
+ * The return's coast hints (AI first-timer fixes; presentation): Documentary view's blue edge light toward the track,
+ * as an opacity, while lost and while the track is only out of view. The nets' rings are tuned in `NET_GAP`.
+ */
+export const RETURN_HINTS = { edgeLost: 0.75, edgeSensed: 0.45 } as const;
+
+/**
  * Where an off-screen threat's arrow is pinned (fresh look): half-widths of the box round the screen's centre,
  * as shares of the screen. Narrower at the bottom and top than at the sides, so arrows sit above the caption
  * box and the key hints at the bottom and below the Field guide box's top rows, never on them. Arrows closer
- * than `gap` (share of the screen) to one already placed step along the edge.
+ * than `gap` (share of the screen) to one already placed step along the edge. A marker on the Field guide box moves to
+ * `guidePad` below it (vitals.ts clearOfBox).
  */
-export const MARKER_EDGE = { side: 0.44, top: 0.36, bottom: 0.28, gap: 0.07 } as const;
+export const MARKER_EDGE = { side: 0.44, top: 0.36, bottom: 0.28, gap: 0.07, guidePad: 0.045 } as const;
+
+/**
+ * Fresh look 2: on a crowded spawning bed every rival female heading in got a marker, so three to five "RIVAL" rings
+ * and arrows sat on screen at once. Only the nearest few of a label listed here are marked.
+ */
+export const MARKER_CAP: Readonly<Record<string, number>> = { rival: 2 };
+
+/**
+ * Marker layout (markerLayout.ts; AI phone playtest). Sizes in CSS pixels, read off `.threat` in styles.css: ring and
+ * arrow sizes (food and sightings draw smaller ones), the label's line height, gap above it, width per character (12 px
+ * mono, upper case, letter-spaced) and side padding. `pad`: room kept round a control or HUD box; `gap`: room between
+ * two arrows stepped apart on an edge; `screenMargin`: a moved marker stays this far inside the window; `tries`: boxes
+ * a marker may be moved out of in turn; `blockedPenalty`: pixels a spot that lands on another box or marker counts as;
+ * `offEdgePenalty`: pixels an edge arrow's move away from its edge counts as (it would rather slide along it).
+ */
+export const MARKER_LAYOUT = {
+  ring: 38,
+  ringSmall: 30,
+  arrow: 22,
+  arrowSmall: 16,
+  labelHeight: 15,
+  labelGap: 2,
+  charWidth: 8,
+  labelPad: 4,
+  pad: 6,
+  gap: 6,
+  screenMargin: 4,
+  tries: 4,
+  blockedPenalty: 400,
+  /** A spot that runs into a marker already placed (step 2 of layoutMarkers then moves it clear of that marker). */
+  markerPenalty: 80,
+  offEdgePenalty: 60,
+  /**
+   * Bug hunt 8: a marker moved off a touch control or HUD box that would jump more than `stickPx` from where it was
+   * drawn last frame stays there instead, while that spot is clear and no more than `stickBonus` px farther from its
+   * target than the new one. Two places about as good had swapped every frame or two as the target crept, so the
+   * marker flickered across the screen between them.
+   */
+  stickPx: 30,
+  stickBonus: 60,
+} as const;
+
+/**
+ * The return's gillnets (markerLayout.ts NetGapPointer; AI phone playtest). The "gap" ring stays on its gap until
+ * another in the line is nearer the fish's way by this share and by at least `switchMin` u. The ring keeps to the line
+ * the fish is crossing until the fish's middle (where the sim counts the crossing) is `through` u past it, and goes
+ * back to a line only once the fish is `behind` u back across it (crowded nets: the ring had jumped to the next line's gap while the
+ * fish was still in the first gap). While the next line stands within `nextWithin` u of the one being crossed, its
+ * gap shows as a faint second ring ("next gap"): the one nearest where the fish's way through this gap meets that
+ * line, the same rule the gap ring then uses. The hot "net" ring shows while mesh is under `meshAhead` u ahead on
+ * the fish's way, and stays `meshHold` s after, so it doesn't flicker as the fish turns.
+ */
+export const NET_GAP = {
+  switchShare: 0.6,
+  switchMin: 2,
+  through: 0,
+  behind: 0.4,
+  nextWithin: 14,
+  /** The faint ring is left out while it sits within this share of the screen's width of the gap ring (lined up). */
+  nextApart: 0.06,
+  meshAhead: 5,
+  meshHold: 0.8,
+  /**
+   * Only through open water (AI Wild playtest 2: twice the GAP and TRACK arrows pointed at a gap whose turn ran through
+   * the mesh, and turning toward them met it head-on). A gap more than `slope` u off to the side for each u the fish is
+   * short of its line (past the inner `inner` share of the gap's width) is pointed at by way of a spot `slope` × that
+   * sideways distance back from the line (at most `backMax` u), straight out from the gap; once the fish is that far
+   * back it points at the gap itself. A fish already pointed at the gap is only sent back once it is short of `enter`
+   * of that distance, so the mark doesn't flicker.
+   */
+  slope: 1.6,
+  backMax: 8,
+  inner: 0.5,
+  enter: 0.75,
+  /**
+   * Between two lines the spot out from a gap is never put back past the line just crossed: at most the space between
+   * the lines less `prevClear` u (crowded nets: with lines 7 u apart it had pointed back through the line behind).
+   */
+  prevClear: 1.5,
+  /**
+   * A detour by way of open water starts only when the fish is within `routeWithin` u of the line. Off (0) since the
+   * crowded-nets fixes: coming in, a ring that jumped from the gap to a spot behind the fish sent a fish reading the
+   * screen straight on into the mesh while it took the move in, and beside the mesh, now that a fish turning away from
+   * it glances off (return.netGlanceTurning), steering straight at the gap gets through more often than the detour
+   * did (tests/unit/aifixNets2.test.ts). `Infinity` brings back the AI Wild playtest 2 detour.
+   */
+  routeWithin: 0,
+} as const;
+
+/**
+ * Turn words on marks (vitals.ts MarkWords; AI Wild playtest 2b). An edge arrow keeps its side ("turn left") while it
+ * is within `hold` of the middle of the screen's width, so it doesn't flip as the fish turns; a place to go this many
+ * world units above or below the fish also says rise or dive.
+ */
+export const MARK_WORDS = { hold: 0.22, vertical: 2 } as const;

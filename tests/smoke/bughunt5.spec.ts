@@ -63,7 +63,13 @@ test('desktop: the idle flash is hidden; stage cards read the carried line and t
   const note = (await page.locator('#stage-note').textContent()) ?? '';
   const place = (await page.locator('#card-place').textContent()) ?? '';
   expect(note.length).toBeGreaterThan(10);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said.at(-1) ?? '')).toBe(`${note} ${place}`);
+  // The card reads the carried line and the place line together; since the keyboard-and-voice fixes it then reads the
+  // year line and the objective too, so the pair is one of the lines said, not always the last.
+  // If the carried line was already read to its end (here the egg's opening line, when the stage ends before another
+  // line), the card leaves it out and reads the place line alone (bug hunt 6).
+  await expect
+    .poll(() => page.evaluate((wants) => wants.some((w) => (window as unknown as { __said: string[] }).__said.includes(w)), [`${note} ${place}`, place]))
+    .toBe(true);
 
   // A smolt dies after the estuary checkpoint; after a reload, the sibling's card reads the line it shows.
   await page.evaluate(() => window.__hw!.app.debugJump(2));
@@ -83,7 +89,8 @@ test('desktop: the idle flash is hidden; stage cards read the carried line and t
   await page.click('#btn-continue');
   await expect(page.locator('#card-place')).toContainText('estuary');
   const shown = (await page.locator('#card-place').textContent()) ?? '';
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said.at(-1) ?? '')).toBe(shown);
+  // The card reads its place line, then the year line and the objective, so the place line is among the lines said.
+  await expect.poll(() => page.evaluate((want) => (window as unknown as { __said: string[] }).__said.some((l) => l.includes(want)), shown)).toBe(true);
   expect(errors).toEqual([]);
 });
 

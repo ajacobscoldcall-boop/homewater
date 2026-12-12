@@ -42,7 +42,15 @@ export interface LifeRecord {
   chosenId: string | null;
   /** Years the fish spent in the nursery lake (1 or 2), for the life route map; null when not known (schema 6). */
   lakeYears?: number | null;
+  /**
+   * Where this fish's life began: 'return' for a stray adult that founded the line, coming in from the sea
+   * (lineage.strayAdult.*); 'egg' for every other life (schema 10; records saved before then are 'egg').
+   */
+  joined?: LifeStart;
 }
+
+/** Where a life begins: as an egg in the gravel, or (a stray adult founding a line) at the return, in from the sea. */
+export type LifeStart = 'egg' | 'return';
 
 /** What is kept of an offspring on offer, chosen or not, for the family tree and trait history. */
 export interface OffspringNote {
@@ -70,10 +78,25 @@ export interface Lineage {
   population: Population;
   /** Healthy (the main game) or a changing river, chosen when the line was founded (schema 8; older lines are healthy). */
   riverMode: RiverMode;
+  /**
+   * The line was founded by a stray adult in from the sea (after a Wild line died out here): its first life starts
+   * at the return, not as an egg (schema 10; false for lines before then and for every founded line).
+   */
+  strayAdult: boolean;
 }
+
+/** Whether the line's first life starts at the return: a stray adult's line, before its founder's life is recorded. */
+export const startsAsAdult = (l: Pick<Lineage, 'strayAdult' | 'records'>): boolean => !!l.strayAdult && l.records.length === 0;
+
+/** Whether a stray founding a new line on this difficulty arrives as an adult (lineage.strayAdult.*). */
+export const strayArrivesAdult = (p: Params, difficulty: Difficulty): boolean =>
+  p.get(difficulty === 'wild' ? 'lineage.strayAdult.wild' : 'lineage.strayAdult.fieldGuide') > 0;
 
 /** A lineage is known by its founder's name. */
 export const lineageName = (l: Lineage): string => l.usedNames[0] ?? l.records[0]?.name ?? l.current.name;
+
+/** Every name a line has used (its named fish, its records and its current fish), so a stray founding a new line in the same river is offered fresh names (bug hunt 7). */
+export const namesTaken = (l: Pick<Lineage, 'usedNames' | 'records' | 'current'>): string[] => [...new Set([...l.usedNames, ...l.records.map((r) => r.name), l.current.name])];
 
 export function suggestName(rng: Rng, used: readonly string[]): string {
   const free = NAMES.filter((n) => !used.includes(n));
@@ -123,6 +146,7 @@ export function foundLineage(p: Params, o: FoundOptions): Lineage {
     ancestor: null,
     population,
     riverMode,
+    strayAdult: false,
   };
 }
 
@@ -208,6 +232,9 @@ export function strayRescue(p: Params, l: Lineage, name: string): void {
 /**
  * After a line dies out (Wild), a new line can start from a stray that has
  * joined the same river: it comes from another population but spawns here.
+ * On Wild (lineage.strayAdult.wild) the stray is an adult in from the sea, as
+ * real strays are: its life starts at the return (the World fills in its sea
+ * years from a typical sea, World.strayAdult), and its young live whole lives here.
  */
 export function foundFromStray(p: Params, extinct: Lineage, seed: number, name: string): Lineage {
   const rng = new Rng(seed);
@@ -235,6 +262,7 @@ export function foundFromStray(p: Params, extinct: Lineage, seed: number, name: 
     ancestor: { id: extinct.id, name: lineageName(extinct) },
     population,
     riverMode,
+    strayAdult: strayArrivesAdult(p, extinct.difficulty),
   };
 }
 

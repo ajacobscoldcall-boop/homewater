@@ -27,7 +27,7 @@ import type { World } from '../world';
 import { freshwaterScore } from './fry';
 import type { StageDef } from './index';
 import { lifeFor, sightingPending, stepOceanLife, type LifeState } from './oceanLife';
-import { AFTER_REVEAL, firstYearPlan, fullPlan, huntsShallow, laterPlan, seasonCaption, seasonFood, shallowShare, sizeOnRoute, warmthFrom, type Encounter, type SeasonPlan, type Warmth } from './oceanRoute';
+import { AFTER_REVEAL, firstYearPlan, fullPlan, huntsShallow, laterPlan, SEA_WARMTH_YEARS, seasonCaption, seasonFood, foodShallowShare, sizeOnRoute, validWarmth, warmthFrom, type Encounter, type SeasonPlan, type Warmth } from './oceanRoute';
 
 export type OceanPhase = 'season' | 'reveal' | 'skip';
 /** The scene being played: a season's encounter, or the maturation reveal. */
@@ -169,7 +169,7 @@ function setup(w: World, reveal = false): void {
   b.yaw = Math.PI / 2;
   const food = seasonFood(p, plan, warmthOf(w, plan), crowdedYear(w));
   const total = p.get('ocean.seasonFood') * food * (plan.encounter === 'home' ? p.get('ocean.homeFoodShare') : 1);
-  const share = shallowShare(p, plan.season);
+  const share = foodShallowShare(p, plan);
   const make = (shallow: boolean, x: number): Patch => {
     const part = shallow ? share : 1 - share;
     const base = v3(x, shallow ? p.get('ocean.shallowY') : p.get('ocean.deepY'), 4);
@@ -467,7 +467,13 @@ function stepCharger(w: World, o: Entity, dt: number): void {
 /** A seal near the surface: bubbles and a dark shape, then a lunge aimed ahead of the fish. */
 function spawnSeal(w: World): void {
   const fish = w.body.pos;
-  const ang = w.rng.range(0, Math.PI * 2);
+  // In front of the fish, to one side, where the play camera looks (AI Wild playtest 2: from anywhere round the fish
+  // the seal often came from behind, unseen); ocean.sealArc 3.1416 is anywhere round it. One draw either way.
+  // To one side, not dead ahead, where a fish swimming on would close on it at once (ocean.sealArcMin).
+  const arc = w.p.get('ocean.sealArc');
+  const lo = Math.min(arc, w.p.get('ocean.sealArcMin'));
+  const u = arc >= Math.PI ? w.rng.range(0, Math.PI * 2) : w.rng.range(-1, 1);
+  const ang = arc >= Math.PI ? u : w.body.yaw + Math.sign(u || 1) * (lo + Math.abs(u) * (arc - lo));
   const r = w.p.get('ocean.sealDistance');
   const start = v3(fish.x + Math.cos(ang) * r, Math.max(-12, fish.y - 5), fish.z + Math.sin(ang) * r);
   const seal = w.spawn('seal', start, { radius: 1.2, state: 'warn', timer: w.p.get('ocean.sealWarning') * lateWarning(w) });
@@ -539,8 +545,8 @@ export interface OceanView {
   /** 0..1: how far into darkness a time skip has faded the scene (0 outside skips). */
   fade: number;
   crowded: boolean;
-  /** Where the food patches are (shallow first). */
-  patches: { x: number; y: number; z: number; shallow: boolean; left: number }[];
+  /** Where the food patches are (shallow first); `rich` is the one with more food, where the season's hunter comes. */
+  patches: { x: number; y: number; z: number; shallow: boolean; left: number; rich: boolean }[];
   /** The fish is where this season's predator hunts. */
   exposed: boolean;
 }
@@ -574,7 +580,7 @@ export function oceanView(w: World): OceanView | null {
     light,
     fade,
     crowded: crowdedYear(w),
-    patches: s.patches.map((pa) => ({ ...pa.center, shallow: pa.shallow, left: pa.budget })),
+    patches: ((rich) => s.patches.map((pa) => ({ ...pa.center, shallow: pa.shallow, left: pa.budget, rich: pa === rich })))(s.patches.length ? richPatch(w) : null),
     exposed: inHuntZone(w),
   };
 }
@@ -594,7 +600,11 @@ export const oceanStage: StageDef = {
   init(w, marker) {
     const p = w.p;
     // Ocean warmth for each possible year at sea, rolled up front so every life draws the same number.
-    const warmth = [0, 1, 2, 3].map(() => warmthFrom(p, w.rng.next()));
+    const rolled = Array.from({ length: SEA_WARMTH_YEARS }, () => warmthFrom(p, w.rng.next()));
+    // A sibling or a reload keeps the years this life already rolled (the draws above still happen, so the
+    // rest of the stage's dice fall as before); a fresh arrival at sea keeps what it rolled.
+    const warmth = validWarmth(w.seaWarmth, rolled.length) ? [...w.seaWarmth] : rolled;
+    w.seaWarmth = [...warmth];
     const years = w.progress.oceanYears;
     // A sibling resuming after the reveal keeps the decided route and starts at its checkpoint's season.
     const resume = marker > 0 && years !== null;

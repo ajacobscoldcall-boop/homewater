@@ -6,6 +6,7 @@
  * softer. Tuning in trackConfig.ts.
  */
 import * as THREE from 'three';
+import { markAid } from './look/look';
 import type { Entity } from '../sim/types';
 import type { World } from '../sim/world';
 import { TRACK_LOOK } from './trackConfig';
@@ -36,14 +37,17 @@ const base = new THREE.Color();
 
 export class TrackGlow {
   readonly geometry = new THREE.PlaneGeometry(1, 1);
-  readonly material = new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  readonly material = markAid(new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  /** When each glow was first drawn (sim time), for its fade in. */
+  private readonly born = new Map<number, number>();
+  private world: World | null = null;
+  private stage = '';
 
   /** Pose one glow: facing the camera, sized and coloured (the colour is its brightness). */
   pose(w: World, e: Entity, camera: THREE.Camera, doc: boolean, p: THREE.Vector3, q: THREE.Quaternion, s: THREE.Vector3, c: THREE.Color): void {
     const L = TRACK_LOOK;
     const look = doc ? L.soft : L.marker;
-    const life = Math.max(0, Math.min(1, e.timer / L.life));
-    const fade = Math.sin(Math.PI * life);
+    const fade = glowFade(this.since(w, e.id), e.timer);
     const sense = L.faintFloor + (1 - L.faintFloor) * Math.max(0, Math.min(1, e.value ?? 0));
     camera.getWorldPosition(camPos);
     const d = camPos.distanceTo(p);
@@ -53,6 +57,29 @@ export class TrackGlow {
     s.setScalar(Math.max(look.size * sense, L.minAngle * d) * (0.35 + 0.65 * fade));
     c.copy(base.setHex(look.colour)).multiplyScalar(look.bright * fade * sense * far * twinkle);
   }
+
+  private since(w: World, id: number): number {
+    // A new world or stage starts afresh (entity ids and the clock may start again).
+    if (w !== this.world || w.stageId !== this.stage) {
+      this.born.clear();
+      this.world = w;
+      this.stage = w.stageId;
+    }
+    let t = this.born.get(id);
+    if (t === undefined || t > w.time) {
+      // Forget glows long gone.
+      if (this.born.size > 400) for (const [k, b] of this.born) if (w.time - b > 30 || b > w.time) this.born.delete(k);
+      t = w.time;
+      this.born.set(id, t);
+    }
+    return w.time - t;
+  }
+}
+
+/** A glow's strength by its age and the time it has left: in over `fadeIn`, steady, out over `fadeOut` (pure). */
+export function glowFade(age: number, left: number): number {
+  const L = TRACK_LOOK;
+  return Math.max(0, Math.min(1, age / L.fadeIn, left / L.fadeOut));
 }
 
 function smooth(a: number, b: number, x: number): number {

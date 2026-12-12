@@ -77,6 +77,14 @@ export function warmthFrom(p: Params, u: number): Warmth {
   return 'typical';
 }
 
+/** How many sea years' warmth the ocean rolls up front (the most years at sea plus one spare; ocean.ts init). */
+export const SEA_WARMTH_YEARS = 4;
+
+/** A kept list of sea years' warmth (a save may be damaged): one valid value per possible year. */
+export function validWarmth(kept: unknown, years: number): kept is Warmth[] {
+  return Array.isArray(kept) && kept.length === years && kept.every((x) => x === 'warm' || x === 'cool' || x === 'typical');
+}
+
 /** Food in a season relative to a typical summer: season, ocean warmth and pink crowding. */
 export function seasonFood(p: Params, plan: SeasonPlan, warmth: Warmth, crowded: boolean): number {
   let f = p.get(`ocean.food.${plan.season}`);
@@ -90,6 +98,19 @@ export function seasonFood(p: Params, plan: SeasonPlan, warmth: Warmth, crowded:
 /** Share of the season's food in the patch near the surface (the rest is deep). */
 export function shallowShare(p: Params, season: Season): number {
   return p.get(`ocean.shallowShare.${season}`);
+}
+
+/**
+ * Share of this season's food near the surface, given who hunts it: the patch the hunter comes to always holds the
+ * larger share (review 9: in the even years' autumn the salmon shark hunted the deep patch while 60% of the food was
+ * shallow, so "thick food" marked the thinner patch and "hunters come where the food is thickest" was untrue). A seal
+ * hunts shallow, a salmon shark deep; otherwise the season's own split stands.
+ */
+export function foodShallowShare(p: Params, plan: SeasonPlan): number {
+  const share = shallowShare(p, plan.season);
+  if (plan.encounter === 'seal' && share < 0.5) return 1 - share;
+  if (plan.encounter === 'shark' && share > 0.5) return 1 - share;
+  return share;
 }
 
 /** Which patch the season's predator hunts: where the food is thickest. */

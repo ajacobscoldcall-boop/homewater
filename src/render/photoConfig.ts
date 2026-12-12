@@ -47,6 +47,12 @@ export const PHOTO = {
   fovDefault: 55,
   /** Seconds before the control hint fades. */
   hintTime: 7,
+  /**
+   * A picture taken (AI phone playtest: nothing on screen said so with the panel folded): a white flash of this many
+   * ms (not with reduced motion) and a "Picture saved" note for `savedNote` ms.
+   */
+  takenFlash: 320,
+  savedNote: 2200,
 };
 
 export const LOOKS = ['natural', 'contrast', 'mono', 'warm', 'cool'] as const;

@@ -14,6 +14,13 @@ import type { Splashes } from './splash';
 import { SWIM_GLSL } from './swimWave';
 
 /** Presentation tuning. */
+/**
+ * The play camera keeps clear of fellow migrants as it does of hunters (AI first-timer round 2: twice a migrant's face
+ * filled the screen): those within `near` units of the fish, each a capsule `half` × its drawn size either side of its
+ * middle along its heading, `radius` × that size thick (cameraRig.ts, hunterLens.ts).
+ */
+export const MIGRANT_LENS = { near: 8, half: 0.45, radius: 0.16 } as const;
+
 export const MIGRANT_FX = {
   /** Most fish drawn. */
   max: 40,

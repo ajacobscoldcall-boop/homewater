@@ -27,6 +27,10 @@ interface Clip {
   at?: [number, (e: AudioEngine) => void][];
   /** Seconds to run before recording starts, so a place has settled. */
   warm?: number;
+  /** Called every control step with the clip's time (the HUD's marks for the new moments' cues). */
+  each?: (e: AudioEngine, t: number) => void;
+  /** The app's phase at time t, when it changes during the clip (the end of a life). */
+  phaseAt?: (t: number) => Phase;
 }
 
 const place = (p: Place) => ({ place: p });
@@ -66,9 +70,11 @@ const CLIPS: Clip[] = [
   ambience('fry-lake-day', 'The lake by day: a still hush, faint lapping far above, soft plops at the surface.', { stage: 'fry', light: 1, depth: 2 }),
   ambience('fry-lake-night', 'The lake at night: quieter, fewer plops.', { stage: 'fry', light: 0, depth: 2 }),
   ambience('smolt-river-night', 'The night river: a steady rush with bubbles.', { stage: 'smolt' }),
+  ambience('smolt-side-channel', 'The smolt run\'s side channel under the roots: quieter and closer than the river, with drips falling from the roots.', { stage: 'smolt', roots: true }),
   ambience('smolt-estuary', 'From the river mouth into the estuary: the river fades and surf swells in toward the sea.', (t) => (t < 3 ? { stage: 'smolt', mouth: true } : { stage: 'smolt', estuary: Math.min(1, (t - 3) / 10) }), 14),
   ambience('ocean-open', 'The open ocean: low and vast, long swells overhead, and far off, now and then, an orca calling.', { stage: 'ocean', depth: 3 }, 16, { at: [[6, (e) => e.cue('farCall')]] }),
   ambience('return-coast', 'The coast on the way home: swell and a low wash.', { stage: 'return', inRiver: false, depth: 3 }),
+  ambience('return-nets', 'Past a gillnet skiff on the way in: a faint outboard idling rises and falls as the fish passes.', (t) => ({ stage: 'return', inRiver: false, depth: 3, outboard: Math.max(0, 1 - Math.abs(t - 6) / 6) }), 12),
   ambience('return-river', 'Inside the home river: a brighter rush.', { stage: 'return', inRiver: true }),
   ambience('return-riffle', 'Over a riffle: louder and more turbulent.', { stage: 'return', inRiver: true, riffle: true }),
   ambience('return-falls-approach', 'Swimming up to the falls: the roar rises from nothing to a thunder, through the rapids into the plunge pool.', (t) => {
@@ -118,6 +124,29 @@ const CLIPS: Clip[] = [
   cue('stageComplete', 'fry', 'A stage completed: two bells.', 4),
   cue('death', 'fry', 'Death: a soft low fall with the world muffled; clear, not a shock.', 5),
   cue('lifeEnd', 'spawn', 'The end of a life: a slow, warm rising chord of bells.', 7),
+  // The new moments (12 Dec): each on its own, at the level it plays.
+  cue('splitAhead', 'smolt', 'The river splits ahead: a hush of water and two soft notes from one pitch drifting apart.'),
+  cue('channelMain', 'smolt', 'Into the fast main channel: a quick bright rush of open water.', 2),
+  cue('channelSide', 'smolt', 'Into the side channel under the roots: a soft woody knock and two drips.', 2),
+  {
+    name: 'cue-clockTick',
+    group: 'cue',
+    seconds: 3,
+    note: "A hunter's warning clock (a seal) running down from 2.5 s: three soft rising ticks in its last second, none before.",
+    mix: { world: 0, score: false },
+    scene: () => ({ place: { stage: 'smolt' } }),
+    each: (e, t) => e.marks(t, t < 0.3 ? [] : [{ id: 1, kind: 'seal', left: Math.max(0, 1 - (t - 0.3) / 2.5) }], []),
+  },
+  cue('netsAhead', 'return', 'Nets ahead: three hollow floats knocking, falling, and a creak of rope.'),
+  cue('netBrush', 'return', 'Brushing along the mesh and sliding off: twine ticking over a swish.', 2),
+  cue('netFree', 'return', 'Field guide, tangled and twisting free: a tangle of strands, then a rising tone of release.', 2),
+  cue('gapThrough', 'return', 'Through a gap in a net line: two soft notes up a major third and a bubble.', 2),
+  cue('wayOut', 'fry', 'A way out appears (deep water, the weeds): a tone gliding up into a soft bell.', 3),
+  cue('foodMark', 'ocean', 'Food marks at sea: three quick high plinks falling.', 3),
+  cue('sitesMark', 'spawn', 'The two redd sites marked: two calm bells, high then low.', 4),
+  cue('passOffer', 'spawn', 'Let the season pass is offered: one low bell and its fifth, long and calm.', 5),
+  cue('passTaken', 'spawn', 'The season let pass: a slow wash of time going by and three bells falling.', 5),
+  cue('flowSwing', 'egg', 'The flood swings to one side: a short whoosh of water (panned to the side to turn to in stereo; this clip is mono).', 2),
   {
     name: 'cue-heartbeat',
     group: 'cue',
@@ -135,6 +164,110 @@ const CLIPS: Clip[] = [
     scene: (t) => ({ place: { stage: 'fry' }, swims: true, speed: Math.min(2.5, t), thrust: 1, burst: t > 2 && t < 3.5 }),
   },
 
+  // The new moments as played: over their own place and the score (levels: is each cue heard over the place?).
+  {
+    name: 'mix-smolt-split',
+    group: 'mix',
+    seconds: 14,
+    note: 'The night river as played: the split ahead at 2 s; at 6 s the fish takes the side channel and the river goes quieter and closer, with drips from the roots; out of it at 12 s.',
+    scene: (t) => ({ place: { stage: 'smolt', roots: t >= 6 && t < 12 }, swims: true, speed: 1.5, thrust: 0.6 }),
+    warm: 1,
+    at: [
+      [2, (e) => e.onEvents([{ type: 'caption', key: 'smolt.split', t: 0 }])],
+      [6, (e) => e.onEvents([{ type: 'caption', key: 'smolt.sideChannel', t: 0 }])],
+    ],
+  },
+  {
+    name: 'mix-hunter-clock',
+    group: 'mix',
+    seconds: 7,
+    note: "A seal warns at 1 s (its figure); its clock runs down 2.5 s and ticks three times in the last second; it lunges at 3.5 s. Listen that the ticks sit under the warning and over the river.",
+    scene: () => ({ place: { stage: 'smolt' }, swims: true, speed: 1.5, thrust: 0.6 }),
+    warm: 1,
+    at: [
+      [1, (e) => e.onEvents([{ type: 'warning', key: 'seal', t: 0 }])],
+      [3.5, (e) => e.cue('strikeSeal')],
+    ],
+    each: (e, t) => e.marks(t, t < 1 || t > 3.5 ? [] : [{ id: 7, kind: 'seal', left: Math.max(0, 1 - (t - 1) / 2.5) }], []),
+  },
+  {
+    name: 'mix-return-nets',
+    group: 'mix',
+    seconds: 13,
+    note: 'The coast as played, an outboard near: "Nets ahead" at 1 s, a glance off the mesh at 4 s, the Field guide\'s free touch at 6.5 s, then through a gap at about 10 s.',
+    scene: (t) => ({ place: { stage: 'return', inRiver: false, depth: 3, outboard: 0.6 }, swims: true, speed: 1.5, thrust: 0.6, key: 'nets', fishX: t, nets: [10] }),
+    warm: 1,
+    at: [
+      [1, (e) => e.onEvents([{ type: 'caption', key: 'return.netsAhead', t: 0 }])],
+      [4, (e) => e.onEvents([{ type: 'caption', key: 'return.netGlance', t: 0 }])],
+      [6.5, (e) => e.onEvents([{ type: 'warning', key: 'net', t: 0 }, { type: 'caption', key: 'return.netGrace', t: 0 }])],
+    ],
+  },
+  {
+    name: 'mix-lake-wayout',
+    group: 'mix',
+    seconds: 8,
+    note: 'The lake by day as played: a merganser warns at 1 s and the green "deep water" way out appears at 1.5 s (a tone gliding up into a bell), held 4 s and heard once.',
+    scene: () => ({ place: { stage: 'fry', light: 1, depth: 1 }, swims: true, speed: 1, thrust: 0.5 }),
+    warm: 1,
+    at: [[1, (e) => e.onEvents([{ type: 'warning', key: 'merganser', t: 0 }])]],
+    each: (e, t) => e.marks(t, t >= 1.5 && t < 5.5 ? [{ id: -4, kind: 'deep' }] : [], []),
+  },
+  {
+    name: 'mix-sea-food',
+    group: 'mix',
+    seconds: 8,
+    note: 'The open ocean as played: a new season\'s "thick food" and "thin food" marks appear at 2 s (three high plinks), held and heard once.',
+    scene: () => ({ place: { stage: 'ocean', depth: 3 }, swims: true, speed: 1, thrust: 0.5 }),
+    warm: 1,
+    each: (e, t) => e.marks(t, [], t >= 2 ? [{ kind: 'food', label: 'thick food' }, { kind: 'food', label: 'thin food' }] : []),
+  },
+  {
+    name: 'mix-spawn-pass',
+    group: 'mix',
+    seconds: 18,
+    note: 'The grounds as played (36 others): the two redd sites appear at 1 s; the season pass is offered at 5 s; taken at 9 s (a wash and falling bells); the life\'s end chord follows at 11 s.',
+    scene: () => ({ place: { stage: 'spawn', crowd: 36 } }),
+    phaseAt: (t) => (t < 11 ? 'playing' : 'end'),
+    warm: 1,
+    at: [
+      [5, (e) => e.onEvents([{ type: 'caption', key: 'spawn.seasonPass', t: 0 }])],
+      [9, (e) => e.onEvents([{ type: 'caption', key: 'spawn.seasonPassed', t: 0 }])],
+    ],
+    each: (e, t) => e.marks(t, t >= 1 && t < 9 ? [{ id: -2, kind: 'site' }, { id: -3, kind: 'site' }] : [], []),
+  },
+  {
+    name: 'mix-egg-flood-swings',
+    group: 'mix',
+    seconds: 10,
+    note: 'The flood as played: the flow swings from side to side every 2 s (from 1 s), each swing heard once as a short whoosh as it comes to rest.',
+    scene: (t) => {
+      // The sim's flood: the flow eases to a new side every 2 s (time constant 0.25 s); the alevin faces one way.
+      const swings = Math.max(0, Math.floor((t - 1) / 2) + 1);
+      const target = (side: number) => side * 0.9;
+      const last = swings === 0 ? 0 : target(swings % 2 ? 1 : -1);
+      const prev = swings <= 1 ? 0 : target(swings % 2 ? -1 : 1);
+      const since = t - (1 + (swings - 1) * 2);
+      const angle = swings === 0 ? 0 : last + (prev - last) * Math.exp(-since / 0.25);
+      const up = angle + Math.PI;
+      return { place: { stage: 'egg', flood: 1 }, key: 'flood', flow: { flooding: true, angle, err: Math.atan2(Math.sin(up), Math.cos(up)) } };
+    },
+    warm: 1,
+  },
+  {
+    name: 'mix-read-aloud',
+    group: 'mix',
+    seconds: 10,
+    note: 'Read captions aloud over the night river: a line is spoken from 1 s to 8 s (music and ambience dip); the split cue at 2 s and the side channel at 5 s dip only a little and stay clear.',
+    scene: () => ({ place: { stage: 'smolt' } }),
+    warm: 1,
+    at: [
+      [1, (e) => e.setDucked(true)],
+      [2, (e) => e.cue('splitAhead')],
+      [5, (e) => e.cue('channelSide')],
+      [8, (e) => e.setDucked(false)],
+    ],
+  },
   {
     name: 'mix-fry-duck',
     group: 'mix',
@@ -176,7 +309,7 @@ function hashName(n: string): number {
   return h >>> 0;
 }
 
-async function render(name: string): Promise<{ sampleRate: number; pcm: string; peak: number; rms: number; seconds: number; peakVoices: number; persistent: number; spectrogram: string }> {
+async function render(name: string): Promise<{ sampleRate: number; pcm: string; peak: number; rms: number; loud: number; seconds: number; peakVoices: number; persistent: number; spectrogram: string }> {
   const clip = CLIPS.find((c) => c.name === name);
   if (!clip) throw new Error(`no clip ${name}`);
   const warm = clip.warm ?? 3;
@@ -186,12 +319,13 @@ async function render(name: string): Promise<{ sampleRate: number; pcm: string; 
   engine.attach(ctx);
   engine.setVolume(0.7);
   if (clip.mix) engine.setMix(clip.mix);
-  const phase = clip.phase ?? 'playing';
+  const phaseOf = (t: number): Phase => clip.phaseAt?.(Math.max(0, t - warm)) ?? clip.phase ?? 'playing';
   const pending = (clip.at ?? []).map(([t, fn]) => ({ t: t + warm, fn, done: false }));
   const step = (t: number) => {
     const s = clip.scene ? clip.scene(Math.max(0, t - warm)) : null;
     const sc = s ? { ...emptyScene(), key: name, ...s } : null;
-    engine.drive(STEP, sc, phase);
+    engine.drive(STEP, sc, phaseOf(t));
+    clip.each?.(engine, Math.max(0, t - warm));
     for (const p of pending) if (!p.done && t >= p.t) {
       p.done = true;
       p.fn(engine);
@@ -219,13 +353,21 @@ async function render(name: string): Promise<{ sampleRate: number; pcm: string; 
     sum += v * v;
   }
   const rms = Math.sqrt(sum / data.length);
+  // The loudest 50 ms (short sounds read low on a whole clip's RMS).
+  const win = Math.floor(SR * 0.05);
+  let loud = 0;
+  for (let i = 0; i + win <= data.length; i += win) {
+    let ws = 0;
+    for (let j = i; j < i + win; j++) ws += (data[j] as number) ** 2;
+    loud = Math.max(loud, Math.sqrt(ws / win));
+  }
   const pcm16 = new Int16Array(data.length);
   for (let i = 0; i < data.length; i++) pcm16[i] = Math.max(-32768, Math.min(32767, Math.round((data[i] as number) * 32767)));
   const bytes = new Uint8Array(pcm16.buffer);
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   const st = engine.stats();
-  return { sampleRate: SR, pcm: btoa(bin), peak, rms, seconds: clip.seconds, peakVoices: st.peakVoices, persistent: st.persistent, spectrogram: spectrogram(data, name) };
+  return { sampleRate: SR, pcm: btoa(bin), peak, rms, loud, seconds: clip.seconds, peakVoices: st.peakVoices, persistent: st.persistent, spectrogram: spectrogram(data, name) };
 }
 
 /** A log-magnitude spectrogram (0 to 8 kHz, log frequency) as a PNG data URL. */

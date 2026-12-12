@@ -5,6 +5,7 @@
  */
 import { AUDIO } from '../audio/config';
 import { isQualitySetting, type QualitySetting } from '../render/quality';
+import { LOOK_DEFAULT, type LookSetting } from '../render/look/lookConfig';
 
 export interface Settings {
   gore: 'unflinching' | 'documentary';
@@ -15,6 +16,8 @@ export interface Settings {
   narrationVolume: number;
   /** Graphics preset (src/render/quality.ts). */
   quality: QualitySetting;
+  /** The look on the High preset: photographic (render/look/) or natural (Settings, Graphics). */
+  look: LookSetting;
   /** The content warning and gore choice were shown before a first life (then they live in Settings, Content). */
   contentSeen: boolean;
 }
@@ -36,10 +39,11 @@ export function parseSettings(raw: string | null): Settings {
       muted: s.muted === true,
       narrationVolume: unit(s.narrationVolume, 1),
       quality: isQualitySetting(s.quality) ? s.quality : 'auto',
+      look: s.look === 'photographic' || s.look === 'natural' ? s.look : LOOK_DEFAULT,
       contentSeen: s.contentSeen === true,
     };
   } catch {
-    return { gore: 'unflinching', volume: DEFAULT_VOLUME, muted: false, narrationVolume: 1, quality: 'auto', contentSeen: false };
+    return { gore: 'unflinching', volume: DEFAULT_VOLUME, muted: false, narrationVolume: 1, quality: 'auto', look: LOOK_DEFAULT, contentSeen: false };
   }
 }
 

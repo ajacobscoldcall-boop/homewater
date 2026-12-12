@@ -25,6 +25,10 @@ export interface AmbienceProfile {
   /** Low sine drone under everything. */
   droneLevel: number;
   droneFreq: number;
+  /** A distant outboard idling (the gillnet skiffs): a soft buzz at `motorFreq` whose level putters at `putterRate` Hz. */
+  motorLevel: number;
+  motorFreq: number;
+  putterRate: number;
   /** Swell: lowpassed noise that rises and falls slowly (sea swell, surf, lapping). */
   swellLevel: number;
   swellCutoff: number;
@@ -79,7 +83,7 @@ export interface PadMood {
 /** Shorthand for a profile: everything absent is 0. */
 const amb = (p: Partial<AmbienceProfile>): AmbienceProfile => ({
   washLevel: 0, washCutoff: 300, textureLevel: 0, textureFreq: 600, textureQ: 1, wobbleRate: 0.2, wobbleDepth: 0.5,
-  droneLevel: 0, droneFreq: 50, swellLevel: 0, swellCutoff: 300, swellRate: 0.1, swellDepth: 0.6, roarLevel: 0, roarCutoff: 1200,
+  droneLevel: 0, droneFreq: 50, motorLevel: 0, motorFreq: 110, putterRate: 7.5, swellLevel: 0, swellCutoff: 300, swellRate: 0.1, swellDepth: 0.6, roarLevel: 0, roarCutoff: 1200,
   muffle: 1200, bubbleRate: 0, gravelRate: 0, trickleRate: 0, plopRate: 0, splashRate: 0, callRate: 0,
   ...p,
 });
@@ -150,7 +154,36 @@ export type Cue =
   | 'nearMiss'
   | 'lifeEnd'
   /** One distant orca call (the ocean's ambience plays these at random). */
-  | 'farCall';
+  | 'farCall'
+  // New moments (12 Dec): each has its own short figure (moments.ts says when).
+  /** Smolt run: the river splits round an island ahead. */
+  | 'splitAhead'
+  /** Smolt run: into the fast, open main channel. */
+  | 'channelMain'
+  /** Smolt run: into the slow side channel under the roots. */
+  | 'channelSide'
+  /** A hunter's warning clock in its last second: one soft tick (index 0, 1, 2 rising). */
+  | 'clockTick'
+  /** The return: "Nets ahead". */
+  | 'netsAhead'
+  /** The return: brushing along the mesh and sliding off (a glance). */
+  | 'netBrush'
+  /** The return, Field guide: tangled in the mesh and twisting free. */
+  | 'netFree'
+  /** The return: through a gap in a net line. */
+  | 'gapThrough'
+  /** A green way out appears (the lake's "deep water" or "weeds"). */
+  | 'wayOut'
+  /** The sea's "thick food" and "thin food" marks appear. */
+  | 'foodMark'
+  /** The spawning grounds: the two redd-site rings appear. */
+  | 'sitesMark'
+  /** The spawning grounds: "Guard on, or let the season pass" is offered. */
+  | 'passOffer'
+  /** The spawning grounds: the season is let pass. */
+  | 'passTaken'
+  /** The egg's flood swings to one side (panned toward the side to turn to). */
+  | 'flowSwing';
 
 export const AUDIO = {
   /** Overall loudness before the player's volume. */
@@ -167,8 +200,11 @@ export const AUDIO = {
   phase: { playing: 1, menu: 0.55, paused: 0.18, end: 0.85, fade: 0.6 },
   /** Changing stage: dip and morph the ambience over this many seconds. */
   crossfade: { time: 2.4, dip: 0.25 },
-  /** Lower music and ambience while a narration line plays. */
-  duck: { level: 0.35, attack: 0.25, release: 0.9 },
+  /**
+   * Lower music and ambience while a narration line plays. The gentle cues of the new moments (`soft`) dip only to
+   * `soft`, so a cue that comes with a line read aloud is still heard under it; warnings are never ducked.
+   */
+  duck: { level: 0.35, soft: 0.6, attack: 0.25, release: 0.9 },
   /** The music bus is low-passed too, but more gently than the world. */
   musicMuffle: 2400,
   /** An echo for the score and distant sounds: delay, feedback (kept well under 1), damping and return level. */
@@ -192,7 +228,22 @@ export const AUDIO = {
   smoltMouth: { washCutoff: 0.6, droneLevel: 1.8, swellLevel: 0.07 },
   /** "Running dry": the creek's wash, texture and bubbles fall to `thinTo` of the river's at the lowest water; the pumps' hum (the drone) adds `humLevel` and rises from `humFrom` to `humTo` Hz as they draw. */
   dryRun: { thinTo: 0.35, humLevel: 0.09, humFrom: 46, humTo: 92, fullRange: 1.1 },
+  /**
+   * The gillnet skiffs idling at the ends of the return's net lines: a distant outboard, its level by
+   * distance (world units) to the nearest skiff, within `range` and shaped by `curve`. Kept quiet: `level`
+   * at the skiff itself (the coast's wash is 0.24), a muffled buzz at `freq` Hz whose level swings by
+   * `putterDepth` of itself at `putterRate` Hz, as an idling motor's beat. Rendered (`ambience-return-nets`),
+   * it lifts the motor's harmonics two to three times over the water's own sound there and the clip's
+   * overall level by under 0.5 dB.
+   */
+  outboard: { range: 45, curve: 1.6, level: 0.08, freq: 110, putterRate: 7.5, putterDepth: 0.7 },
   estuary: { swellLevel: 0.26, swellCutoffFrom: 380, swellCutoffTo: 900, swellRate: 0.11, swellDepth: 0.85, riverFade: 0.65, plopRate: 0.2 },
+  /**
+   * The smolt run's side channel under the roots (smoltView().channel): quieter and closer than the open river. The
+   * rush drops and darkens, the babble is softer and higher (near banks), and drips fall from the roots. Multipliers
+   * on the river's profile, except `trickleRate` and `plopRate` (per second).
+   */
+  sideChannel: { wash: 0.35, washCutoff: 0.7, texture: 0.5, textureFreq: 1.45, wobbleRate: 0.55, bubbleRate: 0.35, trickleRate: 1.6, plopRate: 0.55, muffle: 1.25 },
   /** The egg stage's flood (0..1 from the sim's flood level): a deep, rising rumble and rolling stones. */
   flood: { wash: 1.6, washCutoff: 0.9, drone: 2.5, texture: -0.5, gravelRate: 7, muffle: -0.35 },
   /** Lake light (fry): fewer plops and a softer hush at night. */
@@ -272,6 +323,51 @@ export const AUDIO = {
     death: { startFreq: 196, endFreq: 98, level: 0.2, length: 2.6, fifth: 1.5, fifthLevel: 0.08, muffle: 240, attack: 0.15 },
     /** The life's end (the post-spawn sequence): a slow, warm rising chord of bells. */
     lifeEnd: { freq: 147, ratios: [1, 1.5, 2, 2.52, 3] as readonly number[], gap: 0.55, level: 0.05 },
+    // ---- New moments (12 Dec). Gentle ones go on the soft path (dipped under narration, never lost); warnings,
+    // the clock and the nets on the alert path (never ducked). Levels are checked by `npm run audio:render`.
+    /** The split ahead: a hush of water, and two soft notes from one pitch drifting apart (a fork). */
+    splitAhead: { freq: 440, up: 1.19, down: 0.84, level: 0.07, length: 1.3, hush: 0.08, hushFrom: 500, hushTo: 1400 },
+    /** The main channel: a quick bright rush of open water. */
+    channelMain: { from: 500, to: 2600, level: 0.16, length: 0.55, tone: 660, toneLevel: 0.04 },
+    /** The side channel: a soft woody knock (roots) and two drips. */
+    channelSide: { knock: 210, knockLevel: 0.12, knockLength: 0.18, drips: [1100, 1450] as readonly number[], dripGap: 0.32, dripLevel: 0.07, dripLength: 0.12 },
+    /** The hunter's clock, its last second: three soft ticks at `at` seconds left, each `rise` higher. */
+    clockTick: { at: [0.9, 0.6, 0.3] as readonly number[], freq: 1150, rise: 1.19, level: 0.09, length: 0.07, click: 0.05 },
+    /** Nets ahead: three hollow floats knocking, falling, with a creak of rope. */
+    netsAhead: { freqs: [330, 294, 262] as readonly number[], gap: 0.2, level: 0.16, length: 0.16, knock: 900, knockLevel: 0.12, creak: 0.05 },
+    /** A glance off the mesh: twine strands ticking over a brushing swish. */
+    netBrush: { strands: 7, spread: 0.35, strandFreq: 3400, strandLevel: 0.12, swishFrom: 3200, swishTo: 1500, swishLevel: 0.12, length: 0.4 },
+    /** Twisting free of the mesh (Field guide): a tangle of strands, then a rising tone of release. */
+    netFree: { strands: 10, spread: 0.45, strandFreq: 3000, strandLevel: 0.13, from: 300, to: 620, level: 0.07, delay: 0.45, length: 0.5 },
+    /** Through a gap: a small relief, two soft notes up a major third and a bubble. */
+    gapThrough: { freq: 523, ratio: 1.26, level: 0.075, gap: 0.14, length: 0.55, bubble: 0.06 },
+    /** A way out appears (deep water, the weeds): one tone gliding up a fourth into a soft bell. */
+    wayOut: { from: 392, to: 523, level: 0.07, length: 0.45, bell: 784, bellLevel: 0.045 },
+    /** Food marks at sea: three quick high plinks falling, like light on krill. */
+    foodMark: { freqs: [1760, 1480, 1318] as readonly number[], gap: 0.09, level: 0.05, ring: 0.9 },
+    /** The redd sites: two calm bells, one high and one low (two places). */
+    sitesMark: { freqs: [523, 392] as readonly number[], gap: 0.5, level: 0.06, ring: 2.4 },
+    /** The pass offered: one low bell with a soft fifth, long and calm (the end sequence's colour). */
+    passOffer: { freq: 220, fifth: 1.5, level: 0.06, fifthLevel: 0.035, gap: 0.25, ring: 3.5 },
+    /** The pass taken: a slow wash of time going by and three bells falling, before the life's end chord. */
+    passTaken: { washFrom: 250, washTo: 900, washLevel: 0.07, washLength: 2.6, freqs: [330, 294, 220] as readonly number[], gap: 0.6, level: 0.05, ring: 3 },
+    /** The flood swings: a short whoosh of water, panned toward the side the flow now comes from (the side to turn to). */
+    flowSwing: { from: 1600, to: 380, level: 0.14, length: 0.45, pan: 0.7, tone: 140, toneLevel: 0.05 },
+  },
+  /**
+   * When the new moments sound (moments.ts): the least time between two of the same cue, the threats' clock, marks
+   * appearing (a mark gone for less than `rearm` s that comes back is the same appearance), the gap crossing (a jump
+   * of the fish's x larger than `jump` is a resume, not a swim) and the flood's swing (angular speed, rad/s, held off
+   * for `floodSettle` s after the flood starts).
+   */
+  moments: {
+    minGap: { splitAhead: 8, channelMain: 8, channelSide: 8, netsAhead: 6, netBrush: 2.5, netFree: 2, gapThrough: 3, wayOut: 4, foodMark: 6, sitesMark: 8, passOffer: 8, passTaken: 8, flowSwing: 1 } as Partial<Record<Cue, number>>,
+    rearm: 2,
+    jump: 3,
+    /** A mesh graze this recent means the fish squeezed through the mesh, not a gap. */
+    grazeHold: 1.5,
+    swingSpeed: 1.2,
+    floodSettle: 0.6,
   },
   /** Event sounds fade with distance from the fish (world units); never below `min`. */
   hearing: { range: 45, min: 0.2 },

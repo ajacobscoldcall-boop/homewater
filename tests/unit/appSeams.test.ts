@@ -8,12 +8,13 @@ import { nameSuggester } from '../../src/app/screens/naming';
 import { foundLineage, NAMES, offerOffspring } from '../../src/sim/lineage';
 import { SCHEMA_VERSION } from '../../src/save/save';
 import { newWorld, params } from './helpers';
+import { LOOK_DEFAULT } from '../../src/render/look/lookConfig';
 
 const lineage = () => foundLineage(params(), { preset: 'quick', sex: 'F', name: 'Alder', difficulty: 'fieldGuide', seed: 4 });
 
 describe('settings', () => {
   it('fills defaults for nothing stored, bad JSON and bad values', () => {
-    const def = { gore: 'unflinching', volume: DEFAULT_VOLUME, muted: false, narrationVolume: 1, quality: 'auto', contentSeen: false };
+    const def = { gore: 'unflinching', volume: DEFAULT_VOLUME, muted: false, narrationVolume: 1, quality: 'auto', look: LOOK_DEFAULT, contentSeen: false };
     expect(parseSettings(null)).toEqual(def);
     expect(parseSettings('{oops')).toEqual(def);
     expect(parseSettings('null')).toEqual(def);
@@ -21,7 +22,7 @@ describe('settings', () => {
   });
 
   it('keeps valid values', () => {
-    const s = { gore: 'documentary', volume: 0.3, muted: true, narrationVolume: 0.5, quality: 'low', contentSeen: true } as const;
+    const s = { gore: 'documentary', volume: 0.3, muted: true, narrationVolume: 0.5, quality: 'low', look: 'natural', contentSeen: true } as const;
     expect(parseSettings(JSON.stringify(s))).toEqual(s);
   });
 

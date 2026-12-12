@@ -127,7 +127,9 @@ describe('fry in the lake', () => {
     expect(saw.has('warn')).toBe(true);
     expect(saw.has('chase')).toBe(true);
     const caps = captionsOf(w);
-    expect(caps).toContain('fry.trout');
+    // The lesson's own line says what to do (fry.lesson); the teaching char no longer sends fry.trout (AI playtests).
+    expect(caps).toContain('fry.lesson');
+    expect(caps).not.toContain('fry.trout');
     expect(caps).toContain('fry.lessonDone');
   });
 

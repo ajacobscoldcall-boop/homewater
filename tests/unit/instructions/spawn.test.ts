@@ -136,13 +136,15 @@ describe('female: dig, wait, cover, guard', () => {
       const redd = P.w.live('redd')[0]!;
       const came = P.until((p) => p.w.live('rival').some((r) => r.state === 'approach' && distXZ(r.pos, redd.pos) < 1.3), 40, (p) => void noBears(p.w));
       if (!came) continue;
+      // The rival at the redd (on the redd-site choice's busy gravel others may be on their way too).
+      const rival = P.w.live('rival').find((r) => r.state === 'approach' && distXZ(r.pos, redd.pos) < 1.3)!;
       tries++;
       P.for(REACTION);
       P.hold('burst');
       P.for(0.3);
       P.letGo();
       // A burst dashes the way she faces: either it reached the rival, or she is told it did not.
-      if (P.w.live('rival').every((r) => r.state !== 'approach')) driven++;
+      if (rival.state !== 'approach') driven++;
       else expect(P.saw('spawn.noCharge.far')).toBe(true);
     }
     expect(tries).toBeGreaterThan(2);

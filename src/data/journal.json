@@ -181,6 +181,7 @@
       "unlock": [
         "smolt.bird",
         "smolt.gulls",
+        "estuary.gulls",
         "warning.bird",
         "death.bird",
         "death.gull"
@@ -208,6 +209,19 @@
         "warning.seal",
         "death.seal"
       ]
+    },
+    {
+      "id": "smolt.channels",
+      "stage": "smolt",
+      "title": "Two ways down the river",
+      "text": "Smolts leave the lake in large groups and tend to travel at night, and birds take more of them the nearer they get to the sea. In the game the river splits round an island partway down: a fast, open main channel, where diving birds come more often, or a slow side channel under overhanging roots, where birds can't reach but char lie in wait. The school takes the way you take.",
+      "unlock": [
+        "smolt.split",
+        "smolt.mainChannel",
+        "smolt.sideChannel",
+        "smolt.sideChar"
+      ],
+      "howTrue": "Smolts travelling in large groups at night, and birds taking more of them toward the sea, are supported. The island, how fast each channel runs, birds favouring the open channel and char waiting under the roots are game rules, made so the way to sea has a choice in it. Whether real smolts use slow side channels at all is an open question."
     },
     {
       "id": "smolt.salt",
@@ -343,6 +357,7 @@
       "text": "At sea, salmon navigate by the Earth's magnetic field. From the river mouth they follow smell, the scent of the stream where they were born. The commonest mistakes are overshooting and entering the wrong river. A few percent always stray to other streams; hatchery fish stray more.",
       "unlock": [
         "return.intro",
+        "return.introStray",
         "return.track"
       ]
     },
@@ -453,6 +468,8 @@
         "return.heatTollHigh",
         "spawn.heatToll",
         "spawn.heatTollHigh",
+        "spawn.heatToll.lowWater",
+        "spawn.heatTollHigh.lowWater",
         "spawn.warmCrowd",
         "death.prespawn"
       ]
@@ -541,6 +558,17 @@
       ]
     },
     {
+      "id": "spawn.reddSite",
+      "stage": "spawn",
+      "title": "Two places to dig",
+      "text": "Gravel quality matters most to a spawning female. In the game two sites are marked. Further on lies the best gravel, among other redds: more rival females come to dig there, but the crowd shares a bear's attention. Nearer where she came in lies finer gravel on its own, where the eggs get less oxygen: fewer rivals come, but she is alone when a bear looks. A female who drives off nearly every rival keeps more eggs on the best gravel; one who lets rivals dig in may keep more on the quiet patch.",
+      "unlock": [
+        "spawn.reddChoice",
+        "spawn.siteQuiet"
+      ],
+      "howTrue": "That gravel quality matters most, and that gravel too fine lets less oxygen reach the eggs, are supported. The two marked sites are a game layout. That more females come to dig on the best gravel, and that a crowd near a bear lowers one fish's risk, are game rules; both are open questions."
+    },
+    {
       "id": "spawn.guarding",
       "stage": "spawn",
       "title": "Guarding the redd",
@@ -594,9 +622,7 @@
         "spawn.charEggs",
         "spawn.charDriven",
         "spawn.gullEggs",
-        "spawn.eggsSafe",
-        "warning.char",
-        "warning.gull"
+        "spawn.eggsSafe"
       ],
       "howTrue": "Fish eat loose salmon eggs, and females guard against egg predators. Which thieves matter most on sockeye grounds, how much they take, and the gull at shallow redds are game choices."
     },
@@ -665,6 +691,17 @@
         "spawn.buried"
       ],
       "howTrue": "Females covering their eggs with gravel is real. How much better covered eggs survive in the game is a placeholder number."
+    },
+    {
+      "id": "spawn.seasonPass",
+      "stage": "spawn",
+      "title": "Letting the season pass",
+      "text": "A female guards her redd against other females and egg predators until she dies, and lives several weeks after spawning, rarely more than a month. In the game that long guard can be quiet, so once her eggs are covered and she has guarded a while, the rest of the season can pass at once. It plays out by the same rules, with her guarding as well as she had been.",
+      "unlock": [
+        "spawn.seasonPass",
+        "spawn.seasonPassed"
+      ],
+      "howTrue": "Guarding until death, and living several weeks after spawning, are supported. Letting the season pass is a game convenience: the rest of the season is worked out from how well she guarded in the time you played, the rival females she drove off and the ones that dug in."
     },
     {
       "id": "spawn.jackFrequency",

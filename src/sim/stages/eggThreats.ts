@@ -24,7 +24,8 @@
  *   find; one that keeps still, deep and close against a large stone is not.
  *
  * Events come one at a time from a queue planned when the stage starts: all of
- * them in a first life; in later lives the flood and one other.
+ * them in a first life; in later lives (and, on Wild, for a sibling restarting
+ * the nest after a death in it) the flood and one other.
  */
 import { Rng } from '../rng';
 import type { Entity } from '../types';
@@ -92,9 +93,19 @@ export function layStones(w: World): Stone[] {
   return out;
 }
 
+/**
+ * Whether this nest is a first life's whole nest (pocket, sculpin, flood, silt, about two minutes). A sibling that
+ * restarts the nest after a death in it plays the later-life nest instead where `alevin.siblingShortNest.<difficulty>`
+ * is on (Wild; owner decision 11 Dec): the flood and one other event, about a minute.
+ */
+export function fullNest(w: World): boolean {
+  if (!w.firstLife) return false;
+  return !(w.nestRetry && w.p.get(`alevin.siblingShortNest.${w.difficulty}`) > 0);
+}
+
 /** The events this life's egg stage will bring, in order. */
 export function planThreats(w: World): EggThreat[] {
-  if (w.firstLife) return ['pocket', 'sculpin', 'flood', 'silt'];
+  if (fullNest(w)) return ['pocket', 'sculpin', 'flood', 'silt'];
   // A changing river's silt year (riverChange.ts) is named on the egg card: the silt comes in this egg stage too (bug hunt 4).
   if (w.conditions.silt) return ['flood', 'silt'];
   const r = new Rng((w.rng.state ^ 0x85ebca6b) >>> 0);
@@ -139,7 +150,7 @@ export function finish(t: EggThreatState, k: EggThreat): void {
 
 /** In later lives the pocket, the silt and the sculpin's search are shorter. */
 function laterScale(w: World): number {
-  return w.firstLife ? 1 : w.p.get('alevin.threatLaterScale');
+  return fullNest(w) ? 1 : w.p.get('alevin.threatLaterScale');
 }
 
 /** 0..1 how open the gap beside a large stone is at a point (1 right beside it at its gap height). */

@@ -21,7 +21,7 @@ import { returnLayout } from '../../src/sim/stages/return';
 import { lakeView, siteWater } from '../../src/sim/stages/returnLake';
 import { heatStress, returnWaterView, seeps } from '../../src/sim/stages/returnWater';
 import { smoltView } from '../../src/sim/stages/smolt';
-import { crowdOpening, spawnState } from '../../src/sim/stages/spawn';
+import { crowdOpening, reddSitesView, seasonPassReady, spawnState } from '../../src/sim/stages/spawn';
 import { NO_INTENT, type Entity, type Intent, type Vec3 } from '../../src/sim/types';
 import { clamp, dist, distXZ, norm, wrapAngle } from '../../src/sim/vec';
 import type { World } from '../../src/sim/world';
@@ -180,7 +180,7 @@ export class Bot {
    * Heading (yaw) that keeps a chasing predator furthest away after a short
    * burst, given the river current and banks; turning costs a little.
    */
-  private escapeHeading(w: World, threats: Threat[], halfWidth: number): number {
+  private escapeHeading(w: World, threats: Threat[], halfWidth: number, span?: [number, number]): number {
     const b = w.body;
     const burstSpeed = (w.p.get('swim.thrust') * w.p.get('swim.burstMultiplier')) / w.p.get('swim.drag');
     const c = w.arena.current(b.pos);
@@ -200,7 +200,7 @@ export class Bot {
         const diff = wrapAngle(a - h);
         h += clamp(diff, -this.skill.maxTurnRate * dt, this.skill.maxTurnRate * dt);
         fx += (Math.cos(h) * burstSpeed + c.x * flow) * dt;
-        fz = clamp(fz + Math.sin(h) * burstSpeed * dt, -halfWidth, halfWidth);
+        fz = clamp(fz + Math.sin(h) * burstSpeed * dt, span ? span[0] : -halfWidth, span ? span[1] : halfWidth);
         threats.forEach((th, i) => {
           const p = ps[i];
           if (!p) return;
@@ -472,6 +472,14 @@ export class Bot {
     // Steering is a sum of pulls: downstream, back toward the middle, and away from each threat.
     let ax = 1;
     let az = -fish.z * 0.08;
+    // Where the river splits (smoltChannels.ts): the bot picks a channel once, by skill, and keeps to it.
+    const cv0 = smoltView(w)?.channel ?? null;
+    const mm = this.m as { channel?: 'main' | 'side' };
+    if (cv0 && !mm.channel) mm.channel = this.rng.chance(s.smoltSide) ? 'side' : 'main';
+    const sideWay = !!cv0 && mm.channel === 'side' && fish.x > cv0.x0 - 30 && fish.x < cv0.x1;
+    // The side channel's water ahead: its centre and edges a few lengths on.
+    const sideSpan = (x: number): [number, number] => (cv0 && x > cv0.x0 && x < cv0.x1 ? [cv0.sideZ(x) - cv0.hw + 0.7, cv0.sideZ(x) + cv0.hw - 0.7] : [-7, 7]);
+    if (sideWay && cv0) az = (cv0.sideZ(Math.max(cv0.x0 + 1, fish.x + 10)) - fish.z) * 0.15;
     let ty = s.smoltDepth;
     let burst = false;
     let hold = false;
@@ -568,7 +576,7 @@ export class Bot {
           chasers.push({ pos: mg.pos, speed: w.p.get('smolt.mergSpeed'), delay: mg.timer + (mg.state === 'warn' ? 0.6 : 0) });
         }
       }
-      const dir = this.escapeHeading(w, chasers, 7);
+      const dir = this.escapeHeading(w, chasers, 7, sideWay && cv0 && fish.x > cv0.x0 ? sideSpan(fish.x) : undefined);
       ax = Math.cos(dir);
       az = Math.sin(dir);
       const below = chasers.some((c) => c.delay === 0 && c.pos.y < fish.y);
@@ -586,7 +594,9 @@ export class Bot {
     }
     const n = Math.hypot(ax, az) || 1;
     const tx = fish.x + (ax / n) * 10;
-    const tz = clamp(fish.z + (az / n) * 10, -7, 7);
+    // Through the split: the chosen channel's water (the side channel swings out past the main channel's bank).
+    const [lo, hi] = sideWay ? (tx > (cv0?.x0 ?? 0) ? sideSpan(tx) : [-7, Math.max(7, cv0 ? cv0.sideZ(cv0.x0 + 10) : 7)]) : [-7, 7];
+    const tz = clamp(fish.z + (az / n) * 10, lo, hi);
     // Waiting in the estuary: ease off and drift, unless a threat has the fish moving.
     const easing = waiting && hold && !burst;
     return this.steer3(w, { x: tx, y: ty, z: tz }, { burst, hold: hold && !burst, ...(easing ? { forward: 0.2 } : {}) });
@@ -1129,6 +1139,12 @@ export class Bot {
     if (!st) return intent();
 
     if (st.role === 'female') {
+      // The season pass, once offered: taken or not, decided once (a skill-dependent habit).
+      const mp = this.m as { pass?: boolean; site?: number };
+      if (seasonPassReady(w)) {
+        mp.pass ??= this.rng.chance(s.passSeason);
+        if (mp.pass) return intent({ passPressed: true });
+      }
       // Judge the gravel by cobble size, with some error.
       m.judged ??= {};
       let best: Entity | undefined;
@@ -1140,6 +1156,15 @@ export class Bot {
           bv = v;
           best = g;
         }
+      }
+      // With the redd-site choice on: one of the two marked sites, the busy one more often the better the bot guards.
+      const sites = reddSitesView(w);
+      if (sites) {
+        if (mp.site === undefined) {
+          const at = this.rng.chance(s.reddBusy) ? sites.busy : sites.quiet;
+          mp.site = w.live('gravelPatch').sort((a, b) => distXZ(a.pos, at) - distXZ(b.pos, at))[0]?.id ?? -1;
+        }
+        best = w.live('gravelPatch').find((g) => g.id === mp.site) ?? best;
       }
       const redd = w.live('redd')[0];
       const site = redd ?? best;

@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import type { World } from '../sim/world';
 import type { AboveWater } from './above';
 import { BOATS } from './weatherConfig';
+import { skiffLayout } from './skiffLayout';
 
 interface Skiff {
   root: THREE.Group;
@@ -112,14 +113,10 @@ export class BoatLayer {
     const shadowMat = (this.shadowMat ??= new THREE.MeshBasicMaterial({ color: 0x08100e, map: softDisc(), transparent: true, opacity: BOATS.shadow, depthWrite: false }));
     const s = w.arena.surfaceY;
     this.surface = s;
-    lines.forEach((line, i) => {
-      const half = (line.size?.z ?? 80) / 2;
-      // Alternate ends, so the boats are spread across the bay; the bow points back along the line.
-      const end = i % 2 === 0 ? 1 : -1;
-      const z = end * (half - BOATS.offset - BOATS.length / 2);
-      const x = line.pos.x + BOATS.beam * 0.9;
-      // Only where the water is deep enough to float it.
-      if (floor(x, z) > s - BOATS.draft - 0.6) return;
+    // Alternate ends, so the boats are spread across the bay, only where the water is deep enough to float them;
+    // the bow points back along the line. The sound reads the same layout for the outboard hum (skiffLayout.ts).
+    const spots = skiffLayout(lines.map((line) => ({ x: line.pos.x, halfWidth: (line.size?.z ?? 80) / 2 })), floor, s);
+    for (const { x, z, end, i } of spots) {
       const root = new THREE.Group();
       const hull = new THREE.Mesh(geo, mat);
       hull.rotation.y = end > 0 ? Math.PI : 0;
@@ -132,7 +129,7 @@ export class BoatLayer {
       shadow.position.set(x, bed + 0.05, z);
       this.group.add(root, shadow);
       this.skiffs.push({ root, hull, shadow, x, z, dir: -end, phase: i * 1.9 });
-    });
+    }
   }
 
   clear(): void {

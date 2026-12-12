@@ -11,6 +11,8 @@ import { alevinView } from '../../sim/stages/egg';
 import type { World } from '../../sim/world';
 import type { EnvParts } from './index';
 import { REDD_FX } from '../reddThreatsConfig';
+import { contactShadows } from '../look/contact';
+import { realLook } from '../look/look';
 import { byDetail, envMaterial, fbm, instanced, range, rockGeometry, rockLevel, seeded, terrain, gridLines, type Detail, type Placement } from './kit';
 
 interface Stone {
@@ -75,19 +77,26 @@ export function buildRedd(w: World, detail: Detail): EnvParts {
       colour: colourOf(i, from === big0 ? 0.3 : 0.6),
     }));
 
-  const rockMat = envMaterial({ caustics: 1, roughness: 0.9 });
+  const rockMat = envMaterial({ caustics: 1, roughness: 0.9, surface: 'rock' });
+  // The big stones the alevin hides against (and the ring of cobble round the hollow) thin out where they stand
+  // between the camera and the fish (AI first-timer: "my alevin was behind the stone and not visible at all").
+  const bigMat = envMaterial({ caustics: 1, roughness: 0.9, seeThrough: true, surface: 'rock' });
   const cobbleGeo = rockGeometry(3, rockLevel(detail, true), { base: 0xffffff, flat: 0.75, rough: 0.2 });
   const pebbleGeo = rockGeometry(11, rockLevel(detail, false), { base: 0xffffff, flat: 0.7, rough: 0.12 });
   const add = (m: THREE.Object3D | null) => m && group.add(m);
   // The sim's stones: their colours are kept, so silt can dust them over and wash off again.
   const simPlaced = place(0, sim1, 0.4, 0.85);
   const simColours = simPlaced.map((pl) => (pl.colour ?? new THREE.Color(0x7f7a6c)).clone());
-  const simMesh = instanced(cobbleGeo, rockMat, simPlaced) as THREE.InstancedMesh | null;
+  const simMesh = instanced(cobbleGeo, bigMat, simPlaced) as THREE.InstancedMesh | null;
   add(simMesh);
-  add(instanced(cobbleGeo, rockMat, place(big0, big1, 0.45, 0.8)));
-  add(instanced(cobbleGeo, rockMat, place(big1, mid1, 0.5, 0.75)));
+  const bigPlaced = place(big0, big1, 0.45, 0.8);
+  add(instanced(cobbleGeo, bigMat, bigPlaced));
+  const midPlaced = place(big1, mid1, 0.5, 0.75);
+  add(instanced(cobbleGeo, rockMat, midPlaced));
   add(instanced(pebbleGeo, rockMat, place(mid1, inner1, 0.7, 0.7)));
   add(instanced(pebbleGeo, rockMat, place(inner1, small1, 0.55, 0.7)));
+  // The photoreal look test: a soft dark patch on the bed under each bigger stone (look/contact.ts).
+  if (realLook()) add(contactShadows([...simPlaced, ...bigPlaced, ...midPlaced], () => bed, 1.5, 0.6));
 
   // The bed under the stones: fine gravel and silt, dark in the interstitial gaps.
   const step = detail === 2 ? 0.05 : detail === 1 ? 0.075 : 0.11;
@@ -112,7 +121,7 @@ export function buildRedd(w: World, detail: Detail): EnvParts {
       out.multiplyScalar(0.9 + 0.25 * speck);
       out.lerp(gap, Math.min(0.85, occ));
     },
-    envMaterial({ caustics: 1, grain: { amount: 0.35, scale: 14 } }),
+    envMaterial({ caustics: 1, grain: { amount: 0.35, scale: 14 }, surface: { bed: 'redd' } }),
   );
   group.add(...land);
 

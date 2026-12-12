@@ -5,7 +5,7 @@
  * dropped). Pure: time comes in as milliseconds of play, nothing touches the
  * DOM, so it is unit tested (tests/unit/captionQueue.test.ts).
  */
-import { CAPTION_QUEUE, SUPERSEDES, type CaptionQueueConfig, type CaptionTier } from './captionConfig';
+import { CAPTION_QUEUE, LEADS, SUPERSEDES, type CaptionQueueConfig, type CaptionTier } from './captionConfig';
 
 export interface CaptionItem {
   /** The caption ID the sim sent (the full line). */
@@ -16,6 +16,11 @@ export interface CaptionItem {
   text: string;
   /** Play time it was queued, in ms. */
   at: number;
+  /** Sorts as this tier's rank instead of its own: a line that must go before a newer warning (LEADS). */
+  rank?: number;
+  /** Already cut once by a warning and put back: a second cut sends it to the journal (AI first-timer round 2: "Other
+   *  sockeye… coming home too" was shown three times in 30 s between bear warnings). */
+  requeued?: boolean;
 }
 
 export interface ShownCaption extends CaptionItem {
@@ -48,23 +53,68 @@ export class CaptionQueue {
 
   constructor(readonly cfg: CaptionQueueConfig = CAPTION_QUEUE) {}
 
-  /** Queue a line. A warning cuts short a lower line on screen. What happened comes out of the next tick. */
-  push(item: CaptionItem, now: number, supersedes: Readonly<Record<string, readonly string[]>> = SUPERSEDES): void {
-    if ((this.current && sameLine(this.current, item)) || this.waiting.some((w) => sameLine(w, item))) return;
-    // Lines this one makes untrue go: dropped while waiting, cut on screen.
-    const gone = supersedes[item.id];
-    if (gone?.length) {
-      this.waiting = this.waiting.filter((w) => !gone.includes(w.id));
-      if (this.current && gone.includes(this.current.id)) {
-        this.hide(this.current, true);
-        this.nextAt = now;
-      }
+  /**
+   * Lines that `id` makes untrue go: dropped while waiting, cut on screen. Called for every line queued, and for a
+   * line the Field guide's step already says (it never shows, but what it says has still happened; bug hunt 7:
+   * "you will spawn with the winner" showed after the eggs were laid, because "Cover the eggs" was the guide's).
+   */
+  supersede(id: string, now: number, supersedes: Readonly<Record<string, readonly string[]>> = SUPERSEDES): void {
+    const gone = supersedes[id];
+    if (!gone?.length) return;
+    this.waiting = this.waiting.filter((w) => !gone.includes(w.id));
+    if (this.current && gone.includes(this.current.id)) {
+      this.hide(this.current, true);
+      this.nextAt = now;
     }
+  }
+
+  /**
+   * A line whose moment has passed (the drift that "working you loose" warned of has eased): dropped while waiting,
+   * and cut on screen once it has been up `minShownMs` (so it never just blinks). Returns true if it went.
+   */
+  withdraw(id: string, now: number, minShownMs: number = this.cfg.minShowMs): boolean {
+    const before = this.waiting.length;
+    this.waiting = this.waiting.filter((w) => w.id !== id);
+    let gone = this.waiting.length !== before;
+    if (this.current && this.current.id === id && now - this.current.shownAt >= minShownMs) {
+      this.hide(this.current, true);
+      this.nextAt = now;
+      gone = true;
+    }
+    return gone;
+  }
+
+  /** Queue a line. A warning cuts short a lower line on screen. What happened comes out of the next tick. */
+  push(item: CaptionItem, now: number, supersedes: Readonly<Record<string, readonly string[]>> = SUPERSEDES, leads: Readonly<Record<string, readonly string[]>> = LEADS): void {
+    if ((this.current && sameLine(this.current, item)) || this.waiting.some((w) => sameLine(w, item))) return;
+    this.supersede(item.id, now, supersedes);
     const cur = this.current;
-    if (cur && item.tier === 'warning' && cur.tier !== 'warning') {
+    const lead = leads[item.id] ?? [];
+    // Lines that must come first (LEADS): one waiting goes up ahead of this line, one on screen is not cut by it. The
+    // line then waits for them, so it is not dropped as stale while it does.
+    let ahead = 0;
+    for (const w of this.waiting) {
+      if (!lead.includes(w.id)) continue;
+      w.rank = Math.min(w.rank ?? RANK[w.tier], RANK[item.tier]);
+      ahead++;
+    }
+    if (cur && lead.includes(cur.id)) {
+      cur.durationMs = Math.min(cur.durationMs, Math.max(this.cfg.minShowMs, now - cur.shownAt));
+      item = { ...item, at: Math.max(item.at, cur.shownAt + this.cfg.minShowMs + this.cfg.gapMs) };
+    }
+    if (ahead) item = { ...item, at: item.at + ahead * (this.cfg.minShowMs + this.cfg.gapMs) };
+    // And the other way round: a line that must come before one already waiting (both came in the same moment, the
+    // later-said one first) goes up ahead of it.
+    for (const w of this.waiting) {
+      if (!(leads[w.id] ?? []).includes(item.id)) continue;
+      item = { ...item, rank: Math.min(item.rank ?? RANK[item.tier], w.rank ?? RANK[w.tier]), at: Math.min(item.at, w.at - 1) };
+    }
+    if (cur && lead.includes(cur.id)) {
+      // kept on screen (above), shortened to its least
+    } else if (cur && item.tier === 'warning' && cur.tier !== 'warning') {
       // Cut the line on screen; it comes back first if it had barely been seen.
       this.hide(cur, true);
-      if (now - cur.shownAt < this.cfg.requeueUnderMs) this.waiting.unshift({ id: cur.id, vars: cur.vars, tier: cur.tier, text: cur.text, at: now });
+      if (now - cur.shownAt < this.cfg.requeueUnderMs && !cur.requeued) this.waiting.unshift({ id: cur.id, vars: cur.vars, tier: cur.tier, text: cur.text, at: now, requeued: true });
       this.nextAt = now; // a warning goes straight up
     }
     this.waiting.push(item);
@@ -130,6 +180,6 @@ export class CaptionQueue {
 
   /** Highest tier first; within a tier, oldest first. */
   private order(): void {
-    this.waiting.sort((a, b) => RANK[a.tier] - RANK[b.tier] || a.at - b.at);
+    this.waiting.sort((a, b) => (a.rank ?? RANK[a.tier]) - (b.rank ?? RANK[b.tier]) || a.at - b.at);
   }
 }

@@ -13,6 +13,8 @@
 import * as THREE from 'three';
 import type { World } from '../../sim/world';
 import type { EnvParts } from './index';
+import { contactShadows } from '../look/contact';
+import { realLook } from '../look/look';
 import { addLog, bladeClumpGeometry, byDetail, envMaterial, fbm, gridLines, hangingRoot, instanced, instancedCells, range, rockGeometry, rockLevel, seeded, smoothstep, stoneTint, terrain, TubeBuilder, type Detail, type Placement } from './kit';
 
 export function buildGrounds(w: World, detail: Detail): EnvParts {
@@ -80,11 +82,11 @@ export function buildGrounds(w: World, detail: Detail): EnvParts {
     }
     if (h > 0.05) out.lerp(turf, smoothstep(0.05, 0.6, h) * (kind === 'lakeBeach' ? smoothstep(1, 2, h) : 1));
     out.lerp(shade, 0.65 * underCover(x, z));
-  }, envMaterial({ caustics: 1, grain: { amount: 0.5, scale: kind === 'lakeBeach' ? 5 : 3.5 } }));
+  }, envMaterial({ caustics: 1, grain: { amount: 0.5, scale: kind === 'lakeBeach' ? 5 : 3.5 }, surface: { bed: kind === 'spawnRiver' ? 'riverGrounds' : kind === 'lakeBeach' ? 'beachGrounds' : 'grounds' } }));
   group.add(...land);
 
   // Background stones on the bed (not on the patches, which carry their own).
-  const rockMat = envMaterial({ caustics: 1, roughness: 0.9, grain: { amount: 0.3, scale: 6 } });
+  const rockMat = envMaterial({ caustics: 1, roughness: 0.9, grain: { amount: 0.3, scale: 6 }, surface: 'rock' });
   const cobbleGeo = rockGeometry(41, rockLevel(detail, false), { base: 0xffffff, flat: 0.62, rough: 0.16 });
   const boulderGeo = rockGeometry(43, rockLevel(detail, true), { base: 0xffffff, flat: 0.72, rough: 0.28, moss: 0.5 });
   const tint = (l: number) => stoneTint(rand, l * 0.72);
@@ -131,6 +133,11 @@ export function buildGrounds(w: World, detail: Detail): EnvParts {
     }
   }
   group.add(...instancedCells(boulderGeo, rockMat, boulders));
+  // The photoreal look test: soft dark patches on the bed under the stones (look/contact.ts).
+  if (realLook()) {
+    const contact = contactShadows([...cobbles, ...boulders], ground);
+    if (contact) group.add(contact);
+  }
 
   // Cover: the creek's undercut bank, the river's log jam (render of the sim's 'cover' boxes).
   const tb = new TubeBuilder();
@@ -191,8 +198,8 @@ export function buildGrounds(w: World, detail: Detail): EnvParts {
       hangingRoot(tb, rand, new THREE.Vector3(x, 0.05, z), range(rand, 0.3, 0.9), range(rand, 0.015, 0.035), root, flow, 4);
     }
   }
-  if (!tb.empty) group.add(new THREE.Mesh(tb.build(), envMaterial({ sway: { amp: 0.04, freq: 1.4, flowX: flow.x * 0.12 }, caustics: 0.5, roughness: 1 })));
-  const sm = instanced(rockGeometry(47, rockLevel(detail, false), { base: 0xffffff, flat: 0.5, rough: 0.3 }), envMaterial({ roughness: 1 }), slabs);
+  if (!tb.empty) group.add(new THREE.Mesh(tb.build(), envMaterial({ sway: { amp: 0.04, freq: 1.4, flowX: flow.x * 0.12 }, caustics: 0.5, roughness: 1, surface: 'bark' })));
+  const sm = instanced(rockGeometry(47, rockLevel(detail, false), { base: 0xffffff, flat: 0.5, rough: 0.3 }), envMaterial({ roughness: 1, surface: 'bank' }), slabs);
   if (sm) group.add(sm);
 
   // Grass trailing from the bank lips (sedges on the beach).

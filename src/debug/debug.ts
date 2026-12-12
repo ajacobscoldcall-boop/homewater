@@ -5,6 +5,8 @@
 import type { App } from '../app/App';
 import { dryView, type DryView } from '../sim/challenges/dryRun';
 import { returnWaterView, seeps, type ReturnWaterView, type Seep } from '../sim/stages/returnWater';
+import { LOOK_TUNE, setLookSetting, type LookSetting } from '../render/look/look';
+import { quality } from '../render/quality';
 
 export interface DebugHandle {
   app: App;
@@ -17,6 +19,10 @@ export interface DebugHandle {
   water(): { at: ReturnWaterView | null; seeps: Seep[] };
   /** The "Running dry" challenge's water and fish (null outside it). */
   dry(): DryView | null;
+  /** Switch the look (as Settings, Graphics, Look does, without saving it): the stage rebuilds on the next frame. */
+  look(s: LookSetting): void;
+  /** Measuring only (scripts/look-cost.mjs): replace the look's tuning overrides (look.ts, LOOK_TUNE) and rebuild. */
+  lookTune(t: Record<string, unknown>): void;
 }
 
 declare global {
@@ -43,5 +49,14 @@ export function installDebugHandle(app: App): void {
     screenText: () => document.getElementById('screen')?.innerText ?? '',
     dry: () => (app.world ? dryView(app.world) : null),
     water: () => ({ at: app.world ? returnWaterView(app.world) : null, seeps: app.world ? seeps(app.world) : [] }),
+    look: (s) => {
+      setLookSetting(s);
+      app.renderer.applyQuality(quality, true);
+    },
+    lookTune: (t) => {
+      for (const k of Object.keys(LOOK_TUNE)) delete LOOK_TUNE[k];
+      Object.assign(LOOK_TUNE, t);
+      app.renderer.applyQuality(quality, true);
+    },
   };
 }

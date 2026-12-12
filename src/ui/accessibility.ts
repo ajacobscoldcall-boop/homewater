@@ -223,7 +223,7 @@ export function accessPanel(back: () => void): HTMLElement {
  * The Gameplay tab of Settings: the aids (Documentary view, the Field guide's guidance), the camera view
  * and cinematic moments. `extra` goes under the guidance row (the pause menu's "skip guidance for this life").
  */
-export function gameplayPanel(back: () => void, extra: HTMLElement | null = null): HTMLElement {
+export function gameplayPanel(back: () => void, extra: HTMLElement | null = null, wild = false): HTMLElement {
   return optionsPanel(
     'gameplay-panel',
     'Gameplay',
@@ -237,8 +237,11 @@ export function gameplayPanel(back: () => void, extra: HTMLElement | null = null
           ? 'No labels, rings or arrows. Watch for the predator itself, its shadow, a darkening at the edge of the screen where it is coming from, and your fish flinching. Listen for the warning sounds. Home scent is a faint shimmer in the water and the sense of the way home a soft pull of light. Warnings come just as early as before.'
           : 'Off: threats are marked with labelled rings and arrows, home scent shows as specks and the way home as small markers. On: subtler cues, closer to watching a film.',
       ),
-      choiceRow('Field guide steps', onOff, o.guidance ? 'on' : 'off', (v) => set({ guidance: v === 'on' }), 'guidance'),
-      h('p', { class: 'muted small' }, 'On a first life at Field guide difficulty, short step-by-step goals teach each stage. Off: no steps, only the captions.'),
+      // On a Wild line the steps never show, so the switch would do nothing (AI Wild playtest 2b): say so instead.
+      wild
+        ? h('p', { class: 'opt-row', id: 'guidance-wild' }, h('span', { class: 'opt-label' }, 'Field guide steps'), h('span', { class: 'muted' }, 'None on Wild'))
+        : choiceRow('Field guide steps', onOff, o.guidance ? 'on' : 'off', (v) => set({ guidance: v === 'on' }), 'guidance'),
+      h('p', { class: 'muted small' }, wild ? 'Your line is on Wild: there are no step-by-step goals, only the captions. On a Field guide line, the steps teach each stage of a first life.' : 'On a first life at Field guide difficulty, short step-by-step goals teach each stage. Off: no steps, only the captions.'),
       extra,
       h('p', { class: 'label', role: 'heading', 'aria-level': '3' }, 'Camera'),
       choiceRow(

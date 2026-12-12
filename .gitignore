@@ -4,3 +4,4 @@ test-results/
 playwright-report/
 tests/smoke/screenshots/
 *.log
+tests/aiplay/out/

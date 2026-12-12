@@ -12,6 +12,7 @@ export const TOUCH_LABELS: Record<TouchButton | 'stick', string> = {
   dive: 'Dive',
   burst: 'Burst',
   act: 'Act',
+  pass: 'Pass',
   pause: 'Pause',
   details: 'Details',
 };

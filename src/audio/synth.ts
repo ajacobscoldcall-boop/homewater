@@ -110,7 +110,7 @@ export class Synth {
   }
 
   /** Filtered noise with a sweeping filter: splashes, whooshes, surges, thuds. */
-  noise(out: AudioNode, type: BiquadFilterType, from: number, to: number, level: number, length: number, at: number, swell = false, send = 0, q = 0.7): void {
+  noise(out: AudioNode, type: BiquadFilterType, from: number, to: number, level: number, length: number, at: number, swell = false, send = 0, q = 0.7, pan = 0): void {
     const ctx = this.h.ctx;
     const src = ctx.createBufferSource();
     src.buffer = this.h.white;
@@ -125,8 +125,17 @@ export class Synth {
     env.gain.linearRampToValueAtTime(0, at + length);
     src.connect(f);
     f.connect(env);
-    env.connect(out);
     let n = 3;
+    // Panned toward one side (-1 left .. 1 right) where the browser can; the last node to the bus is released.
+    let last: AudioNode = env;
+    if (pan !== 0 && typeof (ctx as Partial<BaseAudioContext>).createStereoPanner === 'function') {
+      const p = ctx.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, pan));
+      env.connect(p);
+      p.connect(out);
+      last = p;
+      n++;
+    } else env.connect(out);
     if (send > 0) {
       const s = ctx.createGain();
       s.gain.value = send;
@@ -137,7 +146,7 @@ export class Synth {
     this.begin(n);
     src.start(at, this.rnd() * this.h.white.duration * 0.8);
     src.stop(at + length + 0.05);
-    src.onended = () => this.end(n, env);
+    src.onended = () => this.end(n, last);
   }
 
   /** A tiny click: a very short band of noise (stones, ratchets, beaks). */

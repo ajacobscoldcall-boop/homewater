@@ -52,6 +52,11 @@ export interface Skill {
    */
   estuaryPatience: number;
   /**
+   * Smolt run: chance of taking the slow side channel under the roots where the river splits (smoltChannels.ts),
+   * rather than the fast, open main channel.
+   */
+  smoltSide: number;
+  /**
    * Ocean: chance, each season, of feeding in the rich patch where the season's predator hunts
    * rather than the thinner, safer one.
    */
@@ -83,6 +88,10 @@ export interface Skill {
   judgeNoise: number;
   /** Spawn (female): drives rivals off before the redd is finished, not only after. */
   defendEarly: boolean;
+  /** Spawn (female), with the redd-site choice on: chance of choosing the busy site (the best gravel, more rivals) over the quiet one. */
+  reddBusy: number;
+  /** Spawn (female), with the season pass on: chance of letting the season pass once it is offered. */
+  passSeason: number;
   /** Spawn (large male): meets rivals side-on and early, rather than charging straight at them. */
   sideOn: boolean;
 }
@@ -109,6 +118,7 @@ export const SKILLS: Record<SkillName, Skill> = {
     fryCycle: 0.4,
     smoltDepth: -2.0,
     estuaryPatience: 0,
+    smoltSide: 0.25,
     oceanBold: 0.8,
     oceanWary: false,
     sealSprint: false,
@@ -124,6 +134,8 @@ export const SKILLS: Record<SkillName, Skill> = {
     bankSwim: false,
     judgeNoise: 0.3,
     defendEarly: false,
+    reddBusy: 0.25,
+    passSeason: 0.3,
     sideOn: false,
   },
   average: {
@@ -147,6 +159,7 @@ export const SKILLS: Record<SkillName, Skill> = {
     fryCycle: 0.75,
     smoltDepth: -2.8,
     estuaryPatience: 0.6,
+    smoltSide: 0.5,
     oceanBold: 0.6,
     oceanWary: false,
     sealSprint: false,
@@ -162,6 +175,8 @@ export const SKILLS: Record<SkillName, Skill> = {
     bankSwim: false,
     judgeNoise: 0.15,
     defendEarly: false,
+    reddBusy: 0.5,
+    passSeason: 0.5,
     sideOn: true,
   },
   skilled: {
@@ -185,6 +200,7 @@ export const SKILLS: Record<SkillName, Skill> = {
     fryCycle: 0.95,
     smoltDepth: -3.6,
     estuaryPatience: 1,
+    smoltSide: 0.6,
     oceanBold: 0.45,
     oceanWary: true,
     sealSprint: true,
@@ -200,6 +216,8 @@ export const SKILLS: Record<SkillName, Skill> = {
     bankSwim: true,
     judgeNoise: 0.04,
     defendEarly: true,
+    reddBusy: 0.85,
+    passSeason: 0.8,
     sideOn: true,
   },
 };

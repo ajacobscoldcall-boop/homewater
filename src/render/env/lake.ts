@@ -55,7 +55,7 @@ export function buildLake(w: World, detail: Detail): EnvParts {
     out.lerp(cliff, face * 0.55).multiplyScalar(1 + face * 0.25 * Math.sin(h * 3.1 + 2.5 * fbm(x * 0.4, z * 0.4, 2, 9)));
     // Large soft patches (silt drifts, darker organic mud) and fine mottling.
     out.multiplyScalar((0.78 + 0.4 * (fbm(x * 0.09, z * 0.09, 3, 11) + 0.5)) * (0.85 + 0.25 * fbm(x * 1.7, z * 1.7, 2, 5)));
-  }, envMaterial({ caustics: 1, grain: { amount: 0.4, scale: 2.2 } }));
+  }, envMaterial({ caustics: 1, grain: { amount: 0.4, scale: 2.2 }, surface: { bed: 'lakeFry' } }));
   group.add(...land);
 
   // Weeds: sim clumps plus filler over the whole bed.
@@ -109,11 +109,11 @@ export function buildLake(w: World, detail: Detail): EnvParts {
     const z = range(rand, a.min.z + 2, a.max.z - 2);
     logAt(x, z, rand() * 6, range(rand, -0.05, 0.05), range(rand, 1.2, 3.2), range(rand, 0.05, 0.11), -0.02);
   }
-  const logs = new THREE.Mesh(tb.build(), envMaterial({ caustics: 0.8, roughness: 1 }));
+  const logs = new THREE.Mesh(tb.build(), envMaterial({ caustics: 0.8, roughness: 1, surface: 'bark' }));
   group.add(logs);
 
   // Rocks: tumbled at the foot of the drop-off, and cobble along the shore.
-  const rockMat = envMaterial({ caustics: 1, roughness: 0.92, grain: { amount: 0.3, scale: 5 } });
+  const rockMat = envMaterial({ caustics: 1, roughness: 0.92, grain: { amount: 0.3, scale: 5 }, surface: 'moss' });
   const rockGeo = rockGeometry(5, rockLevel(detail, true), { base: 0xffffff, flat: 0.62, rough: 0.26, moss: 0.4 });
   const rocks: Placement[] = [];
   const rockTint = () => stoneTint(rand, 0.17);

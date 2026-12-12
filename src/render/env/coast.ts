@@ -14,11 +14,14 @@ import type { World } from '../../sim/world';
 import { sharedWater } from '../water';
 import { buildFalls, fallsBreaks } from './falls';
 import { buildLakeHome } from './lakeHome';
+import { buildSetNets } from './setNets';
 import type { EnvParts } from './index';
 import { addLog, bladeClumpGeometry, byDetail, envMaterial, fbm, gridLines, hangingRoot, instanced, instancedCells, range, rockGeometry, rockLevel, seeded, smoothstep, stoneTint, terrain, TubeBuilder, type Detail, type Placement } from './kit';
 import { LandMask } from './landmask';
 
 const EXTRA = 30;
+/** Sand waves on the coastal shelf: crest spacing (u), how much they lighten and darken it, how far the crests wander along the shore. */
+const SAND_WAVES = { period: 8, amount: 0.13, wobble: 3 } as const;
 
 export function buildCoast(w: World, detail: Detail): EnvParts {
   const group = new THREE.Group();
@@ -91,6 +94,12 @@ export function buildCoast(w: World, detail: Detail): EnvParts {
         // Sand with ripples, greyer and darker in deeper water.
         out.copy(sand).lerp(sandDeep, smoothstep(5, 12, -h));
         out.multiplyScalar((0.9 + 0.08 * Math.sin(x * 2.2 + 3 * fbm(x * 0.2, z * 0.2, 2, 5)) + 0.1 * fbm(x * 1.5, z * 1.5, 2, 6)) * (0.8 + 0.35 * (fbm(x * 0.05, z * 0.05, 3, 13) + 0.5)));
+        // Sand waves with their crests along the shore (AI first-timer fixes): on the open shelf every heading looked
+        // the same, so there was nothing fixed to turn by; facing the coast the crests run across the view, facing
+        // along it they run away ahead. Long enough to show on Low's coarse grid.
+        const S = SAND_WAVES;
+        const crest = Math.sin(((x + S.wobble * fbm(z * 0.04, x * 0.01, 2, 31)) * 2 * Math.PI) / S.period);
+        out.multiplyScalar(1 + S.amount * Math.sign(crest) * Math.abs(crest) ** 0.6 * smoothstep(coast - 2, coast - 12, x));
       } else {
         out.copy(gravel);
         if (inHome(z)) {
@@ -110,11 +119,12 @@ export function buildCoast(w: World, detail: Detail): EnvParts {
     out.multiplyScalar(1 + 0.22 * smoothstep(0.3, 0.7, steep) * Math.sin(h * 2.7 + 2.2 * fbm(x * 0.25, z * 0.25, 2, 15)));
     if (h > -0.15) out.lerp(turf, smoothstep(-0.15, 0.5, h));
     out.multiplyScalar(0.85 + 0.2 * fbm(x * 2, z * 2, 2, 9) - 0.1 * smoothstep(0.2, 0, d));
-  }, envMaterial({ caustics: 1, grain: { amount: 0.45, scale: 2.6 } }));
+  }, envMaterial({ caustics: 1, grain: { amount: 0.45, scale: 2.6 }, surface: { bed: 'coast' } }));
   group.add(...land);
 
   // Rocks: boulders along every bank toe and the coastline; cobble on the riffles and the shelf.
-  const rockMat = envMaterial({ caustics: 1, roughness: 0.92, grain: { amount: 0.3, scale: 5 } });
+  // See-through between the camera and the fish, as in the rapids (AI first-timer round 2).
+  const rockMat = envMaterial({ caustics: 1, roughness: 0.92, grain: { amount: 0.3, scale: 5 }, seeThrough: true, surface: 'moss' });
   const boulderGeo = rockGeometry(9, rockLevel(detail, true), { base: 0xffffff, flat: 0.7, rough: 0.28, moss: 0.45 });
   const cobbleGeo = rockGeometry(17, rockLevel(detail, false), { base: 0xffffff, flat: 0.72, rough: 0.16 });
   const tint = (l = 0.3) => stoneTint(rand, l * 0.68);
@@ -214,7 +224,7 @@ export function buildCoast(w: World, detail: Detail): EnvParts {
     m.setPosition(px + 3, floor(px, hm + zc) + 0.2, hm + zc);
     addLog(tb, rand, m, range(rand, 5, 7), 0.3, bark.clone().multiplyScalar(0.8), 3);
   }
-  const rootMesh = new THREE.Mesh(tb.build(), envMaterial({ sway: { amp: 0.05, freq: 1.5, flowX: -0.08 }, caustics: 0.5, roughness: 1 }));
+  const rootMesh = new THREE.Mesh(tb.build(), envMaterial({ sway: { amp: 0.05, freq: 1.5, flowX: -0.08 }, caustics: 0.5, roughness: 1, surface: 'bark' }));
   group.add(rootMesh);
 
   // Grass trailing from the bank lips.
@@ -235,6 +245,9 @@ export function buildCoast(w: World, detail: Detail): EnvParts {
   const falls = buildFalls(w, detail);
   if (falls) group.add(falls.group);
   if (lake) group.add(lake.group);
+  // Set nets by the home mouth: scenery the sim has no net for (setNets.ts; design audit item C).
+  const setNets = buildSetNets(w, detail, ground);
+  if (setNets) group.add(setNets);
   return { group, ground, down: 0.7, ...(falls ? { update: (world: World, dt: number) => falls.update(world, dt) } : {}) };
 }
 

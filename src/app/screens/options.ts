@@ -4,7 +4,8 @@
  * readability options (src/ui/accessibility.ts) are kept per browser in localStorage, not in the save.
  */
 import { k } from '../../input/bindings';
-import type { Graphics, QualitySetting } from '../../render/quality';
+import { quality, type Graphics, type QualitySetting } from '../../render/quality';
+import { setLookSetting, type LookSetting } from '../../render/look/look';
 import { h } from '../../ui/dom';
 import { setNarrationVolume } from '../../ui/narration';
 import type { App } from '../App';
@@ -63,6 +64,27 @@ export function graphicsControls(app: App): HTMLElement {
   const row = h('div', { class: 'row graphics' }, ...buttons, h('span', { class: 'muted', 'data-quality-note': true }));
   queueMicrotask(() => refreshGraphicsControls(app.graphics));
   return row;
+}
+
+/**
+ * Settings, Graphics, Look: photographic (the scanned, camera-like look; High only) or natural. A change rebuilds the
+ * stage being played, so it shows at once.
+ */
+export function lookControls(app: App): HTMLElement {
+  const pick = (l: LookSetting) => {
+    if (app.settings.look === l) return;
+    app.settings.look = l;
+    saveSettings(app.settings);
+    setLookSetting(l);
+    app.renderer.applyQuality(quality, true);
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-look]')) b.setAttribute('aria-pressed', String(b.dataset.look === l));
+  };
+  const labels: Record<LookSetting, string> = { photographic: 'Photographic', natural: 'Natural' };
+  return h(
+    'div',
+    { class: 'row graphics', role: 'group', 'aria-label': 'Look' },
+    ...(['photographic', 'natural'] as const).map((l) => h('button', { 'data-look': l, 'aria-pressed': String(app.settings.look === l), onclick: () => pick(l) }, labels[l])),
+  );
 }
 
 /** Bring any graphics buttons on screen up to date (also called when Auto steps down). */

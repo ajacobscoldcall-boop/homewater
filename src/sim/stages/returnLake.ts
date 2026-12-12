@@ -382,11 +382,16 @@ function stepLakeScent(w: World, s: LakeState, dt: number): void {
     if (s.scentTimer <= 0) {
       s.scentTimer = p.get('imprint.scentInterval') / c;
       if (near.d < width * (1 + blur)) {
-        // A speck ahead along the plume, scattered more for an unclear fish.
-        const t = clamp(near.t + w.rng.range(0.02, 0.22), 0, 1);
+        // A speck ahead along the plume, scattered more for an unclear fish, around the fish's own depth (AI first-timer
+        // round 2: specks anywhere from near the bed to the surface, drawn river-sized, went unseen in the lake's haze
+        // for 100 s; `return.lake.scentDepthBand`). Laying them nearer or on the fish's own line through the plume was
+        // tried and dropped: the bots and the literal player then read the way home worse.
+        const t = clamp(near.t + w.rng.range(0.02, p.get('return.lake.scentAhead')), 0, 1);
         const at = plumeAt(lay, home, t);
         const spread = 1.5 + 4 * blur;
-        w.spawn('scent', v3(at.x + w.rng.range(-spread, spread), w.rng.range(-5.5, -0.8), at.z + w.rng.range(-spread, spread)), { radius: 0.2, timer: 9, value: c, state: 'lake' });
+        const band = p.get('return.lake.scentDepthBand');
+        const y = clamp(fish.y + w.rng.range(-band, band), w.arena.floor(at.x, at.z) + 0.6, w.arena.surfaceY - 0.6);
+        w.spawn('scent', v3(at.x + w.rng.range(-spread, spread), y, at.z + w.rng.range(-spread, spread)), { radius: 0.2, timer: 9, value: c, state: 'lake' });
       }
     }
     s.lost = near.d < width * (1 + blur) ? 0 : s.lost + dt;
@@ -564,6 +569,39 @@ export function lakeView(w: World): LakeView | null {
   const s = lakeState(w);
   if (!s) return null;
   return { layout: s.layout, entered: s.entered, ripe: s.ripe, ripeLeft: (1 - s.ripe) * ripenTime(w), inside: inLake(s.layout, w.body.pos.x), rest: s.rest ?? 0 };
+}
+
+/**
+ * Where the home water is, for the HUD (AI first-timer round 2: after "Ready: go home" a player saw no specks for
+ * 100 s and the home-scent bar had no direction). Once the colours are on and the fish has been off the home plume
+ * for `return.lake.pullAfter` seconds, longer for an unclear scent (× 1 + blur × `pullBlurDelay`: a poorly imprinted
+ * fish searches longer, but is never left with nothing), `pull` is the nearest point of the plume at the fish's depth:
+ * back on it, the specks lead home. Pure; draws no random numbers.
+ */
+export interface LakeHomeView {
+  /** The colours are on: time to go home. */
+  ready: boolean;
+  /** Seconds off the plume. */
+  lost: number;
+  /** Lost long enough to be shown where the plume is. */
+  showPull: boolean;
+  /** The nearest point of the home plume (at the fish's depth). */
+  pull: Vec3;
+}
+
+export function lakeHomeView(w: World): LakeHomeView | null {
+  const s = lakeState(w);
+  if (!s || !s.entered || !inLake(s.layout, w.body.pos.x)) return null;
+  const p = w.p;
+  const fish = w.body.pos;
+  const home = s.layout.sites[s.layout.home]!;
+  const near = nearestOnPlume(s.layout, home, fish.x, fish.z);
+  const at = plumeAt(s.layout, home, near.t);
+  const blur = scentBlur(w, worldClarity(w));
+  const after = p.get('return.lake.pullAfter') * (1 + blur * p.get('return.lake.pullBlurDelay'));
+  const ready = s.ripe >= 1;
+  const y = clamp(fish.y, w.arena.floor(at.x, at.z) + 0.8, w.arena.surfaceY - 0.8);
+  return { ready, lost: s.lost, showPull: ready && s.lost >= after, pull: v3(at.x, y, at.z) };
 }
 
 /** Which way a lake bear faces the water along z (+1: it stands on the + side). Null for river bears. */

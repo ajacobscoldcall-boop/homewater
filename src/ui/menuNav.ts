@@ -12,7 +12,7 @@ export type NavDir = 'up' | 'down' | 'left' | 'right';
 
 const FOCUSABLE = 'button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 /** Attributes that name the same control after a screen is redrawn. */
-const KEY_ATTRS = ['id', 'data-opt', 'data-quality', 'data-settings-tab', 'data-gore', 'data-bind', 'data-preset', 'data-habitat', 'data-lineage', 'data-journal-page'];
+const KEY_ATTRS = ['id', 'data-opt', 'data-quality', 'data-look', 'data-settings-tab', 'data-gore', 'data-bind', 'data-preset', 'data-habitat', 'data-lineage', 'data-journal-page', 'data-journey'];
 
 export interface Box {
   left: number;
@@ -22,34 +22,44 @@ export interface Box {
 }
 
 /**
- * The index of the box nearest `from` in direction `dir`, or -1 if there is none. Distance along the
- * direction counts once, distance across it twice, so a control straight below beats one diagonally closer.
+ * The index of the box nearest `from` in direction `dir`, or -1 if there is none. Up and down go to the next row
+ * (keyboard-and-voice playtest: Down from the Readability tab skipped the Text size row, whose buttons sit at the
+ * far right, for the full-width slider below it): of the controls in that direction, only those on the nearest row
+ * count, and among them the one nearest across. Left and right keep to the row when it has a control that way;
+ * distance along counts once, across twice.
  */
 export function nearestInDirection(from: Box, boxes: readonly Box[], dir: NavDir): number {
   const cx = (b: Box) => (b.left + b.right) / 2;
   const cy = (b: Box) => (b.top + b.bottom) / 2;
   const gap = (a0: number, a1: number, b0: number, b1: number) => Math.max(0, Math.max(a0, b0) - Math.min(a1, b1));
-  let best = -1;
-  let bestScore = Infinity;
+  const vertical = dir === 'down' || dir === 'up';
+  const cand: { i: number; along: number; across: number; edge: number }[] = [];
   boxes.forEach((b, i) => {
-    let along: number;
-    let across: number;
-    if (dir === 'down' || dir === 'up') {
-      along = dir === 'down' ? cy(b) - cy(from) : cy(from) - cy(b);
+    if (vertical) {
+      const along = dir === 'down' ? cy(b) - cy(from) : cy(from) - cy(b);
       if (along <= MENU_NAV.minStep || (dir === 'down' ? b.top <= from.top : b.bottom >= from.bottom)) return;
-      across = gap(from.left, from.right, b.left, b.right);
+      // How far the row starts beyond this control: its near edge.
+      const edge = dir === 'down' ? b.top - from.bottom : from.top - b.bottom;
+      cand.push({ i, along, across: gap(from.left, from.right, b.left, b.right), edge });
     } else {
-      along = dir === 'right' ? cx(b) - cx(from) : cx(from) - cx(b);
+      const along = dir === 'right' ? cx(b) - cx(from) : cx(from) - cx(b);
       if (along <= MENU_NAV.minStep || (dir === 'right' ? b.left <= from.left : b.right >= from.right)) return;
-      across = gap(from.top, from.bottom, b.top, b.bottom);
-    }
-    const score = along + across * MENU_NAV.acrossWeight;
-    if (score < bestScore) {
-      bestScore = score;
-      best = i;
+      cand.push({ i, along, across: gap(from.top, from.bottom, b.top, b.bottom), edge: 0 });
     }
   });
-  return best;
+  if (!cand.length) return -1;
+  let pool = cand;
+  if (vertical) {
+    const nearest = Math.min(...cand.map((c) => c.edge));
+    pool = cand.filter((c) => c.edge <= nearest + MENU_NAV.rowBand);
+  } else if (cand.some((c) => c.across === 0)) {
+    // Left and right stay on the row when the row has a control that way ("Try the voice" beside the toggle, not the
+    // voice picker below it).
+    pool = cand.filter((c) => c.across === 0);
+  }
+  let best = pool[0]!;
+  for (const c of pool) if (c.along + c.across * MENU_NAV.acrossWeight < best.along + best.across * MENU_NAV.acrossWeight) best = c;
+  return best.i;
 }
 
 function visible(el: HTMLElement): boolean {
@@ -100,7 +110,8 @@ export class MenuNav {
   /** Press the screen's Back button (Esc / B). Returns false if the screen has none. */
   back(): boolean {
     const vis = (sel: string) => [...this.root.querySelectorAll<HTMLButtonElement>(sel)].filter((b) => visible(b) && !b.disabled);
-    const btn = vis('[data-back]').at(-1) ?? vis('button[id$="-back"]').at(-1) ?? vis('button').filter((b) => b.textContent?.trim() === 'Back').at(-1);
+    // A panel opened in place (an ancestor's journey) closes before the screen goes back.
+    const btn = vis('[data-close]').at(-1) ?? vis('[data-back]').at(-1) ?? vis('button[id$="-back"]').at(-1) ?? vis('button').filter((b) => b.textContent?.trim() === 'Back').at(-1);
     if (!btn) return false;
     btn.click();
     return true;
@@ -112,16 +123,61 @@ export class MenuNav {
     const all = this.controls();
     const cur = document.activeElement as HTMLElement | null;
     const i = cur ? all.indexOf(cur) : -1;
-    if (i < 0) return this.focusDefault();
-    const others = all.filter((_, j) => j !== i);
+    // Focus on something in the screen that is not a control (a long page's heading, a panel just opened): move from it.
+    const inside = !!cur && cur !== this.root && this.root.contains(cur);
+    if (i < 0 && !inside) return this.focusDefault();
+    const others = i < 0 ? all : all.filter((_, j) => j !== i);
     const k = nearestInDirection(cur!.getBoundingClientRect(), others.map((o) => o.getBoundingClientRect()), dir);
-    const next = k >= 0 ? others[k] : all[i + (dir === 'down' || dir === 'right' ? 1 : -1)];
+    const next = k >= 0 ? others[k] : i >= 0 ? all[i + (dir === 'down' || dir === 'right' ? 1 : -1)] : undefined;
+    // A long page (How to play, Lineages): Up and Down read through it a screenful at a time rather than jumping
+    // past text to a control far off screen.
+    if ((dir === 'up' || dir === 'down') && this.scrollInstead(cur!, next ?? null, dir)) return;
     next?.focus();
+  }
+
+  /** The element that scrolls the page `el` is on: a panel with its own scroll (How to play), else #screen. */
+  private scroller(el: Element): HTMLElement {
+    for (let e: Element | null = el; e && e !== this.root; e = e.parentElement) {
+      if (!(e instanceof HTMLElement) || e.scrollHeight <= e.clientHeight + 1) continue;
+      const oy = getComputedStyle(e).overflowY;
+      if (oy === 'auto' || oy === 'scroll') return e;
+    }
+    return this.root;
+  }
+
+  /** Scrolls the page a step toward `next` if it lies well beyond the visible part; true if it did. */
+  private scrollInstead(from: Element, next: HTMLElement | null, dir: NavDir): boolean {
+    const box = this.scroller(from);
+    const view = box.getBoundingClientRect();
+    const can = dir === 'down' ? box.scrollTop + box.clientHeight < box.scrollHeight - 1 : box.scrollTop > 0;
+    if (!can) return false;
+    const step = box.clientHeight * MENU_NAV.scrollShare;
+    if (next) {
+      const r = next.getBoundingClientRect();
+      const beyond = dir === 'down' ? r.bottom - view.bottom : view.top - r.top;
+      if (beyond < step) return false;
+    }
+    box.scrollBy({ top: dir === 'down' ? step : -step });
+    return true;
   }
 
   private focusDefault(): void {
     const all = this.controls();
     const pick = all.find((e) => e.hasAttribute('autofocus')) ?? all.find((e) => e.getAttribute('aria-selected') === 'true') ?? all.find((e) => e.classList.contains('primary')) ?? all[0];
+    // A page to read from its top (How to play and Lineages mark their heading `data-focus-start`), or one whose first
+    // choice lies below the fold: start at its heading, at the top (keyboard-and-voice playtest).
+    const view = this.root.getBoundingClientRect();
+    const start = this.root.querySelector<HTMLElement>('[data-focus-start]');
+    if (start || (pick && pick.getBoundingClientRect().top > view.bottom - MENU_NAV.foldMargin)) {
+      const head = start ?? this.root.querySelector<HTMLElement>('h1, h2');
+      if (head) {
+        if (!head.hasAttribute('tabindex')) head.setAttribute('tabindex', '-1');
+        head.focus({ preventScroll: true });
+        this.root.scrollTop = 0;
+        this.scroller(head).scrollTop = 0;
+        return;
+      }
+    }
     pick?.focus();
   }
 

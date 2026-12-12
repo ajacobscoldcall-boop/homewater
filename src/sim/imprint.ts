@@ -46,7 +46,9 @@ export function learn(w: World, stage: ImprintStage, amount: number): number {
   if (add <= 0) return 0;
   w.stage.imprintGain = gained(w) + add;
   w.progress.imprint = now + add;
-  w.emitOnce('caption', `imprint.${stage}`);
+  // "Leaving is when the memory of home is thought to set" is a line for the lake outlet and the river: not for a
+  // sibling that starts at the estuary's edge (AI first-timer round 2).
+  if (!(stage === 'smolt' && w.body.pos.x >= w.p.get('smolt.estuaryStart'))) w.emitOnce('caption', `imprint.${stage}`);
   return add;
 }
 

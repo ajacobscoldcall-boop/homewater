@@ -46,7 +46,7 @@ export function buildFalls(w: World, detail: Detail): FallsParts | null {
   const half = river.riverHalf;
 
   // Boulders: the sim's rapids rocks stand up through the surface; stones line the falls.
-  const rockMat = envMaterial({ caustics: 1, roughness: 0.92, grain: { amount: 0.3, scale: 5 } });
+  const rockMat = envMaterial({ caustics: 1, roughness: 0.92, grain: { amount: 0.3, scale: 5 }, seeThrough: true, surface: 'wetrock' });
   const big = rockGeometry(23, rockLevel(detail, true), { base: 0xffffff, flat: 0.7, rough: 0.3, moss: 0.35 });
   const stones: Placement[] = [];
   const dark = () => stoneTint(rand, 0.24);
@@ -63,8 +63,14 @@ export function buildFalls(w: World, detail: Detail): FallsParts | null {
     const s2 = r.r * range(rand, 0.55, 0.75);
     stones.push({ x: r.x + Math.cos(b) * r.r * 1.05, y: f - 0.1, z: r.z + Math.sin(b) * r.r * 1.05, s: [s2 * 1.2, s2, s2], yaw: rand() * 6, colour: dark() });
   }
+  // The rapids' boulders (AI first-timer round 2: in the rapids the camera, pulled in short of them, sat inside the
+  // player's own fish): the camera may pass into them (`cameraPass`, sceneryProbe.ts), and where one stands between the
+  // camera and the fish it dithers out like the egg's big stones (`seeThrough`, kit.ts).
   const pillars = instanced(tall, rockMat, tallStones);
-  if (pillars) group.add(pillars);
+  if (pillars) {
+    pillars.userData.cameraPass = true;
+    group.add(pillars);
+  }
   // The foot of the falls: big stones fallen from the step, clear of the launch area under the low step.
   for (let i = 0; i < byDetail(14, detail); i++) {
     const z = hm + range(rand, -half + 0.4, half - 0.4);
@@ -126,7 +132,7 @@ export function buildFalls(w: World, detail: Detail): FallsParts | null {
     addLog(tb, rand, m4, span * range(rand, 0.85, 1.05), range(rand, 0.16, 0.24), bark.clone().multiplyScalar(range(rand, 0.75, 1.15)), 2);
   }
   const jam = new THREE.Group();
-  const jamMesh = new THREE.Mesh(tb.build(), envMaterial({ caustics: 0.5, roughness: 1 }));
+  const jamMesh = new THREE.Mesh(tb.build(), envMaterial({ caustics: 0.5, roughness: 1, surface: 'bark' }));
   // Pivot at the bank end, so it swings open like a gate.
   jamMesh.position.set(0, 0, -lay.chuteSide * (span / 2));
   jamMesh.frustumCulled = false;

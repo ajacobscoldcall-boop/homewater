@@ -48,6 +48,9 @@
 /* Land and sea run past the view box, so a map shorter than its width fills the frame instead of showing bars. */
 .life-map-svg { width: 100%; height: auto; display: block; overflow: visible; font-family: var(--f-body); }
 .stage-card-map .life-map-svg { max-height: 42vh; }
+/* Fresh look 2: the stage's objective, above the map, marked as the thing to do. */
+.stage-card .card-stray { border-left: 3px solid #4f8fa8; padding: 6px 12px; background: rgba(79, 143, 168, 0.12); font-size: 15px; line-height: 1.45; }
+.stage-card .card-objective { border-left: 3px solid var(--kype); padding: 6px 12px; background: rgba(143, 160, 74, 0.08); font-size: 15px; line-height: 1.45; }
 @media (max-height: 520px) { .stage-card-map .life-map-svg { max-height: 34vh; } }
 .stage-card-map .lm-stop-label { font-size: 19px; }
 .stage-card-map .lm-sub-year, .stage-card-map .lm-year { font-size: 16px; }
@@ -63,6 +66,7 @@
 .lm-river.inlet { stroke-width: 5; opacity: 0.7; }
 .lm-river.inlet.home { stroke-width: 6; opacity: 1; }
 .lm-river.other { stroke-width: 5; opacity: 0.55; }
+.lm-river.branch { stroke-width: 6; }
 .lm-falls { stroke: #eef3f1; stroke-width: 4; stroke-linecap: round; }
 .lm-rapids { fill: none; stroke: #eef3f1; stroke-width: 1.6; opacity: 0.8; }
 .lm-net { stroke: #c9bf98; stroke-width: 1.5; stroke-dasharray: 3 3; }
@@ -91,6 +95,7 @@
 .lm-part { position: relative; min-width: 64px; height: 24px; border-radius: 3px; background: rgba(195, 209, 213, 0.1); overflow: hidden; display: flex; align-items: center; padding: 0 8px; }
 .lm-part b { position: relative; font-weight: 500; white-space: nowrap; color: var(--fg); }
 .lm-fill { position: absolute; inset: 0 auto 0 0; background: rgba(217, 71, 58, 0.55); }
+.life-map.stray-in .lm-part.part-sea { background: repeating-linear-gradient(135deg, rgba(79, 143, 168, 0.28) 0 6px, rgba(79, 143, 168, 0.12) 6px 12px); }
 .lm-part.uncertain { background: repeating-linear-gradient(135deg, rgba(195, 209, 213, 0.1) 0 6px, rgba(195, 209, 213, 0.04) 6px 12px); }
 .lm-total { flex-basis: 100%; color: var(--muted); font-size: 12px; }
 

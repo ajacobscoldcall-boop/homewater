@@ -5,35 +5,25 @@
 import { endCards } from '../../render/goreConfig';
 import { yearFavours } from '../../sim/genetics';
 import { changeCaptions } from '../../sim/riverChange';
-import { advanceGeneration, offerOffspring, peekNextYear, recordLife, type LifeRecord } from '../../sim/lineage';
+import { advanceGeneration, peekNextYear, type LifeRecord } from '../../sim/lineage';
 import type { FishIdentity, YearConditions } from '../../sim/types';
 import type { World } from '../../sim/world';
 import { $, h } from '../../ui/dom';
 import { playEndSequence } from '../../ui/endSequence';
+import { seasonPassed } from '../../sim/stages/spawn/seasonPass';
 import { fitFor } from '../../ui/offspringFit';
 import { recapPanel, traitBars, type RecapStart } from '../../ui/recap';
 import { caption, sexSymbol } from '../../ui/text';
 import type { App } from '../App';
-import { lifeRecord } from '../saving';
+import type { FinishedLife } from '../lifeEnd';
 import { showNaming } from './naming';
 import { showScreen } from './screen';
 
-export async function onLifeComplete(app: App, w: World): Promise<void> {
-  app.mode = 'menu';
-  app.ending = true;
-  app.input.releaseLock();
-  app.setHudVisible(false);
-  const l = app.lineage;
-  if (!l) return;
-  // Record the life and save the offspring on offer first, so a reload during the sequence reopens the choice.
-  const rec = lifeRecord(w, app.deaths, true, app.lakeYears);
-  recordLife(l, rec);
-  app.deaths = [];
-  const kids = offerOffspring(app.params, l, w.fish);
-  app.pendingKids = kids;
-  void app.save();
+/** The post-spawn sequence, then the recap and the choice (the life already recorded by App, src/app/lifeEnd.ts). */
+export async function onLifeComplete(app: App, w: World, done: FinishedLife): Promise<void> {
+  const { rec, kids } = done;
   // Gore: the post-spawn sequence, a series of fades (skippable); the renderer shows the spent fish and its carcass.
-  await playEndSequence($('screen'), endCards(w.fish.sex, app.settings.gore), {
+  await playEndSequence($('screen'), endCards(w.fish.sex, app.settings.gore, seasonPassed(w)), {
     fast: app.debug || navigator.webdriver,
     onCard: (card) => {
       app.messages.narrate(card.id);
@@ -82,5 +72,7 @@ function chooseOffspring(app: App, kid: FishIdentity, kids: FishIdentity[], comi
       app.startLife(null);
     },
     h('div', { class: 'naming-kid' }, h('p', {}, `${sexSymbol(kid.sex)}. ${caption(fitFor(app.params, kid, coming).line) ?? ''}`), traitBars(app.params, kid)),
+    // The name on the card chosen is the one suggested (Accept keeps it; Another name or the field changes it).
+    kid.name,
   );
 }

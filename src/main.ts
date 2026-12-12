@@ -8,6 +8,7 @@ const params = new URLSearchParams(location.search);
 const GALLERY = 'gallery';
 
 if (params.has(GALLERY)) {
+  document.getElementById('screen')?.replaceChildren(); // the loading line (index.html)
   // Model gallery for review screenshots; loaded on demand, never part of normal play.
   void import('./render/gallery').then((m) => m.startGallery(canvas, params.get(GALLERY) ?? '1', params));
 } else {

@@ -9,6 +9,7 @@ import type { Params } from '../../params';
 import type { BearPreyKind } from '../../bearFeeding';
 import type { CrowdState } from './crowd';
 import { senescenceFactor, type GroundsHeat } from '../heatToll';
+import type { ReddSite, ReddSites } from './reddChoice';
 
 export type SpawnRole = 'female' | 'largeMale' | 'jack';
 
@@ -90,9 +91,34 @@ export interface SpawnState {
   heat?: GroundsHeat;
   /** Stage time of the last "why that did nothing" line (hint), so they come at most every spawn.hintGap seconds. */
   hintAt?: number;
+  /** Males that have come to her redd (spawn.matingLines), and whether the act's line was said. */
+  malesCome?: number;
+  actSaid?: boolean;
+  /** Seconds a female has held E while moving too fast (spawn.tooFastAfter). */
+  fastHeld?: number;
+  /** Seconds a male has been beside her finished redd while she is not over it (spawn.overHintAfter). */
+  mateWait?: number;
   /** Jack: seconds left in a dart toward the opening (E), and the fish it darts to (0 = the player's own female). */
   dartT?: number;
   dartTo?: number;
+  /** Female, with the redd-site choice on (reddChoice.ts): the two marked patches, and the site her redd was begun on. */
+  sites?: ReddSites;
+  site?: ReddSite;
+  /**
+   * Female, with the season pass on (seasonPass.ts): rivals she drove off after spawning, when the eggs were covered,
+   * whether the pass has been taken, and the share of rivals the guarding fish drives off while it plays out.
+   */
+  rivalsDriven?: number;
+  buriedAt?: number;
+  passed?: boolean;
+  passSkill?: number;
+  /** Female, season pass on: bear swipes meant for her that missed, and the dodge rate used while the season passes. */
+  bearsEscaped?: number;
+  passDodge?: number;
+  /** While the season passes: the rival and bear-warning decisions already made (entity id or warning key -> drive off / dodge). */
+  passCalls?: Record<string, boolean>;
+  /** While the season passes: how far toward the next rival she lets dig, and the next swipe she doesn't dodge (seasonPass.ts). */
+  passLeak?: { rival: number; bear: number };
 }
 
 export const st = (w: World) => w.stage as unknown as SpawnState;

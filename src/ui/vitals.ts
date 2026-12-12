@@ -14,15 +14,22 @@ import type { World } from '../sim/world';
 import type { ActiveThreat } from '../render/threats';
 import { threatFocus } from '../render/threats';
 import type { HudView, ThreatMarker, VitalRing } from './hudView';
-import { alevinView } from '../sim/stages/egg';
+import { h } from './dom';
+import { alevinView, type AlevinView } from '../sim/stages/egg';
+import { wrapAngle } from '../sim/vec';
+import { caption } from './text';
 import { fallsView } from '../sim/stages/falls';
 import { lakeView } from '../sim/stages/returnLake';
 import { returnWaterView } from '../sim/stages/returnWater';
-import { dryView } from '../sim/challenges/dryRun';
+import type { TrackView } from '../sim/stages/return';
+import { markerKeys, type NetPointers } from './markerLayout';
+import { DRY_GRAVEL, dryDrawLow, dryNeedDepth, dryView, isDryRiffle } from '../sim/challenges/dryRun';
 import { smoltView } from '../sim/stages/smolt';
 import { spawnState } from '../sim/stages/spawn';
-import { EDGE_SHADOW, MARKER_EDGE, VITALS } from './hudConfig';
+import { EDGE_SHADOW, MARK_WORDS, MARKER_CAP, MARKER_EDGE, NET_GAP, RETURN_HINTS, VITALS } from './hudConfig';
 
+// Where-to-go chips (AI first-timer round 2): hooked, and the egg's silt.
+import { hookChip, siltChipId } from './wayCues';
 type Project = (x: number, y: number, z: number) => { x: number; y: number; behind: boolean };
 
 export type FatLevel = 'ok' | 'low' | 'critical';
@@ -92,6 +99,23 @@ export function waterChip(w: World): string {
 }
 
 /**
+ * The lake's bird chip (AI first-timer playtest, item 5: "deep water" could not be found under a merganser). While a
+ * merganser is on the surface or diving, it says whether the fry is below the bird's reach (`fry.mergReach`, as the sim
+ * reads it), within reach where a dive would get clear, or over water too shallow to get clear at all (the weed shelf).
+ * `calm` is the reassuring one. Pure.
+ */
+export function fryBirdChip(w: World): { id: string; calm: boolean } | null {
+  if (w.stageId !== 'fry') return null;
+  if (!w.live('merganser').some((m) => m.state === 'warn' || m.state === 'dive' || m.state === 'chase')) return null;
+  const reach = w.p.get('fry.mergReach');
+  const fish = w.body.pos;
+  const depth = w.arena.surfaceY - fish.y;
+  if (depth >= reach) return { id: 'fry.cue.deep', calm: true };
+  const bed = w.arena.surfaceY - w.arena.floor(fish.x, fish.z);
+  return bed < reach + VITALS.bird.bedMargin ? { id: 'fry.cue.shallow', calm: false } : { id: 'fry.cue.dive', calm: false };
+}
+
+/**
  * "Running dry": the water level as a ring (full at full water), labelled by whether it is falling or rising,
  * plus the stranded countdown and heat stress when they matter (challenges/dryRun.ts).
  */
@@ -110,13 +134,171 @@ export function dryRings(w: World): VitalRing[] {
   return out;
 }
 
+/**
+ * Where the fish is in the dry creek, as the chip says it: a riffle, a pool or the gravel at the top. `deep` is
+ * whether its spot stays deep enough through the draw: by a pool's bank or in its shallow tail it does not, and
+ * calling that "a deep pool" told a fish about to be stranded it was safe (review 7). Pure.
+ */
+export function dryPlace(x: number, deep = true): string {
+  return isDryRiffle(x) ? 'on a riffle: get to a pool' : x >= DRY_GRAVEL ? '' : deep ? 'in a deep pool' : 'shallow here: get to deep water';
+}
+
 /** The challenge's water chip: what the pumps are doing, and the water's warmth when it matters. */
 export function dryChip(w: World): string {
   const v = dryView(w);
   if (!v) return '';
   const pumps = v.phase === 'warn' ? 'pumps starting' : v.phase === 'fall' || v.phase === 'hold' ? 'pumps drawing' : v.phase === 'recover' ? 'pumps easing' : '';
   const warm = v.temp >= w.p.get('dry.stressTemp') - VITALS.water.showBelow ? `water ${Math.round(v.temp)}°C` : '';
-  return [pumps, warm].filter(Boolean).join(' · ');
+  // Fresh look 2: from the low camera a pool and a riffle look alike, so while the pumps start or draw the chip
+  // says which the fish is in, the one thing the lines ask of it then ("wait in a deep pool").
+  const drawing = v.phase === 'warn' || v.phase === 'fall' || v.phase === 'hold';
+  const b = w.body.pos;
+  const deep = drawing && (dryDrawLow(w) ?? v.level) - w.arena.floor(b.x, b.z) >= dryNeedDepth(w) + VITALS.dry.deepMargin;
+  const where = drawing ? dryPlace(b.x, deep) : '';
+  return [pumps, where, warm].filter(Boolean).join(' · ');
+}
+
+/** The flow cue beside the yolk ring (egg stage, every life): '' none, 'into' facing into the shifting flow, 'turn' facing away. */
+export type FlowCue = '' | 'into' | 'turn';
+
+/**
+ * Which way to steer to face upstream: -1 left, 1 right, 0 either (the flow is right behind the alevin) or none.
+ * AI first-timer playtest: "turn into the flow" never said which way, and in the flood one wrong guess was fatal.
+ */
+export type FlowSide = -1 | 0 | 1;
+
+/** The caption IDs the cue shows (captions.json); a Field guide step that already says it covers them (tutorial.ts). */
+export const FLOW_CUE_IDS = { into: 'egg.cue.into', turn: 'egg.cue.turn', left: 'egg.cue.left', right: 'egg.cue.right' } as const;
+
+/** The caption the cue shows: "turn left (A)" / "turn right (D)", or "turn into the flow" when either way serves. */
+export function flowCueId(cue: FlowCue, side: FlowSide): string {
+  if (cue === '') return '';
+  if (cue === 'into') return FLOW_CUE_IDS.into;
+  return side < 0 ? FLOW_CUE_IDS.left : side > 0 ? FLOW_CUE_IDS.right : FLOW_CUE_IDS.turn;
+}
+
+/**
+ * Which way to steer from a signed error (rad, upstream minus heading; positive turns with steer right, as
+ * input.ts makes D raise the yaw). Within `round` of straight behind, either way is as good: 0. Pure.
+ */
+export function steerSide(err: number, round: number = VITALS.flow.round): FlowSide {
+  const e = wrapAngle(err);
+  if (Math.abs(e) > Math.PI - round || e === 0) return 0;
+  return e > 0 ? 1 : -1;
+}
+
+/** What the flow cue reads, from the alevin's view (the sim's own tolerances: alevin.alignTolerance, floodTolerance). */
+export interface FlowRead {
+  hatched: boolean;
+  /** A surge warning, a surge, or the flood coming or running: facing matters now. */
+  shifting: boolean;
+  /** Another event is under way in quiet water (the pocket, the sculpin, the silt): turning to the flow is not the point. */
+  busy: boolean;
+  /** The yolk is spent: the alevin should swim up, not face the flow. */
+  ready: boolean;
+  /** How far (rad) the alevin faces from upstream, and the tolerance it is held to right now. */
+  misalign: number;
+  tol: number;
+  /** Signed: upstream minus heading (rad); positive means steer right. Absent reads as no side known. */
+  err?: number;
+}
+
+export function flowRead(a: AlevinView, yaw: number, alignTol: number, floodTol: number): FlowRead {
+  const upstream = wrapAngle(a.currentAngle + Math.PI);
+  const flooding = a.flood === 'flood';
+  return {
+    hatched: a.phase === 'alevin',
+    shifting: a.warning || a.pulse || a.flood === 'warning' || flooding,
+    busy: a.threat === 'pocket' || a.threat === 'sculpin' || a.threat === 'silt',
+    ready: a.ready,
+    misalign: Math.abs(wrapAngle(yaw - upstream)),
+    tol: flooding ? floodTol : alignTol,
+    err: wrapAngle(upstream - yaw),
+  };
+}
+
+/**
+ * The flow cue over time (pure): "turn into the flow" while the alevin faces away (in quiet water only when nothing
+ * else is going on and the yolk isn't spent), "into the flow" while the flow shifts and it faces right, and for a
+ * moment after; held at the tolerance's edge so it doesn't flicker.
+ */
+export class FlowCueWatch {
+  cue: FlowCue = '';
+  /** While the cue says turn: which way. It holds while the alevin turns through "straight behind" (no flicker). */
+  side: FlowSide = 0;
+  private linger = 0;
+
+  reset(): void {
+    this.cue = '';
+    this.side = 0;
+    this.linger = 0;
+  }
+
+  /** The caption the cue shows now ('' for none). */
+  get id(): string {
+    return flowCueId(this.cue, this.side);
+  }
+
+  step(r: FlowRead, dt: number): FlowCue {
+    // Once the yolk is spent the alevin should swim up, whatever the flow does (AI first-timer round 2b: "Now swim
+    // straight up" in the guide beside "turn right (D)" in the chip).
+    if (!r.hatched || r.ready) {
+      this.reset();
+      return this.cue;
+    }
+    const away = r.misalign > (this.cue === 'turn' ? r.tol * VITALS.flow.backShare : r.tol);
+    const matters = r.shifting || !(r.busy || r.ready);
+    if (away && matters) {
+      // The side: kept while the error sits near straight behind, changed when it is clearly on the other side
+      // (the flow swung across); a fresh "turn" takes the side the error is on.
+      const side = steerSide(r.err ?? 0);
+      if (this.cue !== 'turn' || side !== 0) this.side = side;
+      this.cue = 'turn';
+      this.linger = VITALS.flow.linger;
+    } else if (r.shifting) {
+      this.cue = 'into';
+      this.side = 0;
+      this.linger = VITALS.flow.linger;
+    } else if (this.cue !== '' && (this.linger -= dt) > 0) {
+      this.cue = 'into';
+      this.side = 0;
+    } else {
+      this.cue = '';
+      this.side = 0;
+    }
+    return this.cue;
+  }
+}
+
+/** How the HUD is shown this frame, besides the world: Documentary view, and what the Field guide box says. */
+export interface VitalsShow {
+  documentary: boolean;
+  /** True if the Field guide step on screen already says this caption (its `covers`). */
+  guideSays?: (id: string) => boolean;
+  /** World to screen (0..1), for the egg's flow arrow; without it no arrow is drawn. */
+  project?: Project;
+}
+
+/**
+ * The egg's flow arrow (screen space, pure): from the alevin's place on screen, `VITALS.flow.arrow.away` px out
+ * toward upstream as it looks from the camera, pointing that way. Null when upstream points almost straight
+ * along the line of sight (no direction to show) or the alevin is behind the camera.
+ */
+export function flowArrow(
+  at: { x: number; y: number; z: number },
+  upstream: number,
+  project: Project,
+  view: { w: number; h: number } = { w: typeof window === 'undefined' ? 1280 : window.innerWidth, h: typeof window === 'undefined' ? 720 : window.innerHeight },
+): { x: number; y: number; angle: number } | null {
+  const A = VITALS.flow.arrow;
+  const p0 = project(at.x, at.y, at.z);
+  const p1 = project(at.x + Math.cos(upstream) * A.probe, at.y, at.z + Math.sin(upstream) * A.probe);
+  if (p0.behind || p1.behind) return null;
+  const dx = (p1.x - p0.x) * view.w;
+  const dy = (p1.y - p0.y) * view.h;
+  const len = Math.hypot(dx, dy);
+  if (len < A.minPx) return null;
+  return { x: p0.x + (dx / len) * (A.away / view.w), y: p0.y + (dy / len) * (A.away / view.h), angle: Math.atan2(dy, dx) };
 }
 
 export class Vitals {
@@ -125,14 +307,18 @@ export class Vitals {
   private o2Shown = false;
   private leapLast: number | null = null;
   private leapAge = 0;
+  private flow = new FlowCueWatch();
+  /** The flow cue's caption while it says turn ('' otherwise), for the spoken direction (screens/play.ts). */
+  flowTurnId = '';
 
-  update(hud: HudView, w: World, dt: number, playing: boolean): void {
+  update(hud: HudView, w: World, dt: number, playing: boolean, show: VitalsShow = { documentary: false }): void {
     const key = `${w.fish.id}|${w.stageIndex}`;
     if (key !== this.stageKey) {
       this.stageKey = key;
       this.fat.reset();
       this.o2Shown = false;
       this.leapLast = null;
+      this.flow.reset();
     }
     const rings: VitalRing[] = [];
     const alevin = alevinView(w);
@@ -175,14 +361,42 @@ export class Vitals {
     const s = spawnState(w);
     if (s) rings.push({ name: 'strength', value: s.vigour, level: energyLevel(s.vigour) });
     hud.rings('hud-vitals', rings);
-    const chip = waterChip(w);
+    // Beside the yolk ring: whether the alevin faces into the flow, in every life (off in Documentary view, and while
+    // the Field guide's step on screen says it already).
+    const cue = alevin && playing ? this.flow.step(flowRead(alevin, w.body.yaw, w.p.get('alevin.alignTolerance'), w.p.get('alevin.floodTolerance')), dt) : '';
+    const id = this.flow.id;
+    this.flowTurnId = cue === 'turn' && !show.documentary ? id : '';
+    let flowText = id && !show.documentary && !show.guideSays?.(id) ? (caption(id) ?? '') : '';
+    let flowClass: string = cue;
+    // In the silt, with no flow cue up: whether the alevin lies in still water and which way the open gap is
+    // (AI first-timer round 2: the gap's stream could not be found; wayCues.ts).
+    if (!flowText && playing && !show.documentary) {
+      const silt = siltChipId(w);
+      if (silt) {
+        flowText = caption(silt) ?? '';
+        flowClass = silt === 'egg.cue.stream' ? 'into' : 'turn';
+      }
+    }
+    hud.children('hud-flow', `${flowClass}|${flowText}`, () => (flowText ? [h('span', { class: `flow-${flowClass}` }, flowText)] : []));
+    hud.hidden('hud-flow', flowText === '');
+    // The flow arrow beside the alevin: which way upstream is on screen, whenever the cue is up (guide or not), so the
+    // picture says it too (AI first-timer: the flood was a coin toss). Off in Documentary view.
+    const arrow = alevin && cue && show.project && !show.documentary ? flowArrow(w.body.pos, alevin.currentAngle + Math.PI, show.project) : null;
+    hud.flowArrow('flow-arrow', arrow ? { ...arrow, turn: cue === 'turn' } : null);
+    // In the lake, while a merganser is about: whether the fry is deep enough (off in Documentary view).
+    const bird = playing && !show.documentary ? fryBirdChip(w) : null;
+    // Hooked: how many more bursts tear the hook free (AI first-timer round 2: the HOOKED ring said nothing to do).
+    const hook = playing ? hookChip(w) : null;
+    const chip = hook ? (caption(hook.id, hook.vars) ?? '') : bird ? (caption(bird.id) ?? '') : waterChip(w);
     hud.text('hud-water', chip);
+    hud.toggle('hud-water', 'calm', !hook && !!bird?.calm);
+    hud.toggle('hud-water', 'hooked', !!hook);
     hud.hidden('hud-water', chip === '');
   }
 }
 
 /** Screen position of a world point, clamped to the edge (with an arrow) when off screen. */
-function place(project: Project, px: number, py: number, pz: number): { x: number; y: number; off: boolean; angle: number } {
+function place(project: Project, px: number, py: number, pz: number): { x: number; y: number; off: boolean; angle: number; behind: boolean } {
   return placeOnScreen(project(px, py, pz));
 }
 
@@ -190,7 +404,7 @@ function place(project: Project, px: number, py: number, pz: number): { x: numbe
  * A projected point's marker position: on the point if on screen, else pinned to a box inside the edge
  * (`MARKER_EDGE`: clear of the captions and key hints at the bottom), pointing at it.
  */
-export function placeOnScreen(s: { x: number; y: number; behind: boolean }): { x: number; y: number; off: boolean; angle: number } {
+export function placeOnScreen(s: { x: number; y: number; behind: boolean }): { x: number; y: number; off: boolean; angle: number; behind: boolean } {
   let x = s.x;
   let y = s.y;
   if (s.behind) {
@@ -206,12 +420,127 @@ export function placeOnScreen(s: { x: number; y: number; behind: boolean }): { x
     x = 0.5 + dx * k;
     y = 0.5 + dy * k;
   }
-  return { x, y, off, angle: Math.atan2(dy, dx) };
+  return { x, y, off, angle: Math.atan2(dy, dx), behind: s.behind };
+}
+
+/**
+ * Markers for things behind the camera say so (bug hunt 8, the AI playtest's "behind you" arrow): such a marker is
+ * pinned to an edge, mostly the bottom, and its arrow pointing down was read as "below". Its label gains " · behind"
+ * (a bare arrow gets "behind"), as read-aloud's "behind you" says (directionVoice.ts whereOnScreen). Pure; returns
+ * the same list.
+ */
+export function behindLabels<T extends { label: string; behind?: boolean }>(ms: T[]): T[] {
+  for (const m of ms) if (m.behind && !/\bbehind$/.test(m.label)) m.label = m.label ? `${m.label} · behind` : 'behind';
+  return ms;
+}
+
+/**
+ * Turn words on marks (AI Wild playtest 2b: the chase camera turns with the fish, so steering at an edge arrow only
+ * moves it to another edge; most of that player's lake deaths came of it). An arrow at the screen's edge gains the
+ * way to turn in the player's keys, as the egg's flow chip does: "turn left (A)" on a place to go (an opening, food,
+ * the track's pull), "on your left" on a hunter. The side is held while the arrow is near the middle of the top or
+ * bottom edge (`MARK_WORDS.hold`), so it doesn't flip as the fish turns. A place to go well above or below the fish
+ * (`MARK_WORDS.vertical` u) also says "rise (Space)" or "dive (C)", on screen or not: from below, the camera looks up
+ * and "lower on screen" is not "deeper". Not in Documentary view (no marks there).
+ */
+export class MarkWords {
+  private sides = new Map<string, number>();
+
+  apply<T extends ThreatMarker>(ms: T[]): T[] {
+    const keys = markerKeys(ms.map((m) => ({ label: `${m.kind ?? (m.opening ? 'opening' : m.pull ? 'pull' : 'threat')}:${m.label}` })));
+    const seen = new Set<string>();
+    ms.forEach((m, i) => {
+      const goal = !!m.opening || m.kind === 'food' || !!m.pull;
+      const words: string[] = [];
+      const key = keys[i]!;
+      if (m.off) {
+        seen.add(key);
+        const dx = m.x - 0.5;
+        const prev = this.sides.get(key);
+        let side = dx < 0 ? -1 : 1;
+        if (prev !== undefined && side !== prev && Math.abs(dx) < MARK_WORDS.hold) side = prev;
+        this.sides.set(key, side);
+        const id = goal ? (side < 0 ? 'hud.mark.turnLeft' : 'hud.mark.turnRight') : side < 0 ? 'hud.mark.onLeft' : 'hud.mark.onRight';
+        words.push(caption(id) ?? '');
+      }
+      if (goal && m.dy !== undefined && Math.abs(m.dy) >= MARK_WORDS.vertical) words.push(caption(m.dy < 0 ? 'hud.mark.dive' : 'hud.mark.rise') ?? '');
+      const w = words.filter(Boolean);
+      if (w.length) m.label = [m.label, ...w].filter(Boolean).join(' · ');
+    });
+    for (const k of [...this.sides.keys()]) if (!seen.has(k)) this.sides.delete(k);
+    return ms;
+  }
 }
 
 /** The default view's markers: a labelled ring on each threat, an arrow at the edge for ones off screen. */
-export function threatMarkers(list: readonly ActiveThreat[], project: Project): ThreatMarker[] {
-  return spreadEdgeMarkers(list.slice(0, 8).map((t) => ({ ...place(project, t.marker.x, t.marker.y, t.marker.z), label: t.label, hot: t.hot, opening: t.opening })));
+export function threatMarkers(list: readonly ActiveThreat[], project: Project, fish?: { x: number; y: number; z: number }, guideBox: ScreenBox | null = null): ThreatMarker[] {
+  return clearOfBox(spreadEdgeMarkers(capMarkers(list, fish).slice(0, 8).map((t) => ({ ...place(project, t.marker.x, t.marker.y, t.marker.z), label: t.label, hot: t.hot, opening: t.opening, ...(t.left !== undefined ? { left: t.left } : {}), ...(fish ? { dy: t.marker.y - fish.y } : {}) }))), guideBox);
+}
+
+/** A box on screen (shares of the width and height), e.g. the Field guide's. */
+export interface ScreenBox {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/**
+ * Markers that would sit on the Field guide box move to just below it, at the same x (AI first-timer playtest: a
+ * merganser's red marker was drawn over the guide's words). `pad` is the share of the screen kept clear round the
+ * box. Pure; markers outside the box are untouched.
+ */
+export function clearOfBox<T extends { x: number; y: number }>(ms: T[], box: ScreenBox | null, pad: number = MARKER_EDGE.guidePad): T[] {
+  if (!box) return ms;
+  for (const m of ms) {
+    if (m.x > box.x0 - pad && m.x < box.x1 + pad && m.y > box.y0 - pad && m.y < box.y1 + pad) m.y = box.y1 + pad;
+  }
+  return ms;
+}
+
+/**
+ * Markers that would sit on the Field guide's box (screen fractions; AI first-timer playtest: a red marker drew over
+ * the guide's text) are moved just past it: down below it on the left edge, else along to its right. Pure.
+ */
+export function clearOfGuide<T extends { x: number; y: number }>(ms: T[], box: { left: number; top: number; right: number; bottom: number } | null): T[] {
+  if (!box) return ms;
+  const pad = MARKER_EDGE.gap / 2;
+  for (const m of ms) {
+    if (m.x < box.left - pad || m.x > box.right + pad || m.y < box.top - pad || m.y > box.bottom + pad) continue;
+    // Nearer the box's bottom than its right side: go below; else to its right.
+    if (box.bottom + pad - m.y < box.right + pad - m.x) m.y = box.bottom + pad * 1.5;
+    else m.x = box.right + pad * 1.5;
+  }
+  return ms;
+}
+
+/**
+ * Markers that would sit under the caption box (bottom right; keyboard-and-voice playtest: with the largest caption
+ * size the box hid food and a Dolly Varden's marker sat on its words) move to just above it, at the same x. Pure.
+ */
+export function clearOfCaptions<T extends { x: number; y: number }>(ms: T[], box: { left: number; top: number; right: number; bottom: number } | null): T[] {
+  if (!box) return ms;
+  const pad = MARKER_EDGE.gap / 2;
+  for (const m of ms) {
+    if (m.x < box.left - pad || m.x > box.right + pad || m.y < box.top - pad || m.y > box.bottom + pad) continue;
+    m.y = Math.max(pad, box.top - pad * 1.5);
+  }
+  return ms;
+}
+
+/**
+ * Of the labels in `MARKER_CAP`, only the nearest few to the fish keep a marker (fresh look 2: a crowd of "RIVAL"
+ * markers on the spawning bed); a hot one is always kept. The list's order is otherwise unchanged. Pure.
+ */
+export function capMarkers(list: readonly ActiveThreat[], fish?: { x: number; y: number; z: number }): ActiveThreat[] {
+  if (!fish) return [...list];
+  const keep = new Set<ActiveThreat>();
+  for (const [label, max] of Object.entries(MARKER_CAP)) {
+    const same = list.filter((t) => t.label === label && !t.hot);
+    same.sort((a, b) => Math.hypot(a.at.x - fish.x, a.at.y - fish.y, a.at.z - fish.z) - Math.hypot(b.at.x - fish.x, b.at.y - fish.y, b.at.z - fish.z));
+    for (const t of same.slice(0, max)) keep.add(t);
+  }
+  return list.filter((t) => t.hot || !(t.label in MARKER_CAP) || keep.has(t));
 }
 
 /**
@@ -243,6 +572,44 @@ export function spreadEdgeMarkers<T extends { x: number; y: number; off: boolean
     placed.push(m);
   }
   return ms;
+}
+
+/**
+ * The return's coast (AI first-timer fixes). The magnetic track's pull: while the fish has lost the track, a soft
+ * blue ring on the track ahead (or an arrow at the edge toward it); while it still senses the track but the track
+ * ahead is out of view, the arrow. The nets (AI phone playtest): a steady green "gap" ring on the gap to swim for in
+ * the next line (an arrow at the edge while it is out of view), and a hot "net" ring only where the fish is about to
+ * meet mesh (markerLayout.ts NetGapPointer chooses both). Pure, given a projection; the track reads the sim's
+ * `trackView` (return.ts). Not shown in Documentary view (see `trackEdgeCue`).
+ */
+export function returnMarkers(track: TrackView | null, net: NetPointers | null, project: Project): ThreatMarker[] {
+  const out: ThreatMarker[] = [];
+  if (net?.mesh) out.push({ ...place(project, net.mesh.x, net.mesh.y, net.mesh.z), label: 'net', hot: true });
+  // The track's pull at the same spot as the gap ring (both leading to the same gap): the gap ring says it.
+  const same = !!net?.gap && !!track && Math.hypot(track.pull.x - net.gap.x, track.pull.z - net.gap.z) < 1.5;
+  if (track && !same) {
+    const p = place(project, track.pull.x, track.pull.y, track.pull.z);
+    if (track.lost || p.off) out.push({ ...p, label: 'track', hot: false, pull: true });
+  }
+  // By way of open water first (markerLayout.ts routeToGap): the ring says so, not to look for the gap there.
+  if (net?.gap) out.push({ ...place(project, net.gap.x, net.gap.y, net.gap.z), label: net.gapVia ? 'to gap' : 'gap', hot: false, opening: true });
+  // The next line's gap close behind, faint, and only while it is on screen and not right behind the gap ring (crowded
+  // nets): where to go once through. Lined up behind the first, it says nothing the gap ring doesn't.
+  if (net?.next) {
+    const p = place(project, net.next.x, net.next.y, net.next.z);
+    const g = net.gap ? place(project, net.gap.x, net.gap.y, net.gap.z) : null;
+    const behindRing = !!g && !g.off && Math.abs(p.x - g.x) < NET_GAP.nextApart && Math.abs(p.y - g.y) < NET_GAP.nextApart * 2;
+    if (!p.off && !behindRing) out.push({ ...p, label: 'next gap', hot: false, opening: true, kind: 'next' });
+  }
+  return out;
+}
+
+/** Documentary view: a soft blue light at the screen edge toward the track while the track ahead is out of view. */
+export function trackEdgeCue(track: TrackView | null, project: Project): { angle: number; strength: number } | null {
+  if (!track) return null;
+  const p = place(project, track.pull.x, track.pull.y, track.pull.z);
+  if (!p.off) return null;
+  return { angle: p.angle, strength: track.lost ? RETURN_HINTS.edgeLost : RETURN_HINTS.edgeSensed };
 }
 
 /** Documentary view: a soft shadow at the screen edge toward the most pressing threat, only while it is off screen. */

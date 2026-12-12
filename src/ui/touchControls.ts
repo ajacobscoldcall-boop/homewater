@@ -29,7 +29,7 @@ export class TouchControls {
   /** The stage the Act button was last set for; undefined until the first frame, so a first frame with no stage
    * (a challenge played straight from the title) still hides Act (Running dry bug hunt). */
   private stage: StageId | null | undefined = undefined;
-  private drawn = { knob: '', base: '', held: '', details: false };
+  private drawn = { knob: '', base: '', held: '', details: false, pass: true };
 
   constructor(private readonly input: Input, parent: HTMLElement) {
     this.knob = h('div', { class: 't-knob' });
@@ -44,7 +44,7 @@ export class TouchControls {
       'div',
       { id: 'touch', hidden: true },
       this.zone,
-      h('div', { class: 't-right' }, ...(['rise', 'dive', 'act', 'burst'] as const).map(btn)),
+      h('div', { class: 't-right' }, ...(['rise', 'dive', 'act', 'pass', 'burst'] as const).map(btn)),
       h('div', { class: 't-top' }, btn('details'), btn('pause')),
     );
     for (const b of TOUCH_BUTTONS) this.listen(this.buttons.get(b)!, b);
@@ -91,9 +91,10 @@ export class TouchControls {
 
   /**
    * Each frame: shown while a stage is played with touch on. Hiding lets go of every finger.
-   * `details` lights the Details button while the detailed HUD is open.
+   * `details` lights the Details button while the detailed HUD is open. `pass` shows the Pass button beside Act
+   * while "Let the season pass" is offered (a female guarding covered eggs; src/sim/stages/spawn/seasonPass.ts).
    */
-  frame(visible: boolean, stage: StageId | null, details: boolean): void {
+  frame(visible: boolean, stage: StageId | null, details: boolean, pass = false): void {
     if (visible !== this.shown) {
       this.shown = visible;
       this.root.hidden = !visible;
@@ -103,6 +104,10 @@ export class TouchControls {
     if (stage !== this.stage) {
       this.stage = stage;
       this.button('act').hidden = !stage || !ACT_STAGES.includes(stage);
+    }
+    if (pass !== this.drawn.pass) {
+      this.drawn.pass = pass;
+      this.button('pass').hidden = !pass;
     }
     if (details !== this.drawn.details) {
       this.drawn.details = details;

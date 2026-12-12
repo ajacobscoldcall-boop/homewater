@@ -22,7 +22,7 @@ describe('save migrations', () => {
     const { riverMode: _mode, ...old } = lineage();
     const v7 = { schemaVersion: 7, savedAt: '', game: 'homewater', lineage: old, life: null, pendingOffspring: null, archive: [{ ...old, id: 'Lold' }] };
     const s = migrate(JSON.parse(JSON.stringify(v7)));
-    expect(s.schemaVersion).toBe(8);
+    expect(s.schemaVersion).toBe(SCHEMA_VERSION);
     expect(s.lineage.riverMode).toBe('healthy');
     expect(s.archive[0]!.riverMode).toBe('healthy');
     expect(s.lineage.conditions).toEqual(old.conditions);

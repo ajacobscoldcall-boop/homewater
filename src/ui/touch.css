@@ -25,6 +25,8 @@
 #touch .t-dive { right: 132px; bottom: 18px; width: 64px; height: 64px; }
 #touch .t-act { right: 38px; bottom: 136px; width: 64px; height: 64px; border-color: rgba(143, 160, 74, 0.6); }
 #touch .t-act.down { background: rgba(143, 160, 74, 0.45); }
+#touch .t-pass { right: 120px; bottom: 164px; width: 56px; height: 56px; font-size: 12px; border-color: rgba(120, 170, 220, 0.65); }
+#touch .t-pass.down { background: rgba(120, 170, 220, 0.45); }
 #touch .t-top { position: absolute; top: 8px; right: 8px; pointer-events: none; }
 #touch .t-top .t-btn { position: relative; display: inline-grid; width: 48px; height: 48px; margin-left: 8px; font: 600 15px var(--f-mono); }
 #touch .t-details { font-style: italic; font-family: var(--f-display) !important; font-size: 20px !important; }
@@ -35,6 +37,8 @@
 :root[data-touch='on'] #hud-bars { bottom: auto; top: 112px; }
 :root[data-touch='on'] #guide { top: 112px; width: min(340px, 40%); }
 :root[data-touch='on'] #hud-hint { display: none; }
+/* The flow cue beside the yolk ring, a little larger for a thumb's-length view of a phone. */
+:root[data-touch='on'] #hud-flow { font-size: 13px; padding: 3px 10px; background: rgba(4, 12, 16, 0.45); }
 :root[data-touch='on'] #hud-captions { right: auto; left: 50%; transform: translateX(-50%); bottom: 14px; width: min(calc(440px * var(--caption-scale, 1)), calc(100% - 480px)); min-width: 260px; }
 :root[data-touch='on'] #journal-chip .chip-key { display: none; }
 /* Under the Details and Pause buttons, clear of the rings row (Running dry bug hunt: with four rings and the pumps
@@ -49,8 +53,25 @@ body.paused #journal-chip { visibility: hidden; }
   :root[data-touch='on'] #hud-top { top: 8px; }
   :root[data-touch='on'] #hud-vitals-wrap { top: 46px; }
   :root[data-touch='on'] #hud-bars, :root[data-touch='on'] #guide { top: 96px; }
-  :root[data-touch='on'] #guide { width: min(400px, 46%); padding: 6px 10px 8px; gap: 4px; }
+  /* The guide box keeps left of the fish in the middle and above the stick (AI phone playtest: it covered the alevin
+     and the fry, and a long step reached the stick's ring): narrower, and a step shows its first lines with "more". */
+  :root[data-touch='on'] #guide { width: min(330px, 38%); padding: 6px 10px 8px; gap: 4px; }
   :root[data-touch='on'] #guide p { font-size: 13px; line-height: 1.35; }
+  :root[data-touch='on'] #guide .guide-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  :root[data-touch='on'] #guide:has(.guide-progress) .guide-text { -webkit-line-clamp: 2; line-clamp: 2; }
+  :root[data-touch='on'] #guide.open .guide-text { display: block; -webkit-line-clamp: unset; line-clamp: none; }
+  :root[data-touch='on'] #guide .guide-head .guide-name { display: none; }
+  :root[data-touch='on'] #guide .guide-head { gap: 6px; }
+  /* The ocean map in a time skip: top right, left of Details and Pause, above Act, Rise and Burst (it opened under
+     them); the name line steps aside for it and the journal chip takes its place. */
+  :root[data-touch='on'] #hud-oceanmap, :root[data-touch='on'] #hud:has(#guide:not([hidden])) #hud-oceanmap { left: auto; right: 124px; top: 8px; width: min(230px, 30vw); padding: 6px 8px 5px; }
+  :root[data-touch='on'] #hud-oceanmap .om-title { margin-top: 3px; font-size: 12px; }
+  :root[data-touch='on'] #hud-oceanmap .om-sub { font-size: 11px; }
+  :root[data-touch='on'] #app:has(#hud-oceanmap:not([hidden])) #hud-who { visibility: hidden; }
+  :root[data-touch='on'] #app:has(#hud-oceanmap:not([hidden])) #journal-chip { top: 8px; left: 16px; right: auto; transform: none; }
+  /* Captions between the stick and the buttons, as wide as that gap allows, so a Large caption takes fewer lines and
+     stays under the fish (AI phone playtest). */
+  :root[data-touch='on'] #hud-captions { width: min(calc(440px * var(--caption-scale, 1)), calc(100% - 400px)); }
   :root[data-touch='on'] #guide .touchcap { width: 30px; height: 30px; font-size: 9px; }
   :root[data-touch='on'] #guide .touchstick svg { width: 28px; height: 28px; }
   /* Short touch screens: the guide's picture of the controls covered the stick; the step's words name the touch controls. */
@@ -79,3 +100,9 @@ body.paused #journal-chip { visibility: hidden; }
 .touchstick .s-arrow { fill: var(--muted); }
 .touchstick.lit .s-base { stroke: var(--kype); }
 .touchstick.lit .s-knob, .touchstick.lit .s-arrow { fill: var(--fg); }
+
+/* The objective shown by itself at a stage's start (screens/play.ts) is left out on a short touch screen, where the
+   top is taken by the rings, Details and Pause and the journal chip; H (i) still shows it. */
+@media (max-height: 500px) {
+  :root[data-touch='on'] #hud-objective.auto { display: none; }
+}

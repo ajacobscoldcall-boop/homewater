@@ -7,10 +7,11 @@ import paramFile from '../data/params.json';
 import type { Lineage } from '../sim/lineage';
 import { Params, type Difficulty, type ParamFile } from '../sim/params';
 import { populationFromConditions, yearFromPopulation } from '../sim/population';
+import type { Warmth } from '../sim/stages/oceanRoute';
 import type { FishIdentity, YearConditions } from '../sim/types';
 import type { Checkpoint } from '../sim/world';
 
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 10;
 
 export interface LifeSave {
   checkpoint: Checkpoint;
@@ -22,6 +23,8 @@ export interface LifeSave {
   deaths: Lineage['records'][number]['deaths'];
   /** Years in the nursery lake once the fish has left it (1 or 2), for the life route map; null before then or when not known (schema 6). */
   lakeYears?: number | null;
+  /** Ocean warmth rolled for each sea year once the life reached the sea, so a reload in the ocean keeps it; null before then or when not known (schema 9). */
+  seaWarmth?: Warmth[] | null;
 }
 
 export interface SaveFile {
@@ -78,7 +81,29 @@ const migrations: Record<number, Migration> = {
     const archive = Array.isArray(old.archive) ? (old.archive as Record<string, unknown>[]).map(upgradeLineage8) : [];
     return { ...old, lineage, archive };
   },
+  // 8 -> 9: the life in progress keeps the ocean warmth rolled for each sea year (a reload at an ocean checkpoint
+  // keeps it). A life saved before then doesn't know it (null): if it reloads in the ocean, the years are rolled as
+  // they always were, so warm and cool years keep their odds rather than all reading typical.
+  8: (old) => {
+    const life = old.life && typeof old.life === 'object' ? { seaWarmth: null, ...(old.life as Record<string, unknown>) } : old.life;
+    return { ...old, life };
+  },
+  // 9 -> 10: a line may be founded by a stray adult in from the sea (Wild, lineage.strayAdult.wild), whose first life
+  // starts at the return; lineages say so (`strayAdult`) and life records say where each life began (`joined`). Every
+  // line and life saved before then began as an egg, stray founders included, so their maps and trees stay as drawn.
+  // An extinct line waiting on the stray offer needs nothing: its stray is founded from it afresh.
+  9: (old) => {
+    const lineage = old.lineage ? upgradeLineage10(old.lineage as Record<string, unknown>) : old.lineage;
+    const archive = Array.isArray(old.archive) ? (old.archive as Record<string, unknown>[]).map(upgradeLineage10) : [];
+    return { ...old, lineage, archive };
+  },
 };
+
+/** Schema 10 lineage: not founded by a stray adult, and every recorded life began as an egg. */
+function upgradeLineage10(l: Record<string, unknown>): Record<string, unknown> {
+  const records = Array.isArray(l.records) ? (l.records as Record<string, unknown>[]).map((r) => ({ joined: 'egg', ...r })) : l.records;
+  return { strayAdult: false, ...l, records };
+}
 
 /** Schema 8 lineage: a river mode, healthy for every line founded before the mode existed. */
 function upgradeLineage8(l: Record<string, unknown>): Record<string, unknown> {
@@ -244,14 +269,6 @@ function setLsFlag(key: string, on: boolean): void {
     else localStorage.removeItem(key);
   } catch {
     // storage unavailable
-  }
-}
-
-export async function requestPersistence(): Promise<void> {
-  try {
-    await navigator.storage?.persist?.();
-  } catch {
-    // Not available; saves still work, but the browser may clear them.
   }
 }
 

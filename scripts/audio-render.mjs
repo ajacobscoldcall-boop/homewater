@@ -82,10 +82,10 @@ for (const c of chosen) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${c.name}.wav`), wav(r.pcm, r.sampleRate));
   if (specDir) writeFileSync(join(specDir, `${c.name}.png`), Buffer.from(r.spectrogram.split(',')[1], 'base64'));
-  rows.push({ ...c, peak: r.peak, rms: r.rms, voices: r.peakVoices, persistent: r.persistent });
+  rows.push({ ...c, peak: r.peak, rms: r.rms, loud: r.loud, voices: r.peakVoices, persistent: r.persistent });
   if (r.peak >= 0.999) problems.push(`${c.name} clips (peak ${db(r.peak)} dBFS)`);
   if (r.rms < 1e-4) problems.push(`${c.name} is silent`);
-  console.log(`${c.name.padEnd(34)} peak ${db(r.peak).padStart(6)} dBFS  rms ${db(r.rms).padStart(6)} dBFS  voices ${String(r.peakVoices).padStart(2)}  (${Date.now() - t0} ms)`);
+  console.log(`${c.name.padEnd(34)} peak ${db(r.peak).padStart(6)} dBFS  rms ${db(r.rms).padStart(6)} dBFS  loudest 50 ms ${db(r.loud).padStart(6)} dBFS  voices ${String(r.peakVoices).padStart(2)}  (${Date.now() - t0} ms)`);
 }
 await browser.close();
 
@@ -101,12 +101,12 @@ if (!only.length) {
     '',
     'Clips of the game\'s procedural sound, rendered offline by `npm run audio:render` (scripts/audio-render.mjs) from the same code the game plays. They are 16 kHz mono WAV files (the game\'s sound sits well under 8 kHz): open one in any audio player. Headphones help with the quiet ones. Each clip uses a fixed random seed, so re-rendering after a change gives a fair before and after.',
     '',
-    'Levels are after the game\'s limiter at the default volume (70%). The script fails if a clip reaches 0 dBFS (clipping) or is silent.',
+    'Levels are after the game\'s limiter at the default volume (70%). RMS is over the whole clip; "Loudest 50 ms" is the loudest short stretch, which is how a short cue is heard. The script fails if a clip reaches 0 dBFS (clipping) or is silent.',
     '',
   ];
   for (const [g, title] of groups) {
-    lines.push(`## ${title}`, '', '| Clip | Length | Listen for | Peak | RMS |', '|---|---|---|---|---|');
-    for (const r of rows.filter((x) => x.group === g)) lines.push(`| [${r.name}](${g}/${r.name}.wav) | ${r.seconds} s | ${r.note} | ${db(r.peak)} dB | ${db(r.rms)} dB |`);
+    lines.push(`## ${title}`, '', '| Clip | Length | Listen for | Peak | RMS | Loudest 50 ms |', '|---|---|---|---|---|---|');
+    for (const r of rows.filter((x) => x.group === g)) lines.push(`| [${r.name}](${g}/${r.name}.wav) | ${r.seconds} s | ${r.note} | ${db(r.peak)} dB | ${db(r.rms)} dB | ${db(r.loud)} dB |`);
     lines.push('');
   }
   lines.push(`Sound graph: ${rows[0]?.persistent ?? '?'} nodes built once; at most ${Math.max(...rows.map((r) => r.voices))} one-shot voices at once in these clips. See docs/audio.md.`, '');

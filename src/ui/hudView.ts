@@ -27,13 +27,31 @@ export interface ThreatMarker {
   label: string;
   hot: boolean;
   opening?: boolean;
+  /** Not a threat (foodMarks.ts): food to swim to, or a hunter passing at the edge of sight; or the return's next
+   *  net gap, shown faintly behind the one being crossed (`next`). */
+  kind?: 'food' | 'sighting' | 'next';
+  /** The magnetic track's pull on the return (soft blue, no pulse): not a threat. */
+  pull?: boolean;
   off: boolean;
   angle: number;
+  /** The label sits above the ring (markerLayout.ts: it would run into another marker's below). */
+  labelUp?: boolean;
+  /**
+   * Warning left (threats.ts `left`): a pie in the ring that empties as the strike nears; on an edge arrow, a small pie
+   * beside the arrow (AI Wild playtest 2: the estuary's seals were mostly edge arrows, and an arrow had no clock).
+   */
+  left?: number;
+  /** Behind the camera (vitals.ts placeOnScreen): pinned to an edge, its label says "behind" (behindLabels). */
+  behind?: boolean;
+  /** How far above (+) or below (-) the fish the marked thing is, in world units, where known (vitals.ts MarkWords). */
+  dy?: number;
 }
 
 interface MarkerEl {
   el: HTMLElement;
   icon: HTMLElement;
+  /** The warning clock beside an edge arrow (hidden unless the marker is off screen with a clock). */
+  pie: HTMLElement;
   label: HTMLElement;
   cls: string;
   left: string;
@@ -41,6 +59,7 @@ interface MarkerEl {
   off: boolean | null;
   rot: string;
   text: string;
+  clock: string;
 }
 
 export class HudView {
@@ -80,6 +99,12 @@ export class HudView {
     el.style[prop] = value;
     // Fully faded layers are hidden after their fade (styles.css, `.shown`): a transparent full-screen layer is still repainted under moving HUD elements.
     el.classList.toggle('shown', Number(value) > 0);
+  }
+
+  /** Turn a class on or off (written only when it changes). */
+  toggle(id: string, name: string, on: boolean): void {
+    if (!this.changed(`class:${id}:${name}`, on ? '1' : '0')) return;
+    this.el(id).classList.toggle(name, on);
   }
 
   hidden(id: string, hidden: boolean): void {
@@ -180,18 +205,35 @@ export class HudView {
     el.style.opacity = cue.strength.toFixed(2);
   }
 
+  /**
+   * The egg's flow arrow (vitals.ts flowArrow): an arrowhead beside the alevin pointing upstream on screen, amber
+   * while the alevin should turn, pale while it already faces into the shifting flow; hidden when null.
+   */
+  flowArrow(id: string, a: { x: number; y: number; angle: number; turn: boolean } | null): void {
+    const value = a ? `${a.x.toFixed(3)}|${a.y.toFixed(3)}|${a.angle.toFixed(2)}|${a.turn}` : '';
+    if (!this.changed(`arrow:${id}`, value)) return;
+    const el = this.el(id);
+    el.hidden = !a;
+    if (!a) return;
+    el.classList.toggle('turn', a.turn);
+    el.style.left = `${(a.x * 100).toFixed(2)}%`;
+    el.style.top = `${(a.y * 100).toFixed(2)}%`;
+    el.style.transform = `translate(-50%, -50%) rotate(${a.angle.toFixed(2)}rad)`;
+  }
+
   /** Threat markers, updated in place. */
   threats(id: string, items: readonly ThreatMarker[]): void {
     const layer = this.el(id);
     while (this.markers.length < items.length) {
       const icon = h('div', { class: 'ring' });
+      const pie = h('i', { class: 'pie', 'aria-hidden': 'true' });
       const label = h('span', {});
-      const el = h('div', { class: 'threat' }, icon, label);
-      this.markers.push({ el, icon, label, cls: 'threat', left: '', top: '', off: false, rot: '', text: '' });
+      const el = h('div', { class: 'threat' }, icon, pie, label);
+      this.markers.push({ el, icon, pie, label, cls: 'threat', left: '', top: '', off: false, rot: '', text: '', clock: '' });
     }
     items.forEach((t, i) => {
       const m = this.markers[i]!;
-      const cls = `threat${t.hot ? ' hot' : ''}${t.opening ? ' opening' : ''}`;
+      const cls = `threat${t.hot ? ' hot' : ''}${t.opening ? ' opening' : ''}${t.kind ? ` ${t.kind}` : ''}${t.pull ? ' pull' : ''}${t.labelUp ? ' up' : ''}${t.left !== undefined ? ' clock' : ''}${t.off ? ' off' : ''}${t.off && t.x < 0.25 ? ' at-left' : t.off && t.x > 0.75 ? ' at-right' : ''}`;
       if (cls !== m.cls) m.el.className = m.cls = cls;
       const left = `${(t.x * 100).toFixed(1)}%`;
       const top = `${(t.y * 100).toFixed(1)}%`;
@@ -203,6 +245,14 @@ export class HudView {
         m.icon = icon;
         m.off = t.off;
         m.rot = '';
+      }
+      // The warning's clock, in whole hundredths so it is written only when it moves: on the marker, read by the
+      // ring's pie and by the pie beside an edge arrow alike.
+      const clock = t.left !== undefined ? t.left.toFixed(2) : '';
+      if (clock !== m.clock) {
+        m.clock = clock;
+        if (clock) m.el.style.setProperty('--left', clock);
+        else m.el.style.removeProperty('--left');
       }
       if (t.off) {
         const rot = `rotate(${(t.angle + Math.PI / 2).toFixed(2)}rad)`;

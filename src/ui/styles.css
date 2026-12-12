@@ -28,7 +28,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
    frame (oxygen, strength, the sculpin's notice), and without its own layer each change repainted the full-screen gradient
    (overlay-memory stream; bug hunt 6 measured the egg growing about 160 MB a minute with it shown). */
 #vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.85) 100%); opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; will-change: opacity; }
-#vignette.shown, #edge-shadow.shown { visibility: visible; transition-delay: 0s; }
+#vignette.shown, #edge-shadow.shown, #edge-pull.shown { visibility: visible; transition-delay: 0s; }
 /* The edge flash (Messages.flash): `data-kind` picks the shadow, class `lit` shows it. Hidden when idle, after its fade: a
    full-screen blurred inset shadow left visible (even transparent) is repainted under every moving HUD element, and in a
    software-rasterised browser the renderer's memory grew until the tab crashed (bug hunt 5).
@@ -80,9 +80,20 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 .vital.critical { opacity: 1; color: var(--sockeye); }
 .vital.critical .arc { stroke: var(--sockeye); animation: vital-pulse 0.8s ease-in-out infinite alternate; }
 @keyframes vital-pulse { from { opacity: 1; } to { opacity: 0.45; } }
+/* Egg stage, every life: whether the alevin faces into the flow (vitals.ts flowCue). Pale when it does, amber when it must turn. */
+#hud-flow { font: 500 12px var(--f-mono); text-shadow: 0 1px 2px #000; padding: 2px 8px; border-radius: 10px; border: 1px solid rgba(220, 245, 250, 0.45); color: #e6f4f7; }
+#hud-flow:has(.flow-turn) { color: var(--warn); border-color: rgba(240, 179, 90, 0.6); }
+/* The egg's flow arrow beside the alevin: points upstream on screen (vitals.ts flowArrow); amber while it should turn. */
+#flow-arrow { position: absolute; left: 50%; top: 50%; width: 30px; height: 20px; pointer-events: none; z-index: 2; background: rgba(230, 244, 247, 0.85); clip-path: polygon(0 32%, 52% 32%, 52% 0, 100% 50%, 52% 100%, 52% 68%, 0 68%); }
+#flow-arrow.turn { background: var(--warn); }
 #hud-water { font: 500 11px var(--f-mono); color: var(--warn); text-shadow: 0 1px 2px #000; padding: 2px 8px; border: 1px solid rgba(240, 179, 90, 0.5); border-radius: 10px; }
+#hud-water.calm { color: #e6f4f7; border-color: rgba(220, 245, 250, 0.45); }
+/* Hooked (AI first-timer round 2): what to do and how many more bursts, loud. */
+#hud-water.hooked { color: #fff; background: rgba(170, 40, 32, 0.82); border-color: rgba(255, 140, 120, 0.8); font-weight: 600; }
 /* Documentary view: a soft shadow at the edge toward a threat off screen (no labels, no arrows). */
 #edge-shadow { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0s 0.5s; background: radial-gradient(circle at var(--ex, 50%) var(--ey, 0%), rgba(2, 8, 12, 0.95) 0%, rgba(2, 8, 12, 0.55) 18%, transparent 42%); }
+/* Documentary view: a soft blue light at the edge toward the magnetic track while it is out of view (AI first-timer fixes). */
+#edge-pull { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.6s, visibility 0s 0.6s; background: radial-gradient(circle at var(--ex, 50%) var(--ey, 0%), rgba(120, 200, 255, 0.55) 0%, rgba(120, 200, 255, 0.22) 14%, transparent 34%); }
 #hud-hint { position: absolute; bottom: 16px; right: 16px; font-family: var(--f-mono); font-size: 12px; color: var(--muted); text-shadow: 0 1px 2px #000; }
 
 #screen { position: absolute; inset: 0; display: grid; justify-items: center; align-items: start; padding: 24px 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
@@ -103,6 +114,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 .muted { color: var(--muted); }
 .warning-box { border-left: 3px solid var(--warn); padding: 8px 12px; background: rgba(240, 179, 90, 0.08); font-size: 14px; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.setup-summary { margin: 0; order: 3; flex-basis: 100%; }
 button, .btn { font: 600 15px var(--f-body); color: var(--fg); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 10px 16px; cursor: pointer; }
 button:hover { background: #1c5560; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--kype); outline-offset: 2px; }
@@ -144,9 +156,26 @@ input[type='text'] { font: 500 18px var(--f-body); color: var(--fg); background:
 #threats { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
 .threat { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 2px; font: 600 12px var(--f-mono); color: var(--warn); text-shadow: 0 1px 3px #000; letter-spacing: 0.06em; text-transform: uppercase; }
 .threat .ring { width: 38px; height: 38px; border: 2px solid currentColor; border-radius: 50%; animation: pulse 0.7s ease-in-out infinite alternate; }
+.threat.up > span { order: -1; }
+/* A hunter's warning clock (threats.ts `left`): a pie inside the ring that empties as its strike nears (AI playtests). */
+.threat.clock .ring { position: relative; }
+.threat.clock .ring::after { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: conic-gradient(currentColor calc(var(--left, 0) * 1turn), transparent 0); opacity: 0.6; }
+/* The same clock beside an edge arrow (AI Wild playtest 2: an off-screen seal could not be timed). Not rotated with the arrow. */
+.threat .pie { display: none; }
+/* An edge arrow's label keeps on screen: it starts at the arrow on the left edge and ends at it on the right, and a long
+   one wraps (AI Wild playtest 2: "…burst on lunge · on your left" ran off the left of the screen). */
+.threat.off > span { max-width: 24ch; text-align: center; }
+.threat.off.at-left { transform: translate(-19px, -50%); justify-items: start; }
+.threat.off.at-left > span { text-align: left; }
+.threat.off.at-right { transform: translate(calc(-100% + 19px), -50%); justify-items: end; }
+.threat.off.at-right > span { text-align: right; }
+.threat.clock.off .pie { display: block; width: 20px; height: 20px; border: 2px solid currentColor; border-radius: 50%; box-sizing: border-box; background: conic-gradient(currentColor calc(var(--left, 0) * 1turn), transparent 0); }
 .threat .arrow { width: 0; height: 0; border-left: 11px solid transparent; border-right: 11px solid transparent; border-bottom: 20px solid currentColor; }
 .threat.hot { color: var(--sockeye); }
 .threat.opening { color: var(--kype); }
+/* The magnetic track's pull on the return: soft blue, steady (not a threat). */
+.threat.pull { color: #8fd4ff; }
+.threat.pull .ring { animation: none; border-style: dashed; opacity: 0.85; }
 @keyframes pulse { from { transform: scale(0.85); opacity: 0.7; } to { transform: scale(1.1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .threat .ring { animation: none; } .vital.critical .arc { animation: none; } }
 
@@ -226,6 +255,10 @@ button.link:hover { background: none; color: #fff; }
 #guide .guide-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 #guide .guide-skip { pointer-events: auto; font: 500 11px var(--f-mono); padding: 3px 8px; color: var(--muted); background: transparent; }
 #guide .guide-skip:hover { color: var(--fg); background: var(--surface); }
+/* "more" / "less" for a step cut to its first lines on a short touch screen (touch.css); hidden elsewhere. */
+#guide .guide-more { display: none; pointer-events: auto; margin-left: auto; font: 500 11px var(--f-mono); padding: 3px 8px; color: var(--kype); background: transparent; }
+#guide.clamped .guide-more { display: inline-block; }
+#guide .guide-head .guide-skip { flex: none; }
 #guide .guide-progress { font: 500 12px var(--f-mono); color: var(--kype); }
 #guide.advance { animation: guide-step 0.6s ease both; }
 @keyframes guide-step { from { opacity: 0.2; transform: translateX(-6px); box-shadow: inset 3px 0 0 var(--kype); } to { opacity: 1; transform: none; } }
@@ -252,10 +285,22 @@ button.link:hover { background: none; color: #fff; }
 .gen.living .node { background: var(--bg); box-shadow: 0 0 0 2px var(--kype); }
 .gen.stray .node { box-shadow: 0 0 0 2px var(--kype); }
 .gen .card { padding: 6px 0; display: grid; gap: 2px; min-width: 0; }
+/* A recorded fish's node is a button that opens its journey below the tree. */
+.gen button.card { font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 4px; padding: 6px 8px; margin-left: -8px; cursor: pointer; }
+.gen button.card:hover { background: rgba(195, 209, 213, 0.08); }
+.gen button.card[aria-expanded='true'] { background: rgba(195, 209, 213, 0.1); box-shadow: inset 3px 0 0 var(--sockeye); }
+.ftree-wrap .tree-hint { margin: 0 0 4px; }
+.ancestor-journey { margin-top: 12px; padding: 12px; border: 1px solid var(--rule); border-radius: 6px; display: grid; gap: 10px; }
+.ancestor-journey .aj-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.ancestor-journey .aj-head h3 { margin: 0; font-family: var(--f-display); font-size: 19px; font-weight: 600; }
+.ancestor-journey .aj-close { margin-left: auto; padding: 6px 12px; font-size: 13px; }
 .gen .who { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .gen .who b { font-family: var(--f-display); font-size: 17px; font-weight: 600; }
 .gen .tag { font: 500 11px var(--f-mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
 .gen .stray-tag { color: var(--kype); }
+/* A stray adult that founded the line came in from the sea: a sea-blue node with a ring and its own tag. */
+.gen.stray-adult .node { background: #4f8fa8; box-shadow: 0 0 0 2px var(--kype), 0 0 0 5px rgba(79, 143, 168, 0.35); }
+.gen .stray-adult-tag { color: #9fd0e2; border: 1px solid rgba(159, 208, 226, 0.5); border-radius: 3px; padding: 0 4px; }
 .gen .fate { font: 400 12px var(--f-mono); color: var(--fg); }
 .gen.died .fate { color: var(--muted); }
 .gen.living .fate { color: var(--kype); }
@@ -328,6 +373,16 @@ button.link:hover { background: none; color: #fff; }
 .threat { color: var(--threat-warn); }
 .threat.hot { color: var(--threat-hot); }
 .threat.opening { color: var(--threat-open); }
+/* Not threats (src/render/foodMarks.ts): food to swim to (a soft dashed gold ring, no pulse), a hunter passing far off (pale, thin). */
+.threat.food { color: #f3d58a; font-weight: 500; text-transform: none; letter-spacing: 0.02em; }
+.threat.food .ring { width: 30px; height: 30px; border-style: dashed; border-width: 1.5px; animation: none; opacity: 0.85; }
+.threat.food .arrow { border-left-width: 8px; border-right-width: 8px; border-bottom-width: 14px; opacity: 0.85; }
+.threat.sighting { color: #cfe3ea; font-weight: 500; text-transform: none; letter-spacing: 0.02em; opacity: 0.8; }
+.threat.sighting .ring { width: 30px; height: 30px; border-width: 1px; animation: none; }
+/* The return's next net gap close behind the one being crossed (crowded nets): the gap ring's colour, faint and still. */
+.threat.next { opacity: 0.5; font-weight: 500; text-transform: none; }
+.threat.next .ring { width: 26px; height: 26px; border-width: 1.5px; border-style: dashed; animation: none; }
+.threat.sighting .arrow { border-left-width: 8px; border-right-width: 8px; border-bottom-width: 14px; }
 #hud-captions { width: min(calc(440px * var(--caption-scale, 1)), calc(100% - 32px)); }
 
 /* Colour-blind-safe threat colours (Okabe-Ito yellow, vermillion, sky blue), plus shape cues. */
@@ -397,6 +452,7 @@ kbd { font: 500 12px var(--f-mono); background: var(--surface); border: 1px soli
 #screen :focus-visible { outline: 2px solid var(--kype); outline-offset: 2px; }
 #screen .seg button:focus-visible, #screen .tabs .tab:focus-visible { outline-offset: -3px; }
 .panel.title { width: min(560px, 100%); }
+.title-head { display: grid; gap: 18px; }
 .panel.pause { width: min(420px, 100%); }
 .menu { display: grid; gap: 8px; }
 .menu-item { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; text-align: left; padding: 12px 16px; font-size: 16px; }
@@ -417,7 +473,7 @@ kbd { font: 500 12px var(--f-mono); background: var(--surface); border: 1px soli
 @media (max-width: 520px) { .menu-pair, .first-run .grid3, #content-panel .grid3 { grid-template-columns: 1fr; } }
 /* Paused: the scene dims and the play messages step back behind the menu. */
 body.paused #screen { background: rgba(3, 12, 16, 0.62); }
-body.paused #hud-captions, body.paused #journal-toasts, body.paused #guide, body.paused #threats, body.paused #edge-shadow, body.paused #hud-hint, body.paused #flash { visibility: hidden; }
+body.paused #hud-captions, body.paused #journal-toasts, body.paused #guide, body.paused #threats, body.paused #flow-arrow, body.paused #edge-shadow, body.paused #edge-pull, body.paused #hud-hint, body.paused #flash { visibility: hidden; }
 /* Settings sits at the top, so switching tabs never moves the tab bar. */
 #screen > .settings { align-self: start; margin-top: 0; }
 
@@ -434,3 +490,77 @@ body.paused #hud-captions, body.paused #journal-toasts, body.paused #guide, body
 
 /* The title's living backdrop (src/render/title): a soft scrim behind the menu card, darker in the middle, so the card reads over moving water. */
 body.title-backdrop #screen { background: radial-gradient(ellipse 50% 70% at 50% 50%, rgba(3, 14, 18, 0.5), rgba(3, 14, 18, 0.16) 75%, rgba(3, 14, 18, 0)); }
+
+/* ---------- Short windows: a phone held sideways (AI phone playtest) ---------- */
+/* "More below": a menu that scrolls on past the bottom says so (screens/screen.ts toggles it). */
+#screen-more { display: none; }
+@media (max-height: 520px) {
+  #screen { padding-block: 16px; }
+  #screen-more { display: block; position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 7; pointer-events: none; font: 500 12px var(--f-mono); color: var(--fg); background: rgba(8, 26, 30, 0.9); border: 1px solid var(--rule); border-radius: 12px; padding: 3px 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4); }
+  #screen-more::after { content: ' \25BE'; }
+  /* A pinned row of buttons is one thin line, so it hides as little as it can of the choices it scrolls over: the
+     summary sits beside the buttons, not under them. */
+  .sticky-actions { bottom: -16px; margin-top: -4px; padding-top: 6px; padding-bottom: 8px; background: linear-gradient(to bottom, rgba(10, 32, 38, 0.82), rgba(10, 32, 38, 0.97) 30%); }
+  .sticky-actions button { padding: 8px 14px; }
+  .sticky-actions input[type='text'] { padding: 6px 10px; font-size: 16px; }
+  .setup-summary { flex: 1 1 220px; flex-basis: 220px; font-size: 12px; line-height: 1.35; }
+  .panel { gap: 14px; }
+  .panel h1 { font-size: 56px; }
+}
+/* The title on a short, wide window: the name beside the menu, every choice on one screen. */
+@media (max-height: 520px) and (min-width: 640px) {
+  .panel.title { width: min(880px, 100%); grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); align-items: start; column-gap: 28px; row-gap: 12px; padding: 20px 24px; }
+  .panel.title > .title-head { grid-column: 1; grid-row: 1; gap: 12px; }
+  .panel.title > .menu { grid-column: 2; grid-row: 1 / span 2; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .panel.title > p { grid-column: 1; grid-row: 2; align-self: end; }
+  .panel.title .menu > * { grid-column: span 2; }
+  .panel.title .menu > #btn-journal, .panel.title .menu > #btn-settings { grid-column: span 1; }
+  .panel.title .menu-item { padding: 8px 14px; font-size: 15px; }
+  .panel.title .menu-item:not(.primary) > span { display: none; }
+  .panel.title h1 { font-size: 54px; }
+  .panel.title .title-head > p:not(.label) { font-size: 14px; line-height: 1.45; }
+}
+/* The pause menu on a short window: its five choices on one screen, the controls line below them. */
+@media (max-height: 520px) {
+  .panel.pause { gap: 10px; padding: 18px 24px; }
+  .panel.pause h2 { font-size: 28px; }
+  .panel.pause .menu { gap: 6px; }
+  .panel.pause .menu-item { padding: 8px 14px; }
+}
+/* ---------- Keyboard focus and large text (keyboard-and-voice playtest) ----------
+   A 2 px olive ring was hard to find for low vision and nearly invisible on red buttons: focus is now a bright yellow
+   ring with a dark halo outside it (reads on teal, red and the backdrop alike) and a lighter fill, in every theme. */
+:root { --focus-ring: #ffd84a; --focus-halo: rgba(0, 0, 0, 0.9); }
+#screen :focus-visible,
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--focus-halo);
+}
+#screen .seg button:focus-visible, #screen .tabs .tab:focus-visible { outline-offset: -4px; box-shadow: inset 0 0 0 5px var(--focus-halo); }
+#screen button:focus-visible:not(.primary) { background: #24606b; color: #fff; }
+#screen button.primary:focus-visible { background: #ff6e60; }
+/* A heading focused at the top of a long page (menuNav.ts) shows the ring without a box. */
+#screen h1:focus-visible, #screen h2:focus-visible { outline-offset: 4px; box-shadow: none; border-radius: 2px; }
+/* While keys move focus elsewhere, the red primary button keeps its colour but loses its fill, so it doesn't look
+   focused when it isn't. */
+#screen:has(:focus-visible) button.primary:not(:focus-visible) { background: transparent; color: #ff8a7e; }
+#screen:has(:focus-visible) .menu-item.primary:not(:focus-visible) > span { color: var(--muted); }
+/* High-contrast markers: the focus ring is thicker still. */
+:root[data-threats='contrast'] #screen :focus-visible { outline-width: 4px; }
+
+/* Larger caption sizes (Readability, Text size) scale the Field guide box, the HUD chips and words, the objective
+   and the marker labels with the captions; the caption box stays in the right part of a wide screen, so it doesn't cover the fish. */
+#guide { width: min(calc(380px * var(--caption-scale, 1)), calc(100% - 32px)); }
+#guide p { font-size: calc(15px * var(--caption-scale, 1)); }
+#guide .guide-progress, #guide .guide-skip { font-size: calc(12px * var(--caption-scale, 1)); }
+#hud-flow { font-size: calc(12px * var(--caption-scale, 1)); }
+#hud-water { font-size: calc(11px * var(--caption-scale, 1)); }
+.vital { font-size: calc(10px * var(--caption-scale, 1)); }
+#hud-objective { font-size: calc(14px * var(--caption-scale, 1)); }
+/* The objective stays in the right third, clear of the journal chip at the top middle. */
+@media (min-width: 800px) { #hud-objective { max-width: min(42ch, 30vw); } }
+.threat { font-size: calc(12px * var(--caption-scale, 1)); }
+@media (min-width: 800px) {
+  #hud-captions { width: min(calc(440px * var(--caption-scale, 1)), 44vw, calc(100% - 32px)); }
+}

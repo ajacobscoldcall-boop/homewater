@@ -142,7 +142,8 @@ describe('gillnets', () => {
     let grazed = 0;
     let caught = 0;
     for (let seed = 1; seed <= 40; seed++) {
-      const { w } = newWorld({ startStage: 4, seed });
+      // On Wild: Field guide's first touch of a line frees a caught fish with a graze (AI first-timer fixes, return.ts).
+      const { w } = newWorld({ startStage: 4, seed, difficulty: 'wild' });
       // Right in the mesh's slip band: about even odds.
       w.progress.adultSize = w.p.get('return.meshSize');
       const s = w.stage as unknown as { netXs: number[]; prevX: number };
@@ -211,6 +212,10 @@ describe('post-spawn sequence', () => {
     }
     expect(endCards('F', 'unflinching')[0]!.id).toBe('end.spentFemale');
     expect(endCards('M', 'unflinching')[0]!.id).toBe('end.spentMale');
+    // Let the season pass: its line opens the sequence, then the usual cards follow.
+    const passed = endCards('F', 'documentary', true);
+    expect(passed[0]).toEqual({ id: 'spawn.seasonPassed', scene: 'spent' });
+    expect(passed.slice(1)).toEqual(endCards('F', 'documentary'));
   });
 
   it('is short: well under the smoke test budget when fast, and a few seconds a card in play', () => {

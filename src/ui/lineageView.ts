@@ -5,14 +5,14 @@
  */
 import { runSection } from './populationView';
 import { yearFavours } from '../sim/genetics';
-import { lineageName, type LifeRecord, type Lineage } from '../sim/lineage';
+import { lineageName, startsAsAdult, strayArrivesAdult, type LifeRecord, type Lineage } from '../sim/lineage';
 import type { Params } from '../sim/params';
 import { hallOfRecords, lineageScore, summarize, traitDrift, traitHistory, yearTally, type RecordHolder } from '../sim/records';
 import { TRAIT_IDS, type TraitId } from '../sim/types';
 import { h } from './dom';
 import { caption, DEATH_TITLES, STAGE_TITLES } from './text';
 import { YEAR_LABEL } from './yearWords';
-import { mapFromRecord } from './lifeMap';
+import { ancestorJourney, journeyLabel, mapFromRecord } from './lifeMap';
 import { lifeMap } from './lifeMapView';
 import { pagedView } from './pages';
 
@@ -63,32 +63,91 @@ export function familyTree(l: Lineage): HTMLElement {
   const living = !l.extinct && l.current.generation > lastGen;
   const count = recs.length + (living ? 1 : 0);
   const compact = count > COMPACT_FROM;
+  // An ancestor's journey opens in a panel below the tree (one at a time; the node it came from shows pressed).
+  const treeNo = ++treesDrawn;
+  const panelId = `ancestor-journey-${treeNo}`;
+  const panel = h('section', { class: 'ancestor-journey', id: panelId, hidden: true, 'aria-live': 'polite' });
+  let openGen: number | null = null;
+  let opener: HTMLElement | null = null;
+  const close = () => {
+    panel.hidden = true;
+    panel.replaceChildren();
+    opener?.setAttribute('aria-expanded', 'false');
+    const back = opener;
+    openGen = null;
+    opener = null;
+    back?.focus({ preventScroll: true });
+  };
+  const toggle = (gen: number, btn: HTMLElement) => {
+    if (openGen === gen) return close();
+    const j = ancestorJourney(l, gen);
+    if (!j) return;
+    opener?.setAttribute('aria-expanded', 'false');
+    openGen = gen;
+    opener = btn;
+    btn.setAttribute('aria-expanded', 'true');
+    const lost = j.record.deaths;
+    panel.replaceChildren(
+      h(
+        'div',
+        { class: 'aj-head' },
+        h('h3', {}, j.title),
+        h('span', { class: 'muted small' }, `Generation ${j.record.generation} · ${fateOf(j.record)}`),
+        h('button', { type: 'button', class: 'aj-close', 'data-close': true, onclick: close }, 'Close'),
+      ),
+      lifeMap(j.input, { events: true, conditions: j.record.conditions, id: `ancestor-map-${treeNo}` }),
+      ...(lost.length
+        ? [h('ul', { class: 'losses' }, ...lost.map((d) => h('li', {}, h('b', {}, d.name), ` · ${DEATH_TITLES[d.cause].toLowerCase()} · ${STAGE_TITLES[d.stage].toLowerCase()}`)))]
+        : []),
+    );
+    panel.hidden = false;
+    panel.scrollIntoView?.({ block: 'nearest' });
+    // Focus goes into the panel (keyboard-and-voice playtest: it stayed on the node, scrolled off screen): its Close
+    // button, which Esc also presses; closing gives focus back to the node.
+    panel.querySelector<HTMLElement>('.aj-close')?.focus({ preventScroll: true });
+  };
   const rows: HTMLElement[] = recs.map((r, i) => {
     const next = recs[i + 1];
     const endsHere = i === recs.length - 1 && !living;
-    const cls = ['gen', r.spawned ? 'spawned' : 'died', r.isStray ? 'stray' : '', i === 0 ? 'first' : '', endsHere ? 'last' : '', next?.isStray ? 'branch-end' : ''];
+    const cls = ['gen', r.spawned ? 'spawned' : 'died', r.isStray ? 'stray' : '', r.joined === 'return' ? 'stray-adult' : '', i === 0 ? 'first' : '', endsHere ? 'last' : '', next?.isStray ? 'branch-end' : ''];
     const lost = r.deaths.filter((_, j) => r.spawned || j < r.deaths.length - 1);
     const unchosen = r.offspring.filter((o) => o.id !== r.chosenId);
     const chosen = r.offspring.find((o) => o.id === r.chosenId);
+    const fateId = `ftree-fate-${treeNo}-${r.generation}`;
+    const whoId = `ftree-who-${treeNo}-${r.generation}`;
+    // The node is a button: a click, tap or Enter opens this fish's journey below the tree. A button's contents are
+    // presentational, so its name ("Show …'s journey") would hide the sex, kind, home and stray tags from a screen
+    // reader: they are its description, with the fate (review 6).
+    const card = h(
+      'button',
+      {
+        type: 'button',
+        class: 'card journey-open',
+        'data-journey': String(r.generation),
+        'aria-label': journeyLabel(r.name),
+        'aria-describedby': `${whoId} ${fateId}`,
+        'aria-expanded': 'false',
+        'aria-controls': panelId,
+        title: journeyLabel(r.name),
+        onclick: () => toggle(r.generation, card),
+      },
+      h(
+        'span',
+        { class: 'who', id: whoId },
+        h('b', {}, r.name),
+        h('span', { class: 'sex' }, sym(r.sex)),
+        h('span', { class: 'tag' }, kindOf(r)),
+        h('span', { class: 'tag' }, HABITAT_LABEL[r.habitat]),
+        strayTag(r.isStray, r.joined === 'return'),
+      ),
+      h('span', { class: 'fate', id: fateId }, fateOf(r)),
+    );
     return h(
       'li',
       { class: cls.filter(Boolean).join(' '), 'data-gen': String(r.generation) },
       h('span', { class: 'gen-no' }, `G${r.generation}`),
       h('span', { class: 'spine', 'aria-hidden': 'true' }, h('i', { class: 'node' })),
-      h(
-        'div',
-        { class: 'card' },
-        h(
-          'div',
-          { class: 'who' },
-          h('b', {}, r.name),
-          h('span', { class: 'sex' }, sym(r.sex)),
-          h('span', { class: 'tag' }, kindOf(r)),
-          h('span', { class: 'tag' }, HABITAT_LABEL[r.habitat]),
-          r.isStray ? h('span', { class: 'tag stray-tag' }, 'stray') : null,
-        ),
-        h('div', { class: 'fate' }, fateOf(r)),
-      ),
+      card,
       h(
         'div',
         { class: 'lost', title: lost.length ? `Siblings lost: ${lost.map((d) => `${d.name} (${DEATH_TITLES[d.cause].toLowerCase()})`).join(', ')}` : 'No siblings lost' },
@@ -112,13 +171,13 @@ export function familyTree(l: Lineage): HTMLElement {
     rows.push(
       h(
         'li',
-        { class: `gen living${recs.length ? '' : ' first'}${c.isStray ? ' stray' : ''} last`, 'data-gen': String(c.generation) },
+        { class: `gen living${recs.length ? '' : ' first'}${c.isStray ? ' stray' : ''}${startsAsAdult(l) ? ' stray-adult' : ''} last`, 'data-gen': String(c.generation) },
         h('span', { class: 'gen-no' }, `G${c.generation}`),
         h('span', { class: 'spine', 'aria-hidden': 'true' }, h('i', { class: 'node' })),
         h(
           'div',
           { class: 'card' },
-          h('div', { class: 'who' }, h('b', {}, c.name), h('span', { class: 'sex' }, sym(c.sex)), h('span', { class: 'tag' }, HABITAT_LABEL[c.habitat]), c.isStray ? h('span', { class: 'tag stray-tag' }, 'stray') : null),
+          h('div', { class: 'who' }, h('b', {}, c.name), h('span', { class: 'sex' }, sym(c.sex)), h('span', { class: 'tag' }, HABITAT_LABEL[c.habitat]), strayTag(c.isStray, startsAsAdult(l))),
           h('div', { class: 'fate' }, 'living'),
         ),
         h('div', { class: 'lost' }),
@@ -126,24 +185,49 @@ export function familyTree(l: Lineage): HTMLElement {
       ),
     );
   }
-  const head = l.ancestor ? h('p', { class: 'tree-note muted' }, `Founded by a stray after the ${l.ancestor.name} line died out here.`) : null;
+  const head = l.ancestor ? h('p', { class: 'tree-note muted' }, treeNote(l)) : null;
   const list = h('ol', { class: 'ftree-list' }, ...rows);
   const box = h('div', { class: `ftree${compact ? ' compact' : ''}`, id: 'family-tree', 'data-generations': String(count) }, head, rows.length ? list : h('p', { class: 'muted' }, 'No completed lives yet.'));
   // Open long trees at the newest generation once on screen.
   requestAnimationFrame(() => (box.scrollTop = box.scrollHeight));
-  return box;
+  const hint = recs.length ? h('p', { class: 'muted small tree-hint' }, 'Choose a fish to see its journey.') : null;
+  return h('div', { class: 'ftree-wrap' }, hint, box, panel);
 }
+
+/** The tree's note for a line a stray founded: a stray adult in from the sea (schema 10), or one that began as an egg. */
+export function treeNote(l: Pick<Lineage, 'ancestor' | 'strayAdult'>): string {
+  if (!l.ancestor) return '';
+  return l.strayAdult
+    ? `Founded by a stray adult, in from the sea, after the ${l.ancestor.name} line died out here. Its young are the first of the line born in this river.`
+    : `Founded by a stray after the ${l.ancestor.name} line died out here.`;
+}
+
+/** The stray tag on a tree node: "stray adult" for a founder that came in from the sea, else "stray". */
+function strayTag(isStray: boolean, adult: boolean): HTMLElement | null {
+  if (!isStray && !adult) return null;
+  return adult
+    ? h('span', { class: 'tag stray-tag stray-adult-tag', title: 'Born in another river; came in from the sea as an adult' }, 'stray adult')
+    : h('span', { class: 'tag stray-tag' }, 'stray');
+}
+
+/** Trees drawn so far, so each tree's ids are its own. */
+let treesDrawn = 0;
 
 // ---------- Score and records ----------
 
 export function scoreLine(p: Params, l: Lineage): HTMLElement {
   const s = lineageScore(p, l);
-  return h(
-    'p',
-    { class: 'score-line', id: 'lineage-score' },
-    h('b', {}, `Lineage score ${s.total.toLocaleString()}`),
-    ` = ${p.get('lineage.score.perSpawn')} for each generation that spawned (${s.spawns.toLocaleString()}) + ${p.get('lineage.score.perFitness')} × each spawn’s fitness against the average spawner (${s.fitness.toLocaleString()}).`,
-  );
+  return h('p', { class: 'score-line', id: 'lineage-score' }, h('b', {}, `Lineage score ${s.total.toLocaleString()}`), scoreSum(p, l));
+}
+
+/**
+ * How the score adds up. Each spawn counts its young against an average fish of its own sex, as the recap's
+ * headline says (bug hunt 7: this line still said "the average spawner" after males were scored against an
+ * average male, owner decision 2 Dec).
+ */
+export function scoreSum(p: Params, l: Lineage): string {
+  const s = lineageScore(p, l);
+  return ` = ${p.get('lineage.score.perSpawn')} for each generation that spawned (${s.spawns.toLocaleString()}) + ${p.get('lineage.score.perFitness')} × each spawn’s young against an average fish of its sex (${s.fitness.toLocaleString()}).`;
 }
 
 const holderText = (r: RecordHolder | null, fmt: (v: number) => string) => (r ? `${fmt(r.value)} · ${r.fish ? `${r.fish}, ` : ''}${r.lineage} line` : '—');
@@ -244,7 +328,7 @@ function lineFacts(p: Params, l: Lineage): HTMLElement {
     h('div', {}, h('dt', {}, 'Lives that spawned'), h('dd', {}, String(sm.spawned))),
     h('div', {}, h('dt', {}, 'Eggs, all lives'), h('dd', {}, sm.totalEggs.toLocaleString())),
     h('div', {}, h('dt', {}, 'Best fish'), h('dd', {}, best?.result ? `${best.name}, G${best.generation} · ${best.result.relativeFitness.toFixed(2)}×` : '—')),
-    h('div', {}, h('dt', {}, 'Siblings lost'), h('dd', {}, String(sm.siblingsLost))),
+    h('div', {}, h('dt', {}, 'Fish lost'), h('dd', {}, String(sm.siblingsLost))),
     h('div', {}, h('dt', {}, 'Score'), h('dd', {}, lineageScore(p, l).total.toLocaleString())),
   );
 }
@@ -263,6 +347,19 @@ function lineSections(p: Params, l: Lineage): Node[] {
   ];
 }
 
+/**
+ * The extinction screen's cause line: the cause in bold, then the science. When the science opens with the cause
+ * ("Taken by a seal. Seals gather…") the cause's own full stop goes inside the bold, so the sentence is not split
+ * into "Taken by a seal" and ". Seals gather…" (bug hunt 8: a screen reader, and the AI playtest reading the page's
+ * accessibility tree, met a line starting with a stray full stop). Pure.
+ */
+export function deathLead(title: string, science: string): { bold: string; rest: string } {
+  if (!science.startsWith(title)) return { bold: title, rest: science ? ` ${science}` : '' };
+  const after = science.slice(title.length);
+  const stop = /^[.!?:;,]*/.exec(after)?.[0] ?? '';
+  return { bold: title + stop, rest: after.slice(stop.length) };
+}
+
 export interface ExtinctionOptions {
   deathTitle: string;
   science: string;
@@ -275,6 +372,7 @@ export interface ExtinctionOptions {
 /** The ending screen for a line whose last sibling has died: in pages like the recap (the last life's map, the river, the line), with the way on below. */
 export function extinctionPanel(p: Params, l: Lineage, o: ExtinctionOptions): HTMLElement {
   const last = l.records.at(-1);
+  const lead = deathLead(o.deathTitle, o.science);
   const pages = pagedView('extinction', [
     {
       id: 'life',
@@ -308,13 +406,15 @@ export function extinctionPanel(p: Params, l: Lineage, o: ExtinctionOptions): HT
     { class: 'panel wide line-end', id: 'extinction' },
     h('p', { class: 'label' }, `${DIFFICULTY_LABEL[l.difficulty]} · ${HABITAT_LABEL[l.current.habitat]}`),
     h('h2', {}, `The ${lineageName(l)} line ends`),
-    h('p', {}, h('b', {}, o.deathTitle), o.science.startsWith(o.deathTitle) ? o.science.slice(o.deathTitle.length) : ` ${o.science}`),
+    h('p', { id: 'extinction-cause' }, h('b', {}, lead.bold), lead.rest),
     h('p', { class: 'muted' }, caption('lineage.extinct') ?? ''),
     pages.root,
     h(
       'div',
       { class: 'line-end-actions' },
       h('p', { class: 'muted' }, caption('lineage.strayOffer') ?? ''),
+      // Wild (lineage.strayAdult.wild): the stray is an adult in from the sea, and starts at the coast.
+      strayArrivesAdult(p, l.difficulty) ? h('p', { id: 'stray-adult-offer' }, caption('lineage.strayAdult') ?? '') : null,
       h(
         'div',
         { class: 'row' },
@@ -332,7 +432,7 @@ export function lineagesPanel(p: Params, current: Lineage | null, archive: reado
   const root = h('div', { class: 'panel wide', id: 'lineages' });
   const list = () => {
     root.replaceChildren(
-      h('h2', {}, 'Lineages'),
+      h('h2', { 'data-focus-start': true }, 'Lineages'),
       h('p', { class: 'label' }, 'Hall of records'),
       recordsBlock(p, all),
       h('p', { class: 'label' }, 'Lines'),

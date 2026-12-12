@@ -21,7 +21,17 @@ export function caption(id: string, vars: Record<string, string | number> = {}):
 export function narrationText(id: string, vars: Record<string, string | number> = {}): string | null {
   const text = CAPTIONS[id];
   if (!text) return null;
-  return text.replace(/\s*\{(key|hold):\w+\}/g, '').replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+  return spokenWords(text).replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+}
+
+/** Any text with key placeholders ({key:burst}, {hold:act}) left out, as narration says it (a guide step, an objective). */
+export function spokenWords(text: string): string {
+  return text.replace(/\s*\{(key|hold):\w+\}/g, '');
+}
+
+/** A stage's objective as read aloud (keyboard-and-voice playtest: stage cards read it): no key names. */
+export function objectiveSaid(stage: StageId): string {
+  return spokenWords(OBJECTIVE_TEXT[stage]);
 }
 
 export const STAGE_TITLES: Record<StageId, string> = {
@@ -33,7 +43,11 @@ export const STAGE_TITLES: Record<StageId, string> = {
   spawn: 'Spawning',
 };
 
-export function stageCardLine(stage: StageId, oceanYears: number | null, habitat?: Habitat, marker = 0): string {
+/**
+ * `stray`: a stray adult that founded the line (World.strayAdult), in from the sea to a river it was not born in:
+ * its return starts nearing the coast, not with the pull of home, and its grounds are not where it hatched.
+ */
+export function stageCardLine(stage: StageId, oceanYears: number | null, habitat?: Habitat, marker = 0, stray = false): string {
   // A sibling (or a reloaded save) resuming at a mid-stage checkpoint starts there, not at the stage's start (bug hunt 4).
   if (marker > 0) {
     const resumed = resumeCardLine(stage, oceanYears, marker);
@@ -49,8 +63,10 @@ export function stageCardLine(stage: StageId, oceanYears: number | null, habitat
     case 'ocean':
       return 'Summer. Past the estuary and out along the coast, then the open sea: one to three years of seasons.';
     case 'return':
+      if (stray) return `${oceanYears ?? 2} year${oceanYears === 1 ? '' : 's'} at sea. Summer, nearing the coast.`;
       return `${oceanYears ?? 2} year${oceanYears === 1 ? '' : 's'} at sea. Summer, and the pull of home.`;
     case 'spawn':
+      if (stray) return habitat === 'beach' ? 'Late summer. Across the lake, to the spawning beach.' : habitat === 'river' ? 'Late summer. Across the lake and up the river, to the spawning gravel.' : 'Late summer. Across the lake and up the creek, to the spawning gravel.';
       return habitat === 'beach' ? 'Late summer. Across the lake, the beach where it hatched.' : habitat === 'river' ? 'Late summer. Across the lake and up the river where it hatched.' : 'Late summer. Across the lake and up the creek where it hatched.';
   }
 }
@@ -75,13 +91,16 @@ function resumeCardLine(stage: StageId, oceanYears: number | null, marker: numbe
 
 /** Objectives with key placeholders ({key:dive}); read through OBJECTIVES, which fills in the player's keys. */
 const OBJECTIVE_TEXT: Record<StageId, string> = {
-  egg: 'Face into the current {key:steer}. Stay low {key:dive} in surges, and deep through the flood. Crawl {key:forward} to moving water; keep still for a sculpin. When the yolk is nearly used, swim up {key:rise}.',
-  fry: 'Live the lake days: deep by day, up at dusk and dawn to feed. Dart into the weeds when a Dolly Varden chases; from a merganser, dive out over deep water. Rest through the winter. In spring, follow the current out or stay another year.',
-  smolt: 'Ride the current to the sea with the school. Go deep for birds, burst on downstream past a merganser, burst across a seal\'s path. In the estuary, hold in the brackish water until you are ready for salt.',
+  egg: 'Face into the current {key:steer}. Stay low {key:dive} in surges, and deep through the flood. Crawl {key:forward} to moving water; for a sculpin, crawl to a big stone and keep still low against it. When the yolk is nearly used, swim up {key:rise}.',
+  fry: 'Live the lake days: deep by day, up at dusk and dawn to feed. Dart into the weeds when a Dolly Varden chases, or out in the deep swim away into the dark; from a merganser, go to the deep water mark and dive. Rest through the winter. In spring, follow the current out or stay another year.',
+  smolt: 'Ride the current to the sea with the school. Each hunter\'s mark says what to do: go deep for birds; a short burst on downstream past a merganser; for a seal, turn side-on and hold still, then burst as it lunges. Let go of burst once it is past. In the estuary, hold in the brackish water until you are ready for salt.',
   ocean: 'Each season, feed where the food is thick (hunters come there) or thin (safer). Swim across a charging hunter’s path; keep away from a seal’s bubbles, then turn hard and burst as it lunges.',
   return: 'Follow the faint magnetic track to the coast. Slip through the nets, find the right river mouth, then swim upstream and follow the scent across the lake. Wait there until the spawning colours come on.',
   spawn: 'Spawn before your strength runs out. It will not come back. Female: dig on medium gravel {hold:act}, wait for a male, cover the eggs {hold:act}. Male: stay beside her and face rivals with a burst {key:burst}. Jack: hide, and dart in {key:act} when the big males fight.',
 };
+
+/** Under the objective on a guided life's stage card (stageCard.ts). */
+export const GUIDED_CARD_NOTE = 'The Field guide box will take you through it one step at a time.';
 
 export const OBJECTIVES: Readonly<Record<StageId, string>> = Object.defineProperties(
   {} as Record<StageId, string>,
@@ -149,6 +168,16 @@ export const sexSymbol = (s: 'F' | 'M') => (s === 'F' ? '♀ female' : '♂ male
 export function deathLineId(cause: string, stage: string): string {
   const own = `death.${cause}.${stage}`;
   return caption(own) ? own : `death.${cause}`;
+}
+
+/**
+ * The death screen's line when a sibling carries on (fresh look 2). `left` counts the sibling about to take over, so
+ * "2 siblings left" (as it read) was one more than the HUD showed a moment later; this says what is left after it.
+ */
+export function siblingCarriesOn(left: number, wild: boolean): string {
+  const after = left - 1;
+  if (after <= 0) return `A sibling carries on from the last checkpoint: the last of the brood.${wild ? ' If it dies too, the line ends here.' : ''}`;
+  return `A sibling carries on from the last checkpoint. After this one, ${siblingWords(after).toLowerCase()} left.`;
 }
 
 /** "Five siblings", "Two siblings": the counts come from params.json, so the setup page can't drift from the game. */

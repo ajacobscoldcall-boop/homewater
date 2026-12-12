@@ -72,6 +72,9 @@ jobs:
         timeout-minutes: 12
       - run: ${{ matrix.display }} npx playwright test --project=${{ matrix.browser }} --trace off --reporter=list ${{ matrix.headed }}
         timeout-minutes: 30
+      - name: Print what failing tests saw
+        if: failure()
+        run: find test-results -name error-context.md -print -exec sed -n '1,200p' {} \; 2>/dev/null | head -1500 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -6,9 +6,11 @@
 //   BOT=<dir>/bot.js node tests/smoke/bughunt5-play.mjs <outDir>
 // Env: DIFF (fieldGuide|wild), SKILL (novice|average|skilled), FORM (desktop|phone), Q (quality, default low),
 // LIVES (lives to play, default 1), SPEECH=1, DOC=1 (Documentary view), RIVER=changing, HABITAT=0|1|2,
-// SEX=0|1, QUICKFIRST=1 (complete the first life's stages at once, so the played lives are later lives),
+// SEX=0|1, FRESH=1 (no seeded settings: a first visit, with the content box on setup), QUICKFIRST=1 (complete the first life's stages at once, so the played lives are later lives),
 // PRESET=jack|custom, QUICKALL=1 (every life quick, for many generations), SHOTS (ms between play shots, default 20000), MAXMIN (default 120), RELOAD=1 (save, reload and Continue at each stage start),
 // QUICKTO=<stage index> (complete earlier stages at once in every played life).
+// KILLP=<0..1> (bug hunt 7: in quick mode each stage ends in a death with this chance instead, so siblings, extinction
+// and strays come up over many generations; KSEED seeds it; causes cycle through KCAUSES, default bear,char,orca,exhaustion).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium, devices } from '@playwright/test';
 
@@ -44,8 +46,8 @@ page.on('console', (m) => {
   }
 });
 await page.addInitScript(
-  ({ speech, doc, touch }) => {
-    if (!localStorage.getItem('homewater.settings')) localStorage.setItem('homewater.settings', JSON.stringify({ volume: 0.8, muted: false, contentSeen: true }));
+  ({ speech, doc, touch, fresh }) => {
+    if (!fresh && !localStorage.getItem('homewater.settings')) localStorage.setItem('homewater.settings', JSON.stringify({ volume: 0.8, muted: false, contentSeen: true }));
     if (speech) localStorage.setItem('homewater.speech', JSON.stringify({ on: true, voice: null, rate: 1 }));
     const acc = JSON.parse(localStorage.getItem('homewater.access') ?? '{}');
     if (doc) acc.documentaryView = true;
@@ -106,7 +108,7 @@ await page.addInitScript(
     };
     document.addEventListener('DOMContentLoaded', watch);
   },
-  { speech: env.SPEECH === '1', doc: env.DOC === '1', touch: FORM === 'phone' },
+  { speech: env.SPEECH === '1', doc: env.DOC === '1', touch: FORM === 'phone', fresh: env.FRESH === '1' },
 );
 await page.addInitScript(BOT);
 await page.goto(BASE);
@@ -184,6 +186,11 @@ let lastSpoken = 0;
 let prevKey = '';
 let reloadedAt = '';
 let lastDone = '';
+const KILLP = Number(env.KILLP ?? 0);
+const KCAUSES = (env.KCAUSES ?? 'bear,char,orca,exhaustion').split(',');
+let kills = 0;
+let seed = Number(env.KSEED ?? 7) >>> 0;
+const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
 const keyWords = /\b(Shift|Space(bar)?|Ctrl|Enter|Esc|WASD|arrow keys?|press [A-Z]\b|hold [A-Z]\b|\[[A-Z]\]|key)\b/;
 while (Date.now() - t0 < MAXMIN * 60_000) {
   const s = await page.evaluate(() => {
@@ -232,6 +239,17 @@ while (Date.now() - t0 < MAXMIN * 60_000) {
   // QUICKTO=<stage index>: stages before it are completed at once in every life played (bug hunt 6: roles on the grounds).
   if (!quick && env.QUICKTO && s.mode === 'playing' && s.stageIndex >= 0 && s.stageIndex < Number(env.QUICKTO)) {
     await page.evaluate(() => window.__hw.completeStage());
+    await page.waitForTimeout(300);
+    continue;
+  }
+  if (quick && s.mode === 'playing' && KILLP > 0 && s.status === 'playing' && rand() < KILLP) {
+    const cause = KCAUSES[kills++ % KCAUSES.length];
+    note(`KILL ${s.stage} ${s.fish} sibs=${s.sibs} (${cause})`);
+    await page.evaluate((c) => {
+      const app = window.__hw.app;
+      app.world.die(c);
+      app.afterStatus(app.world);
+    }, cause);
     await page.waitForTimeout(300);
     continue;
   }

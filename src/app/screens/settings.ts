@@ -11,7 +11,7 @@ import { h } from '../../ui/dom';
 import { playLogPanel } from '../../ui/playLogPanel';
 import type { App } from '../App';
 import { saveSettings, type Settings } from '../settings';
-import { graphicsControls, narrationControls, soundControls } from './options';
+import { graphicsControls, lookControls, narrationControls, soundControls } from './options';
 import { showScreen } from './screen';
 import { speechControls } from './speechControls';
 
@@ -74,7 +74,7 @@ export function showSettings(app: App, back: () => void, tab: SettingsTab = last
         w && app.mode === 'paused' && app.guided(w)
           ? h('div', { class: 'row' }, h('button', { id: 'btn-skip-guide-life', onclick: () => (app.skipGuide(), again()) }, 'Skip the steps for this life'))
           : null;
-      body = gameplayPanel(back, skip);
+      body = gameplayPanel(back, skip, app.lineage?.difficulty === 'wild');
       break;
     }
     case 'controls':
@@ -95,6 +95,13 @@ export function showSettings(app: App, back: () => void, tab: SettingsTab = last
           'Auto picks a starting level for this machine and steps down (High, Medium, Low, then a lower resolution) if the game runs slowly while you play. It never steps back up by itself, so it doesn’t flicker between levels, and it remembers its level for next time. Pick a level to fix it.',
         ),
         h('p', { class: 'muted small' }, 'Low draws less scenery and fewer fish in a school; the game itself is the same at every level.'),
+        h('p', { class: 'label', role: 'heading', 'aria-level': '3' }, 'Look'),
+        lookControls(app),
+        h(
+          'p',
+          { class: 'muted small' },
+          'Photographic, on High only: stone, sand, gravel and bark from photographs of the real thing, and water that takes the red out of distant things as a camera sees it. It costs a little speed. Natural is the game’s plain look, and the one Medium and Low always use.',
+        ),
       );
       break;
     case 'audio':

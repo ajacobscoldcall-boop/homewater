@@ -10,6 +10,7 @@ import { distXZ, v3 } from '../../vec';
 import type { World } from '../../world';
 import { byId, st } from './shared';
 import { crowdInBearView, crowdRel, crowdRole, releaseCrowdFish } from './crowd';
+import { noteBearEscaped } from './seasonPass';
 
 /** Bear preference by kind of fish: males, then large females, jacks last. */
 export function bearWeight(p: Params, kind: 'male' | 'female' | 'jack'): number {
@@ -218,6 +219,8 @@ export function stepBears(w: World, dt: number, playerHidden: boolean, exposure 
           w.die('bear');
           return;
         }
+        // A swipe meant for her that she got out of the way of (the season pass's record; seasonPass.ts).
+        if (bear.value === 0 && !playerIn) noteBearEscaped(w);
         if (caught) {
           s.bearMeal = preyKind(w, caught) ?? 'male';
           s.bearMealSize = caught.value ?? 1;

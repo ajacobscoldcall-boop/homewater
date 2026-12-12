@@ -19,13 +19,16 @@ import type { JournalEntry } from '../ui/journal';
 import { $, h } from '../ui/dom';
 import { narrate } from '../ui/narration';
 import { speech } from '../ui/speech';
-import { caption } from '../ui/text';
-import { Guide } from '../ui/tutorial';
+import { caption, narrationText } from '../ui/text';
+import { Guide, type GuidePrompt } from '../ui/tutorial';
+import { SPEECH } from '../ui/speechConfig';
 import { k } from '../input/bindings';
 import type { SimEvent, StageId } from '../sim/types';
 import type { World } from '../sim/world';
-import { captionTier, SHORT_CAPTIONS } from './captionConfig';
-import { CaptionQueue, type CaptionItem, type QueueEvent, type ShownCaption } from './captionQueue';
+import { captionTier, LEADS, QUIET_AFTER, REDUNDANT, SHORT_CAPTIONS } from './captionConfig';
+import { CaptionQueue, captionShowMs, type CaptionItem, type QueueEvent, type ShownCaption } from './captionQueue';
+import { DirectionVoice, whereId, type DirCue } from './directionVoice';
+import { GuideVoice, type CoveredLine } from './guideVoice';
 
 /** How long a caption stays before fading, by its length, in ms. */
 export { captionShowMs as captionDuration } from './captionQueue';
@@ -69,6 +72,14 @@ export class Messages {
   readonly fresh = new Set<string>();
   /** True while the guide is showing in this life (App sets it). */
   guided: () => boolean = () => false;
+  /** Read captions aloud in a guided life: the steps, and the covered captions they did not say (guideVoice.ts). */
+  readonly guideVoice = new GuideVoice();
+  /** Read captions aloud: directions the screen shows by place (directionVoice.ts). */
+  readonly directionVoice = new DirectionVoice();
+
+  constructor() {
+    this.guide.onShow = (key, p) => this.stepShown(key, p);
+  }
   private stage: StageId | null = null;
   /** Milliseconds of play: the caption clock stops while paused or in menus. */
   private clock = 0;
@@ -76,6 +87,8 @@ export class Messages {
   private chipTimer = 0;
   private chipCount = 0;
   private wasPlaying = false;
+  /** When each line was last said (caption clock), shown or not: for QUIET_AFTER. */
+  private saidAt = new Map<string, number>();
 
   /**
    * Queue a caption by its stable ID. Returns the text that would be shown
@@ -85,8 +98,27 @@ export class Messages {
     const full = caption(id, vars);
     if (!full) return null;
     const tier = captionTier(id);
+    // Kept off the screen for a while after certain lines (QUIET_AFTER): to the "This life" page instead.
+    const quiet = QUIET_AFTER[id];
+    const now = this.clock;
+    this.saidAt.set(id, now);
+    if (quiet?.after.some((a) => now - (this.saidAt.get(a) ?? -Infinity) < quiet.ms)) {
+      this.addLog(id, full, 'missed');
+      return null;
+    }
     if (this.guided() && this.guide.covers(id, tier === 'warning')) {
       this.addLog(id, full, 'guide');
+      // Not shown, but it still happened: lines it makes untrue go (bug hunt 7).
+      this.queue.supersede(id, this.clock);
+      this.apply(this.queue.tick(this.clock));
+      // Read aloud, it is still heard: through the step, or on its own if the step on screen was read earlier.
+      if (speech.on) this.guideVoice.covered({ id, vars, tier, at: this.clock }, this.guide.coversNow(id));
+      return null;
+    }
+    // Saying again what an earlier line of this life said (REDUNDANT): to the "This life" page instead.
+    const same = REDUNDANT[id];
+    if (same?.some((r) => this.queue.current?.id === r || this.queue.waiting.some((w) => w.id === r) || this.log.some((l) => l.id === r && l.how === 'shown'))) {
+      this.addLog(id, full, 'missed');
       return null;
     }
     const text = caption(screenId(id), vars) ?? full;
@@ -95,8 +127,17 @@ export class Messages {
     return text;
   }
 
+  /** A line whose moment has passed leaves the screen and the queue (CaptionQueue.withdraw). */
+  withdraw(id: string): void {
+    if (this.queue.withdraw(id, this.clock)) this.apply(this.queue.tick(this.clock));
+  }
+
   /** The stage the captions belong to (for the log), from App's world. */
   setStage(stage: StageId | null): void {
+    // A stage that has ended takes its lines with it (bug hunt 8: a world moved on without its stage card, as the
+    // review-shot scripts do, showed "An egg in the gravel…" in the lake). The card clears them in play; this is the
+    // guard for any other way in. Lines still waiting go to the journal as the card's clear sends them.
+    if (stage !== this.stage && this.stage !== null && stage !== null) this.clearCaptions();
     this.stage = stage;
   }
 
@@ -107,6 +148,7 @@ export class Messages {
     if (this.wasPlaying && !playing) speech.stopCaptions();
     speech.frame();
     this.wasPlaying = playing;
+    if (playing && speech.on) for (const line of this.guideVoice.due(this.clock)) this.voiceCovered(line);
     // Captions wait (hidden) under the pause menu and the journal, and carry on when play resumes.
     const box = document.getElementById('hud-captions');
     if (box && box.hidden === playing) box.hidden = !playing;
@@ -140,6 +182,8 @@ export class Messages {
   clearCaptions(): void {
     for (const w of this.queue.waiting) this.toJournal(w);
     this.queue.clear();
+    // Covered lines waiting to be read go too: they belong to the stage that ended (bug hunt 8).
+    this.guideVoice.pending = [];
     speech.stopCaptions();
     const box = document.getElementById('hud-captions');
     box?.replaceChildren();
@@ -155,6 +199,42 @@ export class Messages {
     this.clearCaptions();
     this.log = [];
     speech.newLife();
+    this.guideVoice.reset();
+    this.directionVoice.reset();
+  }
+
+  /** Read a further line of the screen on show after its first (a death screen's sibling or brood line). */
+  speakAfter(key: string, text: string | null, vars: Record<string, string | number> = {}): void {
+    speech.screenAfter(key, text, vars);
+  }
+
+  /**
+   * Spoken directions (read aloud only): this frame's cues from the HUD (screens/play.ts). Each is said when it
+   * starts, when its side changes and again while it holds (directionVoice.ts).
+   */
+  directions(cues: readonly DirCue[]): void {
+    if (!speech.on) return;
+    for (const d of this.directionVoice.update(cues, this.clock)) {
+      const where = d.where ? (narrationText(whereId(d.where)) ?? '') : '';
+      const text = narrationText(d.id, { what: d.what ?? '', where });
+      if (!text) continue;
+      speech.say(`dir.${d.key}`, text, 'guide', { rank: d.rank, cutAfterMs: d.cutAfterMs, leadInMs: d.leadInMs, stillShown: () => this.directionVoice.holds(d.key, d.where, this.clock, d.id) });
+    }
+  }
+
+  /** A Field guide step appeared: read it aloud (urgent ones cut in), unless a caption just said what it says. */
+  private stepShown(key: string, p: GuidePrompt): void {
+    if (!speech.on || !this.guideVoice.step(key, p.covers, this.clock)) return;
+    const waitFor = p.covers.flatMap((id) => LEADS[id] ?? []);
+    // Rank 0.9: ahead of a guide-tier caption waiting beside it (which would otherwise take its place in the wait).
+    speech.say(`guide.${key}`, p.said, p.urgent ? 'warning' : 'guide', { rank: p.urgent ? 0 : SPEECH.guide.stepRank, stillShown: () => this.guide.showing(key), waitFor });
+  }
+
+  /** A caption the guide covers, read aloud on its own (it is not shown: the step on screen says it). */
+  private voiceCovered(line: CoveredLine): void {
+    const shownId = screenId(line.id);
+    const until = line.at + captionShowMs(caption(shownId, line.vars) ?? '') + (line.tier === 'warning' ? SPEECH.warningHoldMs : 0);
+    if (speech.caption(shownId, line.vars, line.tier, () => this.clock < until, { waitFor: LEADS[line.id] })) this.guideVoice.voicedCaption(line.id, this.clock);
   }
 
   /** A short flash at the screen's edges: a warning, a jack's opening, or a hit. */
@@ -241,7 +321,9 @@ export class Messages {
   private show(c: ShownCaption): void {
     const shownId = screenId(c.id);
     narrate(shownId, c.vars);
-    speech.caption(shownId, c.vars, c.tier, () => this.queue.current === c);
+    // A warning that waited for a line it must not cut (LEADS) is still read once that line ends.
+    const shownUntil = () => this.queue.current === c || (c.tier === 'warning' && this.clock - c.shownAt < SPEECH.warningHoldMs);
+    if (speech.caption(shownId, c.vars, c.tier, shownUntil, { waitFor: LEADS[c.id] })) this.guideVoice.voicedCaption(c.id, this.clock);
     const full = caption(c.id, c.vars) ?? c.text;
     this.addLog(c.id, full, 'shown');
     const box = document.getElementById('hud-captions');

@@ -5,17 +5,19 @@
  * size so fine, medium and coarse patches look different at a glance.
  */
 import * as THREE from 'three';
-import { envMaterial, fbm, range, rockGeometry, rockLevel, seeded, type Detail } from './kit';
+import { envMaterial, fbm, range, rockGeometry, rockLevel, seeded, type Detail, type EnvMaterial } from './kit';
+import { realLook } from '../look/look';
 
 /** Shared per build of a scene: one rock geometry and material for every patch. */
-let shared: { geo: THREE.BufferGeometry; mat: THREE.MeshLambertMaterial; detail: Detail } | null = null;
+let shared: { geo: THREE.BufferGeometry; mat: EnvMaterial; detail: Detail; real: boolean } | null = null;
 
-function parts(detail: Detail): { geo: THREE.BufferGeometry; mat: THREE.MeshLambertMaterial } {
+function parts(detail: Detail): { geo: THREE.BufferGeometry; mat: EnvMaterial } {
   // Geometry is flagged shared so the renderer won't dispose it with one patch.
-  if (!shared || shared.detail !== detail) {
+  const real = realLook();
+  if (!shared || shared.detail !== detail || shared.real !== real) {
     const geo = rockGeometry(31, rockLevel(detail, false), { base: 0xffffff, flat: 0.62, rough: 0.14 });
     geo.userData.shared = true;
-    shared = { geo, mat: envMaterial({ caustics: 1, roughness: 0.85 }), detail };
+    shared = { geo, mat: envMaterial({ caustics: 1, roughness: 0.85, surface: 'rock' }), detail, real };
   }
   return shared;
 }
@@ -68,7 +70,7 @@ export function buildGravelPatch(radius: number, cobble: number, detail: Detail,
   disc.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   disc.setIndex(idx);
   disc.computeVertexNormals();
-  const discMat = envMaterial({ caustics: 1, grain: { amount: 0.4, scale: Math.min(12, 0.9 / Math.max(0.05, cobble)) } });
+  const discMat = envMaterial({ caustics: 1, grain: { amount: 0.4, scale: Math.min(12, 0.9 / Math.max(0.05, cobble)) }, surface: 'gravel' });
   discMat.polygonOffset = true;
   discMat.polygonOffsetFactor = -2;
   discMat.polygonOffsetUnits = -2;

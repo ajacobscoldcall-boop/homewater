@@ -9,8 +9,10 @@ import { World } from '../../src/sim/world';
 export const FILE = paramFile as ParamFile;
 export const params = (d: Difficulty = 'fieldGuide') => new Params(FILE, d);
 
-export function newWorld(opts: { seed?: number; sex?: Sex; preset?: 'quick' | 'jack'; difficulty?: Difficulty; startStage?: number; habitat?: Habitat } = {}) {
+export function newWorld(opts: { seed?: number; sex?: Sex; preset?: 'quick' | 'jack'; difficulty?: Difficulty; startStage?: number; habitat?: Habitat; set?: Record<string, number>; firstLife?: boolean } = {}) {
   const p = params(opts.difficulty);
+  // Parameter overrides, applied before the world (and its first stage) is built.
+  for (const [id, v] of Object.entries(opts.set ?? {})) p.set(id, v);
   const lineage = foundLineage(p, {
     preset: opts.preset ?? 'quick',
     sex: opts.sex ?? 'F',
@@ -26,6 +28,7 @@ export function newWorld(opts: { seed?: number; sex?: Sex; preset?: 'quick' | 'j
     siblings: 3,
     seed: opts.seed ?? 1234,
     startStage: 0,
+    ...(opts.firstLife ? { firstLife: true } : {}),
   });
   if (opts.startStage) w.debugJumpTo(opts.startStage);
   return { p, w, lineage };

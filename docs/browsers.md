@@ -82,7 +82,7 @@ slower on Low (the water surface's shadow loop). Fixed; see `docs/performance.md
 - **Auto graphics in Safari:** Safari never says whether WebGL is drawn in software (it reports
   "Apple GPU"), so Auto starts at High there and steps down by frame times as usual.
 - **Saves in Safari:** Safari deletes a site's storage after 7 days without a visit (Intelligent
-  Tracking Prevention). The game asks for persistent storage, which Safari may refuse. The title
+  Tracking Prevention). The game asks once for persistent storage (after starting or continuing a lineage), which Safari may refuse. The title
   already says to export the lineage to keep it; that matters most in Safari.
 - **Pointer lock after Esc:** every browser refuses to re-lock the mouse straight after the player
   pressed Esc to leave it; a click on the game locks it again (the existing `help.mouseLock` note).

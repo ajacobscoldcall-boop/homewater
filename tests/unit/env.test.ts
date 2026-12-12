@@ -52,6 +52,9 @@ describe('procedural environment', () => {
         const x = a.min.x + ((i * 37) % 100) / 100 * (a.max.x - a.min.x);
         const z = a.min.z + ((i * 61) % 100) / 100 * (a.max.z - a.min.z);
         if (inWall(w, x, z)) continue;
+        // Land inside the arena's box (the smolt run's island and far bank, smoltChannels.ts): the shallows rule keeps
+        // the fish off it, and the scenery draws its banks there.
+        if (a.floor(x, z) > a.surfaceY) continue;
         // Within a few centimetres: never above the floor the fish collides with by more than that.
         expect(env.ground(x, z) - a.floor(x, z)).toBeLessThan(0.07);
         expect(env.ground(x, z) - a.floor(x, z)).toBeGreaterThan(-0.07);

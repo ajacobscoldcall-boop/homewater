@@ -58,6 +58,7 @@ function touchPicture(on: (k: GuideKey) => boolean): HTMLElement {
     group(on('burst'), 'burst', pad('burst', on('burst'))),
   ];
   if (on('act')) parts.push(group(true, 'act', pad('act', true)));
+  if (on('pass')) parts.push(group(true, 'let the season pass', pad('pass', true)));
   return h('div', { class: 'controls-picture touch', 'aria-label': 'Touch controls' }, ...parts);
 }
 
@@ -72,6 +73,7 @@ export function controlsPicture(lit: readonly GuideKey[]): HTMLElement {
     group(on('burst'), 'burst', cap('burst', on('burst'))),
   ];
   if (on('act')) parts.push(group(true, 'act', cap('act', true)));
+  if (on('pass')) parts.push(group(true, 'let the season pass', cap('pass', true)));
   if (on('mouse')) parts.push(mouse(true));
   return h('div', { class: 'controls-picture', 'aria-label': 'Controls' }, ...parts);
 }

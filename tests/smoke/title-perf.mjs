@@ -22,7 +22,7 @@ for (const preset of presets) {
   for (const place of places) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     await page.goto(`http://localhost:${port}/?quality=${preset}&title=${place}`);
-    await page.waitForFunction(() => window.__hw?.app.titleView.backdrop.active);
+    await page.waitForFunction(() => window.__hw?.app.titleView.backdrop.active && window.__hw.app.titleView.backdrop.draws > 0, null, { timeout: 120_000 }); // drawn (its shaders are warmed first, shaderWarm.ts)
     await page.waitForTimeout(3000); // shader compiles under software GL
     const m = await page.evaluate(async (ms) => {
       const app = window.__hw.app;

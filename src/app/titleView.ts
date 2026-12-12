@@ -32,8 +32,11 @@ export class TitleView {
 
   /** One frame. Returns whether the backdrop has the screen (App then draws no world). */
   frame(app: App, now: number, dt: number): boolean {
-    const on = this.ready && (app.atTitle || !app.world);
-    document.body.classList.toggle('title-backdrop', on);
+    const title = app.atTitle || !app.world;
+    // It also goes on behind a stage card while the stage is made behind it (stagePrep.ts), so the card never
+    // sits over a frozen or blank picture; it is freed the frame the stage is first drawn.
+    const on = this.ready && (title || (app.stagePrep.holding && this.backdrop.active));
+    document.body.classList.toggle('title-backdrop', on && title);
     if (!on) {
       this.backdrop.dispose();
       return false;

@@ -77,13 +77,23 @@ test('read captions aloud speaks the card line and the caption shown', async ({ 
   await page.click('#btn-setup-next');
   await page.click('#btn-accept-name');
   await expect(page.locator('#btn-play')).toBeVisible();
-  // The stage card: the place and season line only.
+  // The stage card: the place and season line, then the year and the objective (keyboard-and-voice playtest), in
+  // narration words, one after another.
   const place = (await page.locator('#card-place').textContent()) ?? '';
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __speech: { spoken: string[] } }).__speech.spoken)).toEqual([place]);
+  const year = ((await page.locator('#card-year').evaluate((el) => el.firstChild?.textContent ?? '')) ?? '').trim();
+  const objective = ((await page.locator('#card-objective').textContent()) ?? '').replace(/\s*\([^)]*\)/g, '');
+  const cardLines = [place, ...(year ? [year] : [])];
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __speech: { spoken: string[] } }).__speech.spoken.length)).toBe(cardLines.length + 1);
   const sp = () => page.evaluate(() => (window as unknown as { __speech: { spoken: string[]; cancels: number; voice: string | null; volume: number } }).__speech);
+  expect((await sp()).spoken.slice(0, cardLines.length)).toEqual(cardLines);
+  const objSaid = (await sp()).spoken[cardLines.length] ?? '';
+  expect(objSaid).not.toMatch(/[{}]/);
+  expect(objSaid.split(' ').slice(0, 3)).toEqual(objective.split(' ').slice(0, 3));
   expect((await sp()).voice).toBe('Local Voice');
   expect((await sp()).volume).toBeGreaterThan(0);
 
+  // Everything said from here on is play's (Begin runs synchronously: the first caption is spoken as it shows).
+  const onCard = (await sp()).spoken.length;
   await page.click('#btn-play');
   // The first caption shown is spoken in its narration words (no key names, no braces).
   const cap = page.locator('#hud-captions .caption').first();
@@ -92,8 +102,10 @@ test('read captions aloud speaks the card line and the caption shown', async ({ 
   expect(shownId).toBeTruthy();
   // Narration words: key placeholders left out, as in the recording script.
   const expected = (CAPTIONS[shownId as string] ?? '').replace(/\s*\{(key|hold):\w+\}/g, '');
-  await expect.poll(async () => (await sp()).spoken[1] ?? '').toBe(expected);
+  await expect.poll(async () => (await sp()).spoken[onCard] ?? '').toBe(expected);
   expect(expected).not.toMatch(/[{}]/);
+  // A Field guide life: the guide's first step is read too, after the caption (it does not cut it).
+  await expect.poll(async () => (await sp()).spoken.slice(onCard)).toContain('Wait for the egg to hatch.');
   // While speech is on, the caption box isn't also read by a screen reader.
   await expect(page.locator('#hud-captions')).toHaveAttribute('aria-live', 'off');
 
@@ -109,5 +121,69 @@ test('read captions aloud speaks the card line and the caption shown', async ({ 
   const after = await sp();
   expect(after.spoken.slice(0, atPause.spoken.length)).toEqual(atPause.spoken);
   expect(after.spoken.filter((t, i) => after.spoken.indexOf(t) !== i)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+/**
+ * A death screen reads the sibling line after the death line (keyboard-and-voice playtest: "After this one, four
+ * siblings left" was shown, never said).
+ */
+test('read captions aloud reads the death line and then the sibling line', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('homewater.speech', JSON.stringify({ on: true, voice: null, rate: 1 }));
+    const w = window as unknown as { __spoken: string[] };
+    w.__spoken = [];
+    let speaking: { onend: (() => void) | null } | null = null;
+    class Utterance {
+      text: string;
+      voice = null;
+      rate = 1;
+      volume = 1;
+      lang = '';
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(t: string) {
+        this.text = t;
+      }
+    }
+    const synth = {
+      speak(u: Utterance) {
+        w.__spoken.push(u.text);
+        speaking = u;
+        setTimeout(() => {
+          if (speaking === u) {
+            speaking = null;
+            u.onend?.();
+          }
+        }, 300);
+      },
+      cancel() {
+        speaking = null;
+      },
+      getVoices: () => [{ name: 'Local Voice', lang: 'en-GB', voiceURI: 'local', localService: true, default: true }],
+      addEventListener() {},
+    };
+    Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: Utterance, configurable: true });
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('./');
+  await page.click('#btn-new');
+  await page.click('[data-preset="quick"]');
+  await page.click('#btn-setup-next');
+  await page.click('#btn-accept-name');
+  await page.click('#btn-play');
+  await page.evaluate(() => {
+    const hw = window.__hw as unknown as { app: { world: { die(c: string): void } }; step(n: number): void };
+    hw.app.world.die('yolk');
+    hw.step(1);
+  });
+  await expect(page.locator('#death-sibling')).toBeVisible({ timeout: 20000 });
+  const sibling = (await page.locator('#death-sibling').textContent()) ?? '';
+  const spoken = () => page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken);
+  await expect.poll(spoken, { timeout: 15000 }).toContain(sibling);
+  const all = await spoken();
+  expect(all.indexOf(sibling)).toBeGreaterThan(all.findIndex((t) => /yolk/i.test(t)));
   expect(errors).toEqual([]);
 });

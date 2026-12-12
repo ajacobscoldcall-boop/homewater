@@ -30,6 +30,12 @@ export const CINEMATICS = {
   /** Keep the camera this far below the surface and above the bottom. */
   surfaceClear: 0.15,
   floorClear: 0.2,
+  /**
+   * A shot planned below the fish that would be in the bed is tried raised first: at the fish's height plus each of
+   * these × (0.5 + 0.5 × the fish's scale), before being pulled in toward the fish (AI first-timer playtest: the
+   * estuary's shot of a fish near the bed came in right against it).
+   */
+  raiseSteps: [-0.3, 0, 0.4, 0.9] as readonly number[],
   /** Keep the camera this far outside banks and walls. */
   wallClear: 0.4,
   /** In the egg stage the camera sits down among the cobbles. */

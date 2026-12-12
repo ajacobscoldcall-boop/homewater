@@ -24,6 +24,7 @@ export const PAD_LAYOUT: { action: Action | 'steer'; pad: string }[] = [
   { action: 'dive', pad: 'Left bumper (LB / L1), D-pad down, or left stick down' },
   { action: 'burst', pad: 'A / ✕' },
   { action: 'act', pad: 'X / □' },
+  { action: 'pass', pad: 'Left stick press (L3)' },
   { action: 'view', pad: 'Y / △' },
   { action: 'details', pad: 'Back / Share' },
   { action: 'photo', pad: 'Right stick press (R3)' },
@@ -70,6 +71,7 @@ export function readPad(s: PadSnapshot): PadState {
   if (btn(s, PAD.lb) || btn(s, PAD.down) || ly > STICK_PRESS) held.add('dive');
   if (btn(s, PAD.a)) held.add('burst');
   if (btn(s, PAD.x)) held.add('act');
+  if (btn(s, PAD.l3)) held.add('pass');
   if (btn(s, PAD.y)) held.add('view');
   if (btn(s, PAD.back)) held.add('details');
   if (btn(s, PAD.r3)) held.add('photo');

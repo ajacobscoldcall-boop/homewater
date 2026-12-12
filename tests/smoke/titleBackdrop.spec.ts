@@ -44,6 +44,8 @@ test('backdrop: draws behind the menu, still with reduced motion, stops while hi
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.reload();
   await page.waitForFunction(() => window.__hw?.app.titleView.backdrop.active);
+  // Its shaders are warmed a few a frame before it first draws (src/render/shaderWarm.ts): wait for that frame.
+  await expect.poll(() => draws(page)).toBeGreaterThanOrEqual(1);
   await page.waitForTimeout(300);
   const c = await draws(page);
   await page.waitForTimeout(600);

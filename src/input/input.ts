@@ -6,10 +6,10 @@
  */
 import { NO_INTENT, type Intent } from '../sim/types';
 import { access } from '../ui/accessibility';
-import { actionFor, bindings, FIXED_PAUSE, SWIM_ACTIONS, type Action } from './bindings';
+import { actionForKey, bindings, FIXED_PAUSE, SWIM_ACTIONS, type Action } from './bindings';
 import { pollPad, readPad, type PadState } from './gamepad';
 // Feel pass: keyboard turn ramp and stick curve (feel.ts); mouse sensitivity and invert from the Controls page.
-import { rampTurn, stickCurve } from './feel';
+import { rampTurn, stickCurve, TAP_DASH_STEPS } from './feel';
 // Touch: the on-screen stick and buttons (touchPad.ts, drawn by src/ui/touchControls.ts) feed the same Intent.
 import { TouchPad, type TouchControl } from './touchPad';
 import { touchActive } from './touchMode';
@@ -36,6 +36,8 @@ export class Input {
   private padPrev = new Set<Action>();
   /** Keyboard turn, ramped toward the held steer keys. */
   private keyTurn = 0;
+  /** Steps of burst still owed to a quick press (INPUT_FEEL.tapDash), in hold mode. */
+  private tapLeft = 0;
   /** The on-screen touch controls' fingers and stick. */
   readonly touch = new TouchPad();
   locked = false;
@@ -45,7 +47,7 @@ export class Input {
   constructor(private readonly canvas: HTMLCanvasElement) {
     window.addEventListener('keydown', (e) => {
       if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return;
-      const action = e.code === FIXED_PAUSE ? 'pause' : actionFor(bindings(), e.code);
+      const action = e.code === FIXED_PAUSE ? 'pause' : actionForKey(bindings(), e.code, { ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey });
       if (!this.down.has(e.code) && action) this.press(action);
       this.down.add(e.code);
       if (action && (SWIM_ACTIONS as readonly string[]).includes(action)) e.preventDefault();
@@ -150,6 +152,11 @@ export class Input {
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
+  /** Whether an action's key or button went down since the last step (not consumed: the next step still sees it). */
+  pressedSince(a: Action): boolean {
+    return this.pressed.has(a);
+  }
+
   /** Intent for one simulation step. Edge flags and mouse deltas are consumed. */
   consume(): Intent {
     const o = access();
@@ -160,7 +167,10 @@ export class Input {
     const heldForward = this.held('forward') ? Math.max(this.pad?.forward ?? 0, this.forwardKeyDown() ? 1 : 0, stick.forward) : 0;
     // The touch stick is analog like the trigger: it swims while pushed, in either forward mode.
     const forward = o.forwardMode === 'toggle' ? Math.max(this.latched.forward ? 1 : 0, stick.forward) : heldForward;
-    const burst = o.burstMode === 'toggle' ? this.latched.burst : this.held('burst');
+    // A press always gives at least a short dash, however soon it is let go (hold mode; toggle latches already).
+    if (this.pressed.has('burst') && o.burstMode !== 'toggle') this.tapLeft = TAP_DASH_STEPS;
+    const burst = o.burstMode === 'toggle' ? this.latched.burst : this.held('burst') || this.tapLeft > 0;
+    this.tapLeft = Math.max(0, this.tapLeft - 1);
     const i: Intent = {
       ...NO_INTENT,
       forward,
@@ -175,6 +185,7 @@ export class Input {
       actionPressed: this.pressed.has('act'),
       risePressed: this.pressed.has('rise'),
       burstPressed: this.pressed.has('burst'),
+      passPressed: this.pressed.has('pass'),
     };
     this.mouseX = 0;
     this.mouseY = 0;
@@ -192,6 +203,7 @@ export class Input {
     this.latched.forward = this.latched.burst = false;
     this.mouseX = this.mouseY = 0;
     this.keyTurn = 0;
+    this.tapLeft = 0;
     this.touch.clear();
   }
 }

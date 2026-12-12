@@ -30,6 +30,11 @@ export const BODY_CHANGE = {
 export const SCENT_SCALE = 1.8;
 /** Even the faintest scent speck keeps this share of full size, so a poorly imprinted fish's scent is faint and patchy, not invisible. */
 export const SCENT_FLOOR = 0.45;
+/**
+ * Scent specks in the return's lake (states 'lake' and 'lakeStray') are drawn this much larger (AI first-timer round
+ * 2: in the lake's green haze the river-sized specks were pin-pricks, and a player saw none for 100 s).
+ */
+export const SCENT_LAKE_SCALE = 2.3;
 
 /**
  * Scent specks' look (fresh look): soft camera-facing glows, `size` world units across at scale 1 (the old

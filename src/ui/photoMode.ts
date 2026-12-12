@@ -17,6 +17,7 @@ import { DEFAULT_PHOTO_OPTIONS, type PhotoOptions } from '../render/photoRig';
 import { quality } from '../render/quality';
 import type { Renderer } from '../render/Renderer';
 import { h } from './dom';
+import { access } from './accessibility';
 import { TOUCH } from '../input/touchConfig';
 import { touchActive } from '../input/touchMode';
 import { pinchStep } from './photoTouch';
@@ -75,6 +76,10 @@ export class PhotoMode {
   private hint: HTMLElement | null = null;
   private mark: HTMLElement | null = null;
   private status: HTMLElement | null = null;
+  /** The white flash and the "Picture saved" note when a picture is taken. */
+  private taken: HTMLElement | null = null;
+  private saved: HTMLElement | null = null;
+  private savedTimer = 0;
   private held = new Set<string>();
   private hintLeft = 0;
   private uiHidden = false;
@@ -279,7 +284,9 @@ export class PhotoMode {
           h('button', { id: 'photo-touch-leave', onclick: (e: Event) => (blur(e), this.host.leave()) }, 'Leave'),
         )
       : null;
-    this.root = h('div', { id: 'photo' }, this.mark, this.hint, this.panel, bar);
+    this.taken = h('div', { id: 'photo-flash', 'aria-hidden': 'true' });
+    this.saved = h('div', { id: 'photo-saved', role: 'status', hidden: true });
+    this.root = h('div', { id: 'photo' }, this.taken, this.mark, this.hint, this.panel, bar, this.saved);
     app.append(this.root);
     this.fillPanel();
     this.refreshVisibility();
@@ -400,6 +407,7 @@ export class PhotoMode {
       link.click();
       this.captures++;
       this.status?.replaceChildren(`Saved ${name}. `, link);
+      this.showTaken();
     } catch (err) {
       this.say(`The picture couldn't be made (${(err as Error).message}).`);
     }
@@ -413,6 +421,28 @@ export class PhotoMode {
       .write([new ClipboardItem({ 'image/png': png })])
       .then(() => this.say('Picture copied. Paste it anywhere that takes images.'))
       .catch(() => this.say('This browser would not copy the picture. Take picture saves it instead.'));
+  }
+
+  /**
+   * A sign that the picture was taken, whether or not the panel is open: a short white flash (left out with reduced
+   * motion) and a "Picture saved" note that fades after `PHOTO.savedNote` ms.
+   */
+  private showTaken(): void {
+    const flash = this.taken;
+    if (flash && !access().reducedMotion) {
+      flash.classList.remove('on');
+      void flash.offsetWidth;
+      flash.style.animationDuration = `${PHOTO.takenFlash}ms`;
+      flash.classList.add('on');
+    }
+    const note = this.saved;
+    if (!note) return;
+    note.textContent = 'Picture saved';
+    note.hidden = false;
+    window.clearTimeout(this.savedTimer);
+    this.savedTimer = window.setTimeout(() => {
+      if (note) note.hidden = true;
+    }, PHOTO.savedNote);
   }
 
   private say(text: string): void {

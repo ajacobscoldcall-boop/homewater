@@ -15,6 +15,19 @@ import { setSwim } from './fishMesh';
 import { GORE, type DeathBeatPlan, type EndScene, type GoreMode } from './goreConfig';
 import { setGore, setGoreEye } from './goreShader';
 import { otherFishLook, senescence, WoundTracker, type Wound } from './wounds';
+import { clearLength, type CameraProbe } from './cameraRig';
+import { LENS } from './cameraConfig';
+import { bodyCapsule } from './hunterBody';
+import { beatWideSpot } from './hunterLens';
+
+/** What the Renderer tells the death beat about the camera (hunters at the lens: a wider frame for a big killer). */
+export interface BeatCamera {
+  /** Frame a big killer wider (off in first person, and for before-and-after shots). */
+  wide: boolean;
+  reducedMotion: boolean;
+  /** What the camera must stay clear of (the play camera's own probe). */
+  probe: CameraProbe | null;
+}
 
 const OTHER_KINDS = new Set(['rival', 'female', 'guardMale', 'jackAI']);
 const tmpV = new THREE.Vector3();
@@ -187,6 +200,8 @@ interface Beat {
   /** A bear has the fish in its jaws (under the water). */
   held: boolean;
   bled: number;
+  /** A big killer: where the camera goes so it reads whole (hunterLens.ts beatWideSpot), or null. */
+  wide: THREE.Vector3 | null;
 }
 
 interface Ending {
@@ -303,7 +318,7 @@ export class GoreLayer {
         killerId = e.id;
       }
     }
-    this.beat = { plan, world: w, t: 0, killerId, killerStart: null, killerYaw: 0, killerRotY: 0, fishStart: new THREE.Vector3(fish.x, fish.y, fish.z), away: 0, held: false, bled: 0 };
+    this.beat = { plan, world: w, t: 0, killerId, killerStart: null, killerYaw: 0, killerRotY: 0, fishStart: new THREE.Vector3(fish.x, fish.y, fish.z), away: 0, held: false, bled: 0, wide: null };
   }
 
   /** The post-spawn sequence: which card is showing (null to stop). */
@@ -320,7 +335,7 @@ export class GoreLayer {
     this.ending = { world: w, scene, sceneT: 0, wear: this.playerWear, roll: 0, sink: 0, close: 0 };
   }
 
-  update(w: World, dt: number, player: THREE.Mesh | null, objects: ReadonlyMap<number, THREE.Object3D>, camera: THREE.PerspectiveCamera): void {
+  update(w: World, dt: number, player: THREE.Mesh | null, objects: ReadonlyMap<number, THREE.Object3D>, camera: THREE.PerspectiveCamera, beatCam: BeatCamera = { wide: false, reducedMotion: false, probe: null }): void {
     // A new life or a sibling: clear the water.
     if (w !== this.lastWorld || w.fish.id !== this.lastFish) {
       this.lastWorld = w;
@@ -352,7 +367,7 @@ export class GoreLayer {
 
     let playerWear = wear;
     if (player) {
-      if (this.beat) this.updateBeat(this.beat, w, dt, player, objects, camera);
+      if (this.beat) this.updateBeat(this.beat, w, dt, player, objects, camera, beatCam);
       if (this.ending) playerWear = this.updateEnding(this.ending, w, dt, player, camera);
       setGore(player.material as THREE.Material, playerWear, this.tracker.wounds, gore);
       setGoreEye(player.material as THREE.Material, this.ending ? (player.geometry.userData.eye as number[] | undefined) : null);
@@ -362,7 +377,7 @@ export class GoreLayer {
     this.cloud.update(dt, performance.now() / 1000, camera, viewHeight);
   }
 
-  private updateBeat(b: Beat, w: World, dt: number, fish: THREE.Mesh, objects: ReadonlyMap<number, THREE.Object3D>, camera: THREE.PerspectiveCamera): void {
+  private updateBeat(b: Beat, w: World, dt: number, fish: THREE.Mesh, objects: ReadonlyMap<number, THREE.Object3D>, camera: THREE.PerspectiveCamera, beatCam: BeatCamera): void {
     b.t = Math.min(8, b.t + dt);
     const t = b.t;
     const plan = b.plan;
@@ -375,6 +390,22 @@ export class GoreLayer {
       b.killerYaw = -killer.rotation.y;
       // Turn away from the camera.
       b.away = Math.atan2(killer.position.z - camera.position.z, killer.position.x - camera.position.x);
+      // Hunters at the lens: a killer too big for the frame (an orca, a seal) is framed wider, side-on to the way it
+      // swims off, so it reads as an animal and not a dark shape filling the screen. A bear has its own framing.
+      const cap = b.plan.style === 'carry' && beatCam.wide ? bodyCapsule(killer) : null;
+      if (cap) {
+        const size = Math.hypot(cap.b.x - cap.a.x, cap.b.y - cap.a.y, cap.b.z - cap.a.z) / 2 + cap.r;
+        const centre = { x: (b.fishStart.x + (cap.a.x + cap.b.x) / 2) / 2, y: (b.fishStart.y + (cap.a.y + cap.b.y) / 2) / 2, z: (b.fishStart.z + (cap.a.z + cap.b.z) / 2) / 2 };
+        const probe = beatCam.probe;
+        const surfaceY = w.arena.surfaceY;
+        const clear = (o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, len: number) => {
+          // Under the surface as well as clear of the ground, walls and scenery.
+          const toTop = d.y > 1e-6 ? (surfaceY - 0.3 - o.y) / d.y : Infinity;
+          return Math.max(0, Math.min(toTop, probe ? clearLength(o, d, len, probe) : len));
+        };
+        const spot = beatWideSpot(centre, { x: Math.cos(b.away), z: Math.sin(b.away) }, camera.position, size, clear);
+        b.wide = spot ? new THREE.Vector3(spot.x, spot.y, spot.z) : null;
+      }
     }
     // The strike: a violent jerk, then thrashing that fades.
     const thrash = Math.max(0, 1 - t / 1.2);
@@ -470,6 +501,12 @@ export class GoreLayer {
       camera.position.lerp(tmpCam, ease(t / GORE.beat.bearCamSeconds));
     }
     const look = tmpW.copy(b.fishStart).lerp(fish.position, ease(t / 0.6) * (b.held ? 0.9 : plan.style === 'lift' ? 0.75 : 0.6));
+    if (b.wide && killer) {
+      // Eased out to the wide spot (a cut with reduced motion), looking part of the way toward the killer's middle.
+      const k = beatCam.reducedMotion ? 1 : ease(t / LENS.beat.seconds);
+      camera.position.lerp(b.wide, k);
+      look.lerp(killer.position, LENS.beat.lookShare * k);
+    }
     if (plan.style === 'lift' && !b.held) camera.position.y = Math.min(w.arena.surfaceY - 0.15, camera.position.y + 0.6 * ease(t / 0.8));
     camera.lookAt(look);
     // Blood and scales: a burst at the strike, then a trail (Unflinching only).

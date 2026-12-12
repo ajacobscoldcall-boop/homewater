@@ -87,7 +87,7 @@ export function smoothPath(p: readonly MapPt[]): string {
 }
 
 export function foodWord(food: number): string {
-  return food >= 1.05 ? 'plenty of food' : food >= 0.85 ? 'food as usual' : food >= 0.6 ? 'thin food' : 'little food';
+  return food >= 1.05 ? 'plenty of food' : food >= 0.85 ? 'food as usual' : food >= 0.6 ? 'less food than usual' : 'little food';
 }
 
 export function oceanMapLayout(plan: readonly SeasonPlan[], index: number, years: number | null, food: number, warmth: Warmth, crowded: boolean): OceanMapLayout {
@@ -95,7 +95,11 @@ export function oceanMapLayout(plan: readonly SeasonPlan[], index: number, years
   const route: MapPt[] = [MOUTH, ...stops.map((s) => ({ x: s.x, y: s.y }))];
   if (years !== null) route.push(MOUTH);
   const now = plan[Math.min(index, plan.length - 1)];
-  const title = now ? `Year ${now.year} at sea · ${now.season} · ${PLACE_LABEL[now.place]}` : '';
+  // The last spring, turning for home, is named without a year (keyboard-and-voice playtest: "Year 3 at sea" right
+  // after "2 years at sea in all" read as a contradiction; it is the spring of the year she comes home).
+  const title = !now ? '' : now.place === 'homeward' ? `${cap(now.season)} · ${PLACE_LABEL[now.place]}` : `Year ${now.year} at sea · ${now.season} · ${PLACE_LABEL[now.place]}`;
   const bits = [now?.place === 'homeward' ? '' : foodWord(food), warmth === 'warm' ? 'a warm year' : warmth === 'cool' ? 'a cool year' : '', crowded && now && (now.season === 'summer' || now.season === 'autumn') ? 'pink salmon about' : ''];
   return { mouth: MOUTH, coast: COAST, stops, route, undecided: years === null, title, sub: bits.filter(Boolean).join(' · ') };
 }
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);

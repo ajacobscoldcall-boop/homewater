@@ -30,6 +30,7 @@ import { distXZ, v3 } from '../../vec';
 import type { World } from '../../world';
 import { fightWinChance } from './largeMale';
 import { clamp01, spawnRival, st } from './shared';
+import { crowdSiteRules } from './reddChoice';
 
 export type CrowdRole = 'F' | 'M' | 'J';
 
@@ -117,16 +118,20 @@ function buildSites(w: World, avoid: readonly Vec3[]): [number, number, number][
   const sites: [number, number, number][] = [];
   const clear = (x: number, z: number, gap: number) => avoid.every((a) => Math.hypot(a.x - x, a.z - z) > gap) && sites.every((s) => Math.hypot(s[0] - x, s[1] - z) > spacing);
   const per = Math.round(p.get('spawn.crowd.patchMaxRedds'));
+  // A female's choice of redd site (reddChoice.ts): more redds round the busy site, none near the quiet one.
+  const rules = crowdSiteRules(w);
   for (const g of patches) {
     // Round the edge, leaving the middle of each patch open for the player.
     const a0 = w.rng.range(0, Math.PI * 2);
-    for (let i = 0; i < per; i++) {
-      const a = a0 + (i * Math.PI * 2) / Math.max(1, per) + w.rng.range(-0.4, 0.4);
-      const x = g.pos.x + Math.cos(a) * (g.radius + 0.45);
-      const z = g.pos.z + Math.sin(a) * (g.radius + 0.45);
+    const n = rules ? rules.rim(g) : per;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i * Math.PI * 2) / Math.max(1, n) + w.rng.range(-0.4, 0.4);
+      const out = rules ? rules.rimOut(g) : 0.45;
+      const x = g.pos.x + Math.cos(a) * (g.radius + out);
+      const z = g.pos.z + Math.sin(a) * (g.radius + out);
       // Never inside another patch that overlaps this one.
       const offPatches = patches.every((o) => Math.hypot(o.pos.x - x, o.pos.z - z) > o.radius + 0.3);
-      if (offPatches && clear(x, z, 2.5)) sites.push([x, z, g.value ?? 0.5]);
+      if (offPatches && clear(x, z, 2.5) && !rules?.keepClear(x, z)) sites.push([x, z, g.value ?? 0.5]);
     }
   }
   // Open bed between the patches, in a loose grid.
@@ -137,6 +142,7 @@ function buildSites(w: World, avoid: readonly Vec3[]): [number, number, number][
       const jx = x + w.rng.range(-0.5, 0.5);
       const jz = z + w.rng.range(-0.4, 0.4);
       if (patches.some((g) => Math.hypot(g.pos.x - jx, g.pos.z - jz) < g.radius + 0.6)) continue;
+      if (rules?.keepClear(jx, jz)) continue;
       open.push([jx, jz, p.get('spawn.crowd.openQuality')]);
     }
   }

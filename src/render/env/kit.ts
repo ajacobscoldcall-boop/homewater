@@ -7,6 +7,9 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { noise3 } from '../geo';
+import { LOOK_TUNE, realLook } from '../look/look';
+import { SURFACE_SHADING } from '../look/lookConfig';
+import { bedOf, REAL_COLOR, REAL_FRAGMENT_PARS, REAL_NORMAL, REAL_ROUGH, REAL_VERTEX, REAL_VERTEX_PARS, realAmbient, realCaustics, realFar, surfaceUniforms, type SurfaceAsk } from '../look/surfaces';
 import { quality } from '../quality';
 import { sharedWater } from '../water';
 
@@ -115,27 +118,60 @@ export interface EnvMaterialOpts {
   grain?: { amount: number; scale: number };
   /** "Running dry": darker wet stone in a band above the falling waterline, paler dry stone below full water (`wetBand`). */
   wet?: boolean;
+  /**
+   * Fades out by dither where it stands between the camera and the fish, like the swaying plants (`plantView`), but
+   * only down to `STONE_SEE_THROUGH` and not at the lens: the egg's big stones hid the alevin hiding against them
+   * (AI first-timer playtest).
+   */
+  seeThrough?: boolean;
+  /**
+   * The photoreal look test (look/look.ts, High only, off by default): the scanned surface this material shows, or
+   * `{ bed }` for a terrain that turns from its channel to its bank where it rises (look/lookConfig.ts, BEDS).
+   * Ignored with the look off.
+   */
+  surface?: SurfaceAsk;
 }
+
+/** A scenery material: Lambert, or physically based with a scanned surface in the photoreal look test. */
+export type EnvMaterial = THREE.MeshLambertMaterial | THREE.MeshStandardMaterial;
+
+/** How much of a see-through stone between the camera and the fish is dithered away (0..1). */
+export const STONE_SEE_THROUGH = 0.82;
 
 /**
  * The one material family for scenery: vertex colours (and instance colours),
  * optional caustics that work with instancing, and optional sway. Settings
  * are uniforms and defines, so one shader program serves every place.
  */
-export function envMaterial(opts: EnvMaterialOpts = {}): THREE.MeshLambertMaterial {
+export function envMaterial(opts: EnvMaterialOpts = {}): EnvMaterial {
   // Lambert: scenery is matte anyway, and it is much cheaper per pixel than the PBR material.
-  const m = new THREE.MeshLambertMaterial({
+  // The photoreal look test swaps in the physically based material with a scanned surface (look/surfaces.ts).
+  const real = !!opts.surface && realLook();
+  const base = {
     vertexColors: true,
     side: opts.side ?? THREE.FrontSide,
     flatShading: opts.flatShading ?? false,
     emissive: new THREE.Color(opts.emissive ?? 0x000000),
-  });
+  };
+  const standard = real && (LOOK_TUNE.shading ?? SURFACE_SHADING) === 'standard';
+  const m: EnvMaterial = standard ? new THREE.MeshStandardMaterial({ ...base, roughness: 1, metalness: 0 }) : new THREE.MeshLambertMaterial(base);
   const defines: Record<string, string> = {};
   if (opts.sway) defines.HW_SWAY = '';
   // Caustics follow the graphics preset: off on Low, where they were the biggest cost.
   if (opts.caustics && quality.caustics > 0) defines.HW_CAUSTICS = '';
-  if (opts.grain) defines.HW_GRAIN = '';
+  // The scan carries its own grain.
+  if (opts.grain && !real) defines.HW_GRAIN = '';
+  const bed = real && opts.surface ? bedOf(opts.surface) : null;
+  // Scenery left matte (plants, grass) in the real look: the hemisphere light it lives on is turned down there to make
+  // room for the scanned surfaces' environment light, which Lambert does not take, so it gets its ambient back.
+  if (!standard && realLook()) defines.HW_REAL_PLAIN = '';
+  if (real) {
+    defines.HW_REAL = '';
+    if (bed) defines.HW_BED = '';
+    if (bed?.c) defines.HW_BED3 = '';
+  }
   if (opts.wet) defines.HW_WET = '';
+  if (opts.seeThrough) defines.HW_SEETHROUGH = '';
   // Keep any defines the material has and add ours.
   const own = m as unknown as { defines?: Record<string, string> };
   own.defines = { ...(own.defines ?? {}), ...defines };
@@ -146,8 +182,11 @@ export function envMaterial(opts: EnvMaterialOpts = {}): THREE.MeshLambertMateri
     uCaustics: { value: opts.caustics ?? 0 },
     uGrain: { value: opts.grain?.amount ?? 0 },
     uGrainScale: { value: opts.grain?.scale ?? 1 },
+    ...(real && opts.surface ? surfaceUniforms(opts.surface) : {}),
+    ...(real ? { uRealCaustics: realCaustics, uRealFar: realFar } : {}),
   };
   m.userData.env = uniforms;
+  if (real) m.userData.surface = typeof opts.surface === 'string' ? opts.surface : 'bed';
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = sharedWater.uTime;
     shader.uniforms.uLight = sharedWater.uLight;
@@ -155,6 +194,7 @@ export function envMaterial(opts: EnvMaterialOpts = {}): THREE.MeshLambertMateri
     shader.uniforms.uWet = wetBand;
     shader.uniforms.uPlantFish = plantView.fish;
     shader.uniforms.uPlantCone = plantView.cone;
+    shader.uniforms.uRealAmbient = realAmbient;
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -163,6 +203,7 @@ export function envMaterial(opts: EnvMaterialOpts = {}): THREE.MeshLambertMateri
         varying vec3 vHwWorld;
         varying float vHwUp;
         uniform float uTime;
+        ${REAL_VERTEX_PARS}
         #ifdef HW_SWAY
         attribute float aSway;
         uniform float uSwayAmp;
@@ -199,7 +240,8 @@ export function envMaterial(opts: EnvMaterialOpts = {}): THREE.MeshLambertMateri
           #endif
           vHwWorld = (modelMatrix * hwW).xyz;
           vHwUp = inverseTransformDirection(transformedNormal, viewMatrix).y;
-        }`,
+        }
+        ${REAL_VERTEX}`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -216,12 +258,17 @@ export function envMaterial(opts: EnvMaterialOpts = {}): THREE.MeshLambertMateri
         uniform float uGrainScale;
         uniform vec4 uPlantFish;
         uniform vec4 uPlantCone;
+        uniform float uRealAmbient;
         float hwHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float hwVN(vec2 p) {
           vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
           return mix(mix(hwHash(i), hwHash(i + vec2(1.0, 0.0)), u.x), mix(hwHash(i + vec2(0.0, 1.0)), hwHash(i + 1.0), u.x), u.y);
         }
-        ${CAUSTIC_GLSL}`,
+        ${CAUSTIC_GLSL}
+        ${REAL_FRAGMENT_PARS}
+        #ifdef HW_REAL
+        uniform float uRealCaustics;
+        #endif`,
       )
       .replace(
         '#include <color_fragment>',
@@ -236,6 +283,17 @@ export function envMaterial(opts: EnvMaterialOpts = {}): THREE.MeshLambertMateri
           float hwBefore = 1.0 - smoothstep(0.85, 0.97, hwDF / hwDFish);
           float hwLens = 1.0 - smoothstep(uPlantCone.z, uPlantCone.w, hwDF);
           if (max(hwCone * hwBefore, hwLens) > hwHash(floor(gl_FragCoord.xy))) discard;
+        }
+        #endif
+        #ifdef HW_SEETHROUGH
+        if (uPlantFish.w > 0.0) {
+          vec3 hwToF = vHwWorld - cameraPosition;
+          vec3 hwToFish = uPlantFish.xyz - cameraPosition;
+          float hwDF = length(hwToF);
+          float hwDFish = max(1e-3, length(hwToFish));
+          float hwCone = smoothstep(uPlantCone.x, uPlantCone.y, dot(hwToF / max(1e-3, hwDF), hwToFish / hwDFish));
+          float hwBefore = 1.0 - smoothstep(0.88, 0.99, hwDF / hwDFish);
+          if (hwCone * hwBefore * ${STONE_SEE_THROUGH.toFixed(2)} > hwHash(floor(gl_FragCoord.xy))) discard;
         }
         #endif
         #ifdef HW_GRAIN
@@ -256,8 +314,12 @@ export function envMaterial(opts: EnvMaterialOpts = {}): THREE.MeshLambertMateri
           float hwLine = 1.0 - smoothstep(0.0, 0.05 + 0.006 * length(vHwWorld - cameraPosition), abs(hwAbove + 0.02));
           diffuseColor.rgb *= (1.0 - 0.45 * hwBand * uWet.y) * (1.0 + 0.22 * hwDry) * (1.0 + 0.9 * hwLine);
         }
-        #endif`,
+        #endif
+        ${REAL_COLOR}`,
       )
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${REAL_ROUGH}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n#ifdef HW_REAL_PLAIN\nreflectedLight.indirectDiffuse *= uRealAmbient;\n#endif`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${REAL_NORMAL}`)
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
@@ -266,6 +328,9 @@ export function envMaterial(opts: EnvMaterialOpts = {}): THREE.MeshLambertMateri
           float hwDepth = max(0.0, uSurf - vHwWorld.y);
           float hwUp = clamp(vHwUp, 0.0, 1.0);
           float hwC = hwEnvCaustic(vHwWorld.xz, uTime) * exp(-hwDepth * 0.09) * uLight * step(vHwWorld.y, uSurf);
+          #ifdef HW_REAL
+          hwC *= uRealCaustics;
+          #endif
           totalEmissiveRadiance += vec3(0.55, 0.62, 0.55) * hwC * 0.22 * uCaustics * diffuseColor.rgb * 2.2 * hwUp;
         }
         #endif`,

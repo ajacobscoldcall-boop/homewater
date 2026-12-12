@@ -1,7 +1,12 @@
 /** The ?debug=1 playtest panel: stats, stage select, complete stage / kill fish, run report, the year's run size and water, trait editor. */
+import { touchActive } from '../input/touchMode';
 import { TRAIT_IDS } from '../sim/types';
+import { access } from '../ui/accessibility';
 import { $, h } from '../ui/dom';
 import type { App } from './App';
+import { runReport } from './runReport';
+import { targetCatch } from '../sim/population';
+import { lookRequested, lookUrl } from '../render/look/look';
 
 /** Debug panel water presets: name, flow, temperature (YearConditions). */
 const DEBUG_WATER: [string, number, number][] = [
@@ -36,11 +41,16 @@ export class DebugPanel {
         h(
           'div',
           { class: 'row' },
-          // The year's run (1 = typical; the spawning grounds fill for it when the stage starts, e.g. after Stage select).
+          // The year's run (1 = typical; the spawning grounds fill for it when the stage starts, e.g. after Stage select),
+          // fished as the population model would fish it (its target catch), so a big run also brings more gillnet lines
+          // on the return and a small one closes the fishery (crowded nets; press return after).
           h('span', {}, 'Run'),
           ...[0.4, 1, 2.4].map((r) =>
-            h('button', { onclick: () => { if (w()) { w()!.conditions.runSize = r; delete w()!.conditions.harvestRate; } } }, r === 0.4 ? 'small' : r === 1 ? 'typical' : 'big'),
+            h('button', { onclick: () => { if (w()) { w()!.conditions.runSize = r; w()!.conditions.harvestRate = targetCatch(w()!.p, r) / r; } } }, r === 0.4 ? 'small' : r === 1 ? 'typical' : 'big'),
           ),
+          // A changing river's set-net lines on the approach, on top of the fishery's (press return after).
+          h('span', {}, 'Set nets'),
+          ...[0, 2].map((n) => h('button', { onclick: () => { if (w()) w()!.conditions.setNets = n; } }, n ? '+2' : 'none')),
         ),
         h(
           'div',
@@ -61,6 +71,14 @@ export class DebugPanel {
           ...DEBUG_WATER.map(([name, flow, temperature]) =>
             h('button', { onclick: () => { if (w()) Object.assign(w()!.conditions, { flow, temperature }); } }, name),
           ),
+        ),
+        h(
+          'div',
+          { class: 'row' },
+          // The photoreal look test (render/look/look.ts): read at load and drawn only on High, so this reloads the page.
+          h('span', {}, `Look (${lookRequested()}, High only)`),
+          h('button', { onclick: () => (location.href = lookUrl(location.href, false)) }, 'plain'),
+          h('button', { onclick: () => (location.href = lookUrl(location.href, true)) }, 'real'),
         ),
         h('div', { id: 'dbg-traits' }),
       );
@@ -88,7 +106,26 @@ export class DebugPanel {
   private async copyReport(): Promise<void> {
     const app = this.app;
     const w = app.world;
-    const report = JSON.stringify({ build: import.meta.env.MODE, fps: Math.round(app.fps), drawCalls: app.renderer.drawCalls, graphics: app.graphics.describe(), run: w?.summary(), generation: app.lineage?.generation }, null, 2);
+    const report = runReport({
+      build: import.meta.env.MODE,
+      fps: app.fps,
+      drawCalls: app.renderer.drawCalls,
+      graphics: app.graphics.describe(),
+      run: w?.summary(),
+      generation: app.lineage?.generation,
+      settings: {
+        difficulty: app.lineage?.difficulty,
+        riverMode: app.lineage?.riverMode,
+        guided: !!w && app.guided(w),
+        gore: app.settings.gore,
+        quality: app.settings.quality,
+        muted: app.settings.muted,
+        touch: touchActive(),
+        ...access(),
+      },
+      lines: app.messages.log,
+      deaths: app.deaths,
+    });
     try {
       await navigator.clipboard.writeText(report);
     } catch {

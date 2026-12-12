@@ -19,10 +19,12 @@ describe('menu navigation', () => {
     expect(nearestInDirection(menu[4]!, menu, 'right')).toBe(-1);
   });
 
-  it('prefers the control straight below over a nearer diagonal one', () => {
+  it('never skips a row: the next row down wins even when its control sits off to the side (keyboard-and-voice playtest)', () => {
     const from = box(0, 0);
     const boxes = [box(400, 50), box(0, 120)];
-    expect(nearestInDirection(from, boxes, 'down')).toBe(1);
+    expect(nearestInDirection(from, boxes, 'down')).toBe(0);
+    // Within one row, the control straight below beats one off to the side.
+    expect(nearestInDirection(from, [box(400, 60), box(0, 62)], 'down')).toBe(1);
   });
 
   it('ignores controls on the same line when moving down', () => {

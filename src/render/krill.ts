@@ -14,9 +14,11 @@
  * krill (by scenery detail), drawn with a lean model in play.
  */
 import * as THREE from 'three';
+import { markAid } from './look/look';
 import type { Entity } from '../sim/types';
 import { buildFishGeometry } from './fishMesh';
 import { col, GeoBuilder } from './geo';
+import { SEA_PATCH_LOOK } from './foodLookConfig';
 import { softPointsMaterial } from './midwater';
 import { quality } from './quality';
 import { MODEL_SCALE } from './scaleConfig';
@@ -106,6 +108,14 @@ export class FoodSwarm {
   private hazeColour: Float32Array;
   private hazeSize: Float32Array;
   private hazeAlpha: Float32Array;
+  /**
+   * AI first-timer playtest (item 10): one large soft glow at each food patch's centre, sized and brightened by its
+   * food, so the season's choice (the thick patch or the thin one) can be seen from across the water.
+   */
+  private patchGlow: THREE.Points;
+  private patchPos = new Float32Array(6);
+  private patchSize = new Float32Array(2);
+  private patchAlpha = new Float32Array(2);
 
   constructor(fog = new THREE.FogExp2(0x123d5a, 0.03)) {
     const krillMat = new THREE.MeshStandardMaterial({
@@ -148,10 +158,55 @@ export class FoodSwarm {
     this.haze = new THREE.Points(geo, softPointsMaterial(fog));
     this.haze.frustumCulled = false;
     this.group.add(this.haze);
+    const P = SEA_PATCH_LOOK;
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', new THREE.BufferAttribute(this.patchPos, 3).setUsage(THREE.DynamicDrawUsage));
+    pg.setAttribute('aColor', new THREE.BufferAttribute(new Float32Array([...P.colour, ...P.colour]), 3));
+    pg.setAttribute('aSize', new THREE.BufferAttribute(this.patchSize, 1).setUsage(THREE.DynamicDrawUsage));
+    pg.setAttribute('aAlpha', new THREE.BufferAttribute(this.patchAlpha, 1).setUsage(THREE.DynamicDrawUsage));
+    pg.setDrawRange(0, 0);
+    this.patchGlow = new THREE.Points(pg, markAid(softPointsMaterial(fog, { minPx: P.minPx, maxPx: P.maxPx, fogShare: P.fogShare })));
+    this.patchGlow.frustumCulled = false;
+    this.group.add(this.patchGlow);
+  }
+
+  /** Each patch's centre (the food's shared `home`) and its live food, at most two, thickest first. Pure. */
+  static patchesOf(food: readonly Entity[]): { x: number; y: number; z: number; count: number }[] {
+    const by = new Map<object, { x: number; y: number; z: number; count: number }>();
+    for (const e of food) {
+      if (!e.alive || !e.home) continue;
+      const p = by.get(e.home);
+      if (p) p.count++;
+      else by.set(e.home, { x: e.home.x, y: e.home.y, z: e.home.z, count: 1 });
+    }
+    return [...by.values()].sort((a, b) => b.count - a.count).slice(0, 2);
+  }
+
+  /**
+   * Place the patch glows: the thick patch larger and brighter than the thin one. `richAt` is the sim's richer patch
+   * (oceanView), so the glow and the HUD's "thick food" mark agree; without it, the patch with more food.
+   */
+  private placePatches(food: readonly Entity[], px: number, fogDensity: number, richAt: { x: number; y: number; z: number } | null): void {
+    const P = SEA_PATCH_LOOK;
+    const list = FoodSwarm.patchesOf(food);
+    list.forEach((p, i) => {
+      this.patchPos.set([p.x, p.y, p.z], i * 3);
+      this.patchSize[i] = Math.min(P.max, P.base + P.perFood * p.count);
+      // Thick and thin by comparison with the other patch; one patch alone reads as thick.
+      const thick = richAt ? Math.hypot(p.x - richAt.x, p.y - richAt.y, p.z - richAt.z) < 0.5 : i === 0 && (list.length < 2 || p.count > list[1]!.count * 1.15);
+      this.patchAlpha[i] = thick ? P.alphaThick : P.alphaThin;
+    });
+    const g = this.patchGlow.geometry;
+    g.setDrawRange(0, list.length);
+    for (const name of ['position', 'aSize', 'aAlpha']) (g.getAttribute(name) as THREE.BufferAttribute).needsUpdate = true;
+    const m = this.patchGlow.material as THREE.ShaderMaterial;
+    m.uniforms.uPx!.value = px;
+    m.uniforms.uFogDensity!.value = fogDensity;
+    this.patchGlow.visible = list.length > 0;
   }
 
   /** Place the swarm around the given food entities. `t` is the stage clock in seconds; px from midwater.pixelsPerUnit. */
-  update(food: readonly Entity[], t: number, px = 400, fogDensity = 0.03): void {
+  update(food: readonly Entity[], t: number, px = 400, fogDensity = 0.03, richAt: { x: number; y: number; z: number } | null = null): void {
     let nk = 0;
     let nf = 0;
     let ns = 0;
@@ -231,6 +286,7 @@ export class FoodSwarm {
     const hm = this.haze.material as THREE.ShaderMaterial;
     hm.uniforms.uPx!.value = px;
     hm.uniforms.uFogDensity!.value = fogDensity;
+    this.placePatches(food, px, fogDensity, richAt);
     this.krill.count = nk;
     this.fish.count = nf;
     this.squid.count = ns;

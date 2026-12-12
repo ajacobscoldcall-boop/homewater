@@ -689,6 +689,21 @@ function computeDryView(w: World, s: DryState): DryView {
   };
 }
 
+/**
+ * The lowest the water goes in the draw under way (warning, fall or hold), else the level now: the HUD's chip says
+ * whether the fish's spot stays deep enough through it (review 7). Pure: reads the planned cycles, draws nothing.
+ */
+export function dryDrawLow(w: World): number | null {
+  const s = st(w);
+  if (!s) return null;
+  const L = levelAt(w, s, w.stageTime);
+  if (L.phase !== 'warn' && L.phase !== 'fall' && L.phase !== 'hold') return s.level;
+  return baseLevel(w, L.cycle) - s.cycles[L.cycle % s.cycles.length]!.draw;
+}
+
+/** The depth of water the fish needs to swim (its body: the shallows rule in `constrain`). */
+export const dryNeedDepth = (w: World): number => needDepth(w);
+
 /** The level at a future stage time (bots plan with it; the renderer doesn't need it). */
 export function dryLevelAt(w: World, t: number): number | null {
   const s = st(w);

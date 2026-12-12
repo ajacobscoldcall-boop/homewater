@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { haloclineDepth, salinityAt, salinityLayers } from '../sim/stages/estuary';
 import type { SmoltView } from '../sim/stages/smolt';
+import { SMOLT_HALF_WIDTH } from '../sim/stages/smoltChannels';
 import type { World } from '../sim/world';
 import { ESTUARY } from './estuaryConfig';
 import { NIGHT } from './nightConfig';
@@ -134,7 +135,8 @@ export function buildHalocline(w: World): THREE.Mesh | null {
   const H = ESTUARY.halocline;
   const x0 = p.get('smolt.mouthStart');
   const x1 = w.arena.max.x;
-  const z = w.arena.max.z;
+  // The river's own half-width (the arena reaches further where the river splits upstream: smoltChannels.ts).
+  const z = SMOLT_HALF_WIDTH;
   const seg = H.segments;
   const pos: number[] = [];
   const col: number[] = [];

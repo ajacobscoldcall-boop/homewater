@@ -20,7 +20,11 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" />
+    <!-- The fonts never hold up the first paint (docs/performance.md, "Load"): the page shows in the fallback fonts and
+         swaps when they arrive (display=swap). Loaded as a print stylesheet, switched on once it has loaded. -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" /></noscript>
   </head>
   <body>
     <div id="app">
@@ -33,14 +37,16 @@
           <div id="hud-objective"></div>
         </div>
         <div id="hud-bars" hidden></div>
-        <div id="hud-vitals-wrap"><div id="hud-vitals"></div><div id="hud-water" hidden></div></div>
+        <div id="flow-arrow" aria-hidden="true" hidden></div><div id="hud-vitals-wrap"><div id="hud-vitals"></div><div id="hud-flow" hidden></div><div id="hud-water" hidden></div></div>
         <div id="edge-shadow"></div>
+        <div id="edge-pull"></div>
         <div id="hud-oceanmap" hidden></div>
         <div id="threats"></div>
         <div id="hud-captions" aria-live="polite"></div>
         <div id="hud-hint"></div>
       </div>
-      <div id="screen"></div>
+      <!-- Shown from the first paint until the title replaces it (showScreen), so the page is never blank while the game loads. -->
+      <div id="screen"><div class="panel title" id="boot-splash"><div class="title-head"><p class="label">A sockeye salmon lifecycle simulator</p><h1>Home<span>water</span></h1><p class="muted" role="status">Loading the river…</p></div></div></div>
       <div id="debug" hidden></div>
       <!-- Phones held upright (touch only; src/ui/touch.css). -->
       <div id="rotate" role="alert"><div><div class="rotate-icon"></div><h2>Turn your device sideways</h2><p>Homewater plays in landscape.</p></div></div>

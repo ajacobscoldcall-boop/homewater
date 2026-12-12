@@ -9,7 +9,7 @@ import { fryDaySky, LAKE_SPLASH } from './lakeDay';
 import { oceanView, type OceanView } from '../sim/stages/ocean';
 import { easeLook, oceanLook, oceanSchools, type OceanLook } from './oceanLook';
 import type { ArenaKind } from '../sim/stages';
-import { returnLayout, returnUpstream } from '../sim/stages/return';
+import { netLineUp, returnLayout, returnUpstream } from '../sim/stages/return';
 import { lakeBearOut, lakeView } from '../sim/stages/returnLake';
 import { roleOf, spawnState } from '../sim/stages/spawn';
 import type { Entity, EntityKind } from '../sim/types';
@@ -18,7 +18,8 @@ import type { World } from '../sim/world';
 import { animalOf, BEAR_FORE_X, createBear, createChar, createGull, createMerganser, createOrca, createSeal, createShark } from './animals';
 import { buildEnvironment, buildGravelPatch, type Detail, type EnvScene } from './env';
 import { bodyLook } from './bodyChange';
-import { SCENT_FLOOR, SCENT_LOOK, SCENT_SCALE, scentNearFade } from './bodyConfig';
+import { SCENT_FLOOR, SCENT_LAKE_SCALE, SCENT_LOOK, SCENT_SCALE, scentNearFade } from './bodyConfig';
+import { DRIFT_LOOK } from './foodLookConfig';
 import { buildFishGeometry, createFish, setSwim, shapeKey, type FishLook, type FishShape, type FishUniforms } from './fishMesh';
 import { FoodSwarm } from './krill';
 import { LightShafts, MarineSnow, sharedWater, surfaceMaterial } from './water';
@@ -46,9 +47,12 @@ import { PhotoRig } from './photoRig';
 import { quality, type Quality } from './quality';
 import { adaptDetail, frameQuality, pixelRatioFor, skipInstance } from './qualityRender';
 // Fellow migrants on the return and their splashes at the falls (migrants.ts).
-import { MigrantLayer } from './migrants';
+import { MIGRANT_FX, MIGRANT_LENS, MigrantLayer } from './migrants';
 // The crowd on the spawning grounds: other spawners, their redds and the dead (crowd.ts).
 import { CROWD_KINDS, CrowdLayer } from './crowd';
+import { Finish } from './look/finish';
+import { AID_LAYER, markAid, realLook } from './look/look';
+import { realAmbient, realCaustics, setSurfaceAnisotropy, setSurfacePlace } from './look/surfaces';
 // Performance: keeps shader programs compiled while materials come and go (programKeeper.ts).
 import { ProgramKeeper } from './programKeeper';
 import { WaterFeel } from './waterFeel';
@@ -60,10 +64,14 @@ import { ThreatCues } from './threatCues';
 import { fallsView } from '../sim/stages/falls';
 import { TrackGlow, glowTexture } from './trackGlow';
 import { YouGlow } from './youGlow';
-import { NET_ENDS } from './netConfig';
+import { ReddSiteRings } from './reddSites';
+import { buildGillnet } from './gillnet';
 import { plantView } from './env/kit';
 import { BROOD_TINT } from './youGlowConfig';
-import { PLANT_NEAR, CAMERA } from './cameraConfig';
+import { PLANT_NEAR, CAMERA, LENS } from './cameraConfig';
+import { lensFade, lensFadeOn } from './lensFade';
+import { bodyCapsule } from './hunterBody';
+import type { Capsule } from './hunterLens';
 import { SceneryProbe } from './sceneryProbe';
 import { access, setAccess } from '../ui/accessibility';
 // Scale and looks (scaleConfig.ts): every model's drawn size, eggs, plankton swarms, drifting matter, the smolt run's night.
@@ -77,7 +85,7 @@ import { smoltView } from '../sim/stages/smolt';
 import { drawnBedTop, easeLift, restLift, type DrawnPatch } from './bedRest';
 import { BED } from './bedConfig';
 import { ReddThreats } from './reddThreats';
-import { REDD_FX } from './reddThreatsConfig';
+import { fleckNearFade, REDD_FX } from './reddThreatsConfig';
 import { createSculpin } from './sculpin';
 import { SCULPIN_TOP } from '../sim/stages/eggThreats';
 import { DryLook } from './dryLook';
@@ -127,6 +135,19 @@ const projF = new THREE.Vector3();
 const projD = new THREE.Vector3();
 // Per-frame scratch (performance: no allocation in the frame loop).
 const tmpE = new THREE.Euler();
+const streakX = new THREE.Vector3();
+const streakY = new THREE.Vector3();
+const streakZ = new THREE.Vector3();
+const streakM = new THREE.Matrix4();
+/** A camera-facing quad whose long side lies along the world's +x (the lake's drift to the outlet), as seen from the camera. */
+function driftStreak(camera: THREE.Camera, at: THREE.Vector3, out: THREE.Quaternion): void {
+  streakZ.copy(camera.position).sub(at).normalize();
+  streakX.set(1, 0, 0).addScaledVector(streakZ, -streakZ.x);
+  if (streakX.lengthSq() < 1e-6) streakX.set(0, 1, 0).addScaledVector(streakZ, -streakZ.y);
+  streakX.normalize();
+  streakY.crossVectors(streakZ, streakX);
+  out.setFromRotationMatrix(streakM.makeBasis(streakX, streakY, streakZ));
+}
 const smoltE = new THREE.Euler(0, 0, 0, 'YZX');
 const camFish = new THREE.Vector3();
 const camWant = new THREE.Vector3();
@@ -192,6 +213,8 @@ export class Renderer {
   /** Gravel patches as drawn this frame, and the frame's dt, for resting fish on the bed. */
   private patches: DrawnPatch[] = [];
   private frameDt = 0;
+  /** 0..1: how far the plants' fade has opened for a fish hidden in the lake's weeds (PLANT_NEAR.hidden). */
+  private weedsOpen = 0;
   // Reused by syncEntities every frame.
   private instanceCounts = new Map<EntityKind, number>();
   private seenIds = new Set<number>();
@@ -207,7 +230,91 @@ export class Renderer {
     this.sun.position.set(20, 60, 10);
     this.scene.add(this.hemi, this.sun);
     this.scene.add(this.stageGroup, this.entityGroup, this.shafts.group, this.snow.points, this.food.group, this.splash.group);
-    this.scene.add(this.scavengers.group, this.plankton.points, this.boats.group, this.oceanLife.group, this.nightPlankton.points);
+    this.scene.add(this.scavengers.group, this.plankton.points, this.plankton.glow, this.boats.group, this.oceanLife.group, this.nightPlankton.points);
+    // The photographic look (look/look.ts): drawn only on High; the shadow map is switched on the first time it draws.
+    setSurfaceAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
+    // The game's aids move to a layer of their own while the photographic look draws (look.ts); the camera sees it.
+    this.camera.layers.enable(AID_LAYER);
+  }
+
+  /** The photoreal look test's finish (look/finish.ts): made the first time the look draws, so the plain look makes nothing new. */
+  private finishMade: Finish | null = null;
+  private get finish(): Finish {
+    return (this.finishMade ??= new Finish());
+  }
+  private realOn = false;
+  private readonly sunAt = new THREE.Vector3();
+
+  /**
+   * The photoreal look, each frame it draws (after the stage has set its light): the water's own light as an
+   * environment, a little less flat hemisphere light, and sun shadows from the fish and stones round the player.
+   */
+  private applyReal(w: World, dt: number): void {
+    this.realOn = true;
+    // Shadows are made only for the real look: with no light casting them (the plain look) no material takes the
+    // shadow code, so switching the map on changes nothing there.
+    if (!this.renderer.shadowMap.enabled) {
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    }
+    if (!this.sun.target.parent) this.scene.add(this.sun.target);
+    const L = this.finish.look;
+    this.scene.environment = L.env > 0 ? this.finish.environment(this.renderer, this.fog.color, sharedWater.uSun.value * sharedWater.uLight.value, dt) : null;
+    this.scene.environmentIntensity = L.env;
+    realCaustics.value = L.caustics;
+    realAmbient.value = 1 / Math.max(0.1, L.hemiKeep);
+    this.hemi.intensity *= L.hemiKeep;
+    const sun = this.sun;
+    sun.castShadow = L.shadow > 0;
+    if (!sun.castShadow) return;
+    const sh = sun.shadow;
+    if (sh.mapSize.x !== L.shadowMap) {
+      sh.mapSize.set(L.shadowMap, L.shadowMap);
+      sh.map?.dispose();
+      sh.map = null;
+    }
+    const half = L.shadowSpan / 2;
+    const cam = sh.camera;
+    if (cam.right !== half) {
+      cam.left = -half;
+      cam.right = half;
+      cam.top = half;
+      cam.bottom = -half;
+      cam.near = 1;
+      cam.far = 90;
+      cam.updateProjectionMatrix();
+    }
+    sh.bias = -0.0008;
+    sh.normalBias = 0.02;
+    sh.radius = 3;
+    sh.intensity = L.shadow;
+    // Centred on the fish: the light keeps its direction, moved to look at the player from 45 units out.
+    const at = this.player?.position ?? this.camera.position;
+    this.sunAt.copy(sun.position).sub(sun.target.position).normalize();
+    sun.target.position.set(at.x, w.arena.surfaceY - 2, at.z);
+    sun.target.updateMatrixWorld();
+    sun.position.copy(sun.target.position).addScaledVector(this.sunAt, 45);
+    // Fish cast shadows on the bed (the player, rivals, mates, the crowd); stones and roots were set up with the stage.
+    if (this.player) this.player.castShadow = true;
+    for (const obj of this.objects.values()) obj.traverse((o) => (o.castShadow = o.userData.look !== undefined || o.castShadow));
+    for (const kind of CROWD_KINDS) {
+      const inst = this.instanced.get(kind);
+      if (inst) inst.mesh.castShadow = true;
+    }
+  }
+
+  /** Back to the plain look (Auto stepped down from High): no environment, no shadows, targets freed. */
+  private leaveReal(): void {
+    this.realOn = false;
+    this.scene.environment = null;
+    this.sun.castShadow = false;
+    // The sun as the plain look has it: aimed at the origin from where it is now.
+    this.sun.position.sub(this.sun.target.position);
+    this.sun.target.position.set(0, 0, 0);
+    this.sun.target.removeFromParent();
+    this.sun.target.updateMatrixWorld();
+    this.renderer.info.autoReset = true;
+    this.finishMade?.release();
   }
 
   /** Weather now (weather.ts), for the sound of rain and wind (App's weather hook). */
@@ -314,11 +421,31 @@ export class Renderer {
     return this.renderer.info.render.calls;
   }
 
+  /** The world's stage is not built yet: App builds it behind the stage card first (src/app/stagePrep.ts). */
+  needsBuild(w: World): boolean {
+    return this.builtFor !== w || this.builtStage !== w.stageIndex || this.lastArena !== w.arena;
+  }
+
+  /**
+   * Build and set up the frame for `w` as `render` would, without drawing it: behind the stage card, so its
+   * shaders can be warmed (shaderWarm.ts) before the first frame is drawn (docs/performance.md, "Load").
+   */
+  prepare(w: World): void {
+    this.holdDraw = true;
+    try {
+      this.render(w, 0);
+    } finally {
+      this.holdDraw = false;
+    }
+  }
+
+  private holdDraw = false;
+
   render(w: World, frameDt: number): void {
     // Photo mode: the picture holds still (no time passes in the scene) and its own camera replaces the play camera.
     const photo = this.photo.active;
     if (photo) frameDt = 0;
-    if (this.builtFor !== w || this.builtStage !== w.stageIndex || this.lastArena !== w.arena) this.buildStage(w);
+    if (this.needsBuild(w)) this.buildStage(w);
     // The surface follows the water level ("Running dry"; every other stage keeps it at 0), and the skyline with it.
     if (this.dryLook.update(w, this.surface, this.surfaceMat, this.above)) this.above.build(w, (x, z) => this.groundAt(w, x, z));
     this.threats = w.status === 'playing' ? activeThreats(w) : [];
@@ -330,17 +457,18 @@ export class Renderer {
     this.crowdGround = (x, z) => this.groundAt(w, x, z);
     this.syncEntities(w);
     const px = pixelsPerUnit(this.renderer, this.camera);
-    this.food.update(w.stageId === 'ocean' ? w.live('herring') : [], w.stageTime, px, this.fog.density);
+    this.food.update(w.stageId === 'ocean' ? w.live('herring') : [], w.stageTime, px, this.fog.density, oceanView(w)?.patches.find((p) => p.rich) ?? null);
     this.plankton.update(w.stageId === 'fry' ? w.live('plankton') : [], w.stageTime, px, this.fog, sharedWater.uLight.value);
     this.syncPlayer(w, frameDt);
     if (photo) {
       plantView.fish.value.w = 0;
+      lensFade.value.x = 0;
       this.photo.place(this.camera, w, this.player);
     }
     else this.updateCamera(w, frameDt);
     this.player?.updateMatrixWorld();
     this.youGlow.update(w, this.player, photo || this.cues.doc);
-    this.gore.update(w, frameDt, this.player, this.objects, this.camera);
+    this.gore.update(w, frameDt, this.player, this.objects, this.camera, { wide: this.lensCare && this.cameraMode !== 'first' && !photo, reducedMotion: access().reducedMotion, probe: this.cameraProbe(w) });
     // Scavengers: after the gore layer has laid the carcass down at the end of a life.
     const end = this.gore.endScene;
     this.scavengers.update(w, frameDt, { bears: this.bearsSeen, objects: this.objects, ending: end && end !== 'spent' && this.player ? this.player.position : null, ground: (x, z) => this.groundAt(w, x, z), gore: this.gore.mode === 'unflinching' ? 1 : 0 });
@@ -365,12 +493,35 @@ export class Renderer {
     this.updateAlevin(w, frameDt);
     this.applyWeather(w);
     this.updateHidingSpots(w);
+    this.reddSites.update(w, frameDt, this.cues.doc);
     frameQuality(this.fog, this.camera, 400); // quality: fog scale and far clip
     if (this.surfaceMat) this.surfaceMat.uniforms.uFogDensity!.value = this.fog.density;
     this.shafts.update(this.camera, (x, z) => w.arena.floor(x, z), w.arena.surfaceY, sharedWater.uTime.value, this.fog.density);
     this.snow.update(this.camera);
+    const real = realLook();
+    if (real) this.applyReal(w, frameDt);
+    else if (this.realOn) this.leaveReal();
+    if (this.holdDraw) return;
     if (photo) this.photo.draw(this.renderer, this.scene, this.camera);
-    else this.renderer.render(this.scene, this.camera);
+    else this.redraw();
+  }
+
+  /**
+   * Draw the frame as set up (the plain look, or the photoreal look through its finish). Also used by scripts/perf.mjs
+   * to time one frame's drawing without the frame's updates.
+   */
+  redraw(): void {
+    // The plain look, or the real look without its finish (lookConfig.ts, `post`): straight to the screen.
+    if (!this.realOn || !this.finish.look.post) {
+      this.renderer.info.autoReset = true;
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+    // The finish draws several passes: count all of them as the frame's draw calls.
+    const info = this.renderer.info;
+    info.autoReset = false;
+    info.reset();
+    this.finish.draw(this.renderer, this.scene, this.camera, this.fog.color, sharedWater.uTime.value);
   }
 
   /** Photo mode: open the free camera where the camera is now. */
@@ -390,6 +541,8 @@ export class Renderer {
 
   private lastArena: unknown = null;
   private spotRings: THREE.Mesh[] = [];
+  /** A female's two marked redd sites, while she chooses (reddSites.ts). */
+  private readonly reddSites = new ReddSiteRings(this.scene);
 
   /** Jack role: rings under the bank show hiding spots; green is yours, red is another jack's. */
   private updateHidingSpots(w: World): void {
@@ -550,7 +703,9 @@ export class Renderer {
         const a = v.currentAngle + Math.PI + (Math.random() - 0.5) * 2;
         pt.set(Math.cos(a) * 2.5, -1.55 + Math.random() * 0.8, Math.sin(a) * 2.5);
       }
-      tmpS.set(flooding ? 2.4 : v.pulse ? 3 : 1.4, 1, 1);
+      // Shrunk away right at the lens, where one fleck was a large pale blob (fresh look 2).
+      const near = fleckNearFade(pt.distanceTo(this.camera.position));
+      tmpS.set((flooding ? 2.4 : v.pulse ? 3 : 1.4) * near, near, near);
       tmpQ.setFromAxisAngle(UP, -v.currentAngle);
       flow.setMatrixAt(i, tmpM.compose(pt, tmpQ, tmpS));
     });
@@ -606,8 +761,19 @@ export class Renderer {
     this.ownEgg = null;
 
     // The place itself: terrain, banks, rocks, plants (src/render/env).
+    setSurfacePlace(a.kind);
     this.env = buildEnvironment(w, { detail: this.envDetail, fog: this.fog });
     this.stageGroup.add(this.env.group);
+    // The photoreal look test: the place's exposure and water, and which scenery takes and casts the sun's shadows.
+    if (realLook()) {
+      this.finish.setPlace(a.kind);
+      this.env.group.traverse((o) => {
+        const surf = ((o as THREE.Mesh).material as THREE.Material | undefined)?.userData?.surface as unknown;
+        if (!surf) return;
+        o.receiveShadow = true;
+        o.castShadow = this.finish.look.stoneShadows && (surf === 'rock' || surf === 'bark' || surf === 'moss' || surf === 'wetrock');
+      });
+    }
     this.scenery.build(this.env.group);
     this.rig.reset();
     this.cues.reset();
@@ -644,7 +810,7 @@ export class Renderer {
     // Plankton is drawn as small swarms (midwater.ts), not one ball per bite.
     // Scent: a soft glimmer in the water, not a solid ball.
     // Scent specks: soft camera-facing glows (fresh look: the old low-poly spheres showed as hard-edged discs up close).
-    this.makeInstanced('scent', new THREE.PlaneGeometry(SCENT_LOOK.size, SCENT_LOOK.size), new THREE.MeshBasicMaterial({ color: SCENT_LOOK.colour, map: glowTexture(), transparent: true, opacity: SCENT_LOOK.opacity, blending: THREE.AdditiveBlending, depthWrite: false }), 200);
+    this.makeInstanced('scent', new THREE.PlaneGeometry(SCENT_LOOK.size, SCENT_LOOK.size), markAid(new THREE.MeshBasicMaterial({ color: SCENT_LOOK.colour, map: glowTexture(), transparent: true, opacity: SCENT_LOOK.opacity, blending: THREE.AdditiveBlending, depthWrite: false })), 200);
     // Eggs: translucent, eyed, each a little different (eggMesh.ts); the player's own egg uses the same model.
     const eggGeo = buildEggGeometry(quality.fishDetail);
     const eggMat = eggMaterial();
@@ -714,77 +880,9 @@ export class Renderer {
     this.instanced.set(kind, { mesh, max });
   }
 
+  /** A gillnet line (gillnet.ts): the mesh down to the bed, its ropes, floats and the gaps' end buoys. */
   private buildNet(w: World, net: Entity): void {
-    const x = net.pos.x;
-    const half = (net.size?.z ?? 36) / 2;
-    const depth = net.size?.y ?? 7;
-    const gaps = w
-      .live('netGap')
-      .filter((g) => Math.abs(g.pos.x - x) < 0.5)
-      .map((g) => [g.pos.z - g.radius, g.pos.z + g.radius] as [number, number])
-      .sort((p, q) => p[0] - q[0]);
-    const spans: [number, number][] = [];
-    let z = -half;
-    for (const [g0, g1] of gaps) {
-      if (g0 > z) spans.push([z, g0]);
-      z = Math.max(z, g1);
-    }
-    if (z < half) spans.push([z, half]);
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 64;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.strokeStyle = 'rgba(220,230,225,0.85)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(0, 0, 64, 64);
-    }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    const floatsAt: number[] = [];
-    for (const [z0, z1] of spans) {
-      const width = z1 - z0;
-      const t = tex.clone();
-      t.repeat.set(width / MODEL_SCALE.netMesh, depth / MODEL_SCALE.netMesh);
-      t.needsUpdate = true;
-      const panel = new THREE.Mesh(
-        new THREE.PlaneGeometry(width, depth),
-        new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false }),
-      );
-      panel.rotation.y = Math.PI / 2;
-      panel.position.set(x, -depth / 2, (z0 + z1) / 2);
-      this.stageGroup.add(panel);
-      // Float line: one instanced draw per span (it was one draw per float).
-      const floats = Math.max(1, Math.floor(width / 1.6));
-      for (let i = 0; i <= floats; i++) floatsAt.push(z0 + (width * i) / floats);
-    }
-    // All the floats of one line in a single draw call.
-    const floatMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(MODEL_SCALE.netFloat, 8, 6), new THREE.MeshStandardMaterial({ color: 0xff7a1a }), Math.max(1, floatsAt.length));
-    floatMesh.count = floatsAt.length;
-    floatsAt.forEach((fz, i) => floatMesh.setMatrixAt(i, tmpM.makeTranslation(x, -0.02, fz)));
-    floatMesh.computeBoundingSphere();
-    this.stageGroup.add(floatMesh);
-    // Fresh look: each gap's edges get a big end buoy and a pale rope down the net's end, as real net ends have,
-    // so the gaps read from a distance (the mesh alone greys out into a solid-looking wall far off).
-    const ends: number[] = [];
-    for (const [g0, g1] of gaps) {
-      if (g0 > -half) ends.push(g0);
-      if (g1 < half) ends.push(g1);
-    }
-    if (ends.length) {
-      const N = NET_ENDS;
-      const buoys = new THREE.InstancedMesh(new THREE.SphereGeometry(MODEL_SCALE.netFloat * N.buoy, 10, 8), new THREE.MeshStandardMaterial({ color: N.buoyColour, roughness: 0.6 }), ends.length);
-      const rope: number[] = [];
-      ends.forEach((ez, i) => {
-        buoys.setMatrixAt(i, tmpM.makeTranslation(x, -0.04, ez));
-        rope.push(x, -0.02, ez, x, -depth, ez);
-      });
-      buoys.computeBoundingSphere();
-      const ropeGeo = new THREE.BufferGeometry();
-      ropeGeo.setAttribute('position', new THREE.Float32BufferAttribute(rope, 3));
-      const ropes = new THREE.LineSegments(ropeGeo, new THREE.LineBasicMaterial({ color: N.ropeColour, transparent: true, opacity: N.ropeOpacity }));
-      ropes.frustumCulled = false;
-      this.stageGroup.add(buoys, ropes);
-    }
+    this.stageGroup.add(...buildGillnet(w, net));
   }
 
   private syncEntities(w: World): void {
@@ -808,6 +906,10 @@ export class Renderer {
       let obj = this.objects.get(e.id);
       if (!obj) {
         obj = adaptDetail(this.makeObject(w, e)); // quality: fish detail
+        // Hunters at the lens (lensFade.ts): their parts right by the camera dither out.
+        // A lake char over a fry, and a merganser over a smolt (its death beat was its belly across the frame: AI
+        // playtests, 11 Dec), fade farther out from the lens.
+        if (LENS.kinds.includes(e.kind)) lensFadeOn(obj, e.kind === 'trout' && w.stageId === 'fry' ? LENS.lakeChar.fadeScale : e.kind === 'merganser' && w.stageId === 'smolt' ? LENS.lakeBird.fadeScale : 1);
         this.objects.set(e.id, obj);
         this.entityGroup.add(obj);
       }
@@ -848,7 +950,11 @@ export class Renderer {
         const roll = 0.1 * Math.sin(w.time * 1.7 + e.id * 1.3) + flash * 0.85 * (e.id % 2 ? 1 : -1);
         tmpQ.setFromEuler(smoltE.set(roll, -e.yaw, pitch));
         // The player's own size (scale audit), a little smaller on average so the player stands out.
-        tmpS.setScalar(smoltMateScale(w.body.scale, e.id) * (0.98 + 0.04 * Math.sin(w.time * (10 + sp * 1.5) + e.id)));
+        // One right at the lens is not drawn (LENS.mates): it would hide the player's fish.
+        const len = Math.max(0.05, w.body.scale);
+        const dc = this.camera.position.distanceTo(tmpP) / len;
+        const near = Math.max(0, Math.min(1, (dc - LENS.mates.gone) / (LENS.mates.full - LENS.mates.gone)));
+        tmpS.setScalar(smoltMateScale(w.body.scale, e.id) * (0.98 + 0.04 * Math.sin(w.time * (10 + sp * 1.5) + e.id)) * near);
         break;
       }
       case 'migrant': {
@@ -915,8 +1021,15 @@ export class Renderer {
           break;
         }
         // Home scent on the return and the lake's home-water plume: size shows how clear the smell is (imprint.ts).
-        if (w.stageId === 'return' || e.state === 'plume') tmpS.setScalar(Math.max(0.3, (e.timer ?? 1) / 9) * SCENT_SCALE * (SCENT_FLOOR + (1 - SCENT_FLOOR) * (e.value ?? 1)));
-        else tmpS.setScalar(Math.max(0.3, (e.timer ?? 1) / 9) * (e.value ?? 1));
+        if (w.stageId === 'return' || e.state === 'plume') tmpS.setScalar(Math.max(0.3, (e.timer ?? 1) / 9) * SCENT_SCALE * (SCENT_FLOOR + (1 - SCENT_FLOOR) * (e.value ?? 1)) * (e.state === 'lake' || e.state === 'lakeStray' ? SCENT_LAKE_SCALE : 1));
+        else if (w.stageId === 'fry') {
+          // Spring's outflowing current (fry.ts decide): short pale streaks lying along the drift, not the plume's
+          // round glimmer and not the plankton's gold (AI first-timer playtest: all three had looked alike).
+          driftStreak(this.camera, tmpP, tmpQ);
+          tmpS.set(DRIFT_LOOK.length / SCENT_LOOK.size, DRIFT_LOOK.width / SCENT_LOOK.size, 1);
+          tmpS.multiplyScalar(scentNearFade(this.camera.position.distanceTo(tmpP)));
+          break;
+        } else tmpS.setScalar(Math.max(0.3, (e.timer ?? 1) / 9) * (e.value ?? 1));
         // Face the camera, and shrink away right in front of the lens so no speck fills the screen.
         tmpQ.copy(this.camera.quaternion);
         tmpS.multiplyScalar(scentNearFade(this.camera.position.distanceTo(tmpP)));
@@ -1126,6 +1239,17 @@ export class Renderer {
         // Over the lake the bird is many fry long: under water its bill, not its body, is at the sim's point.
         const model = obj.children[0];
         if (model && w.stageId === 'fry') model.position.x = under ? LAKE_SPLASH.billLead : 0;
+        // Over the lake: a dark shape against the bright surface, faded out widely at the lens (cameraConfig LENS.lakeBird).
+        if (w.stageId === 'fry' && !obj.userData.lakeShade) {
+          obj.userData.lakeShade = true;
+          if (model) {
+            lensFadeOn(model, LENS.lakeBird.fadeScale);
+            model.traverse((o) => {
+              const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+              if (m && 'color' in m && m.color) m.color.setScalar(LENS.lakeBird.shade);
+            });
+          }
+        }
         animalOf(obj)?.update({
           mode: warn ? 'float' : e.state,
           t: w.time + e.id,
@@ -1448,6 +1572,9 @@ export class Renderer {
   private eggAway = { x: 0, z: 1 };
   private eggToward = 3;
   private aim: CameraAim = {};
+  /** Hunters at the lens (hunterLens.ts, lensFade.ts): on by default; off only for before-and-after review shots. */
+  lensCare = true;
+  private hunterBodies: Capsule[] = [];
   private aimCentre = { x: 0, y: 0, z: 0 };
   private aimThreat = { x: 0, y: 0, z: 0 };
 
@@ -1463,6 +1590,7 @@ export class Renderer {
     a.spread = 0;
     a.threat = null;
     a.threatWeight = 0;
+    a.threatSwing = undefined;
     const s = spawnState(w);
     if (s) {
       // A fight beside the fish: frame both fighters side-on.
@@ -1486,11 +1614,40 @@ export class Renderer {
         a.spread = best * 0.6;
       } else if (s.role === 'female' && s.act > 0 && !s.spawned) a.side = 1; // the spawning act
     }
+    // A gillnet line ahead: the chase view comes in behind the fish, so where it is heading is the middle of the screen
+    // and a gap ahead lines up with it (AI first-timer fixes). From a line within reach ahead until the fish is past the
+    // last, whichever way it faces (crowded nets: turning between close lines it had swung back to the side).
+    a.lineUp = netLineUp(w, CAMERA.netLineUpPast);
     const falls = fallsView(w);
     if (falls && !falls.passed) {
       if (falls.leapT !== null) a.side = 1;
       else if (fish.x > falls.poolStart && fish.x < falls.lipEnd) a.side = 0.6; // in the plunge pool, facing the step
     }
+    // Hunters near the fish: the camera keeps clear of their drawn bodies (cameraRig.ts, hunterLens.ts). Not in a
+    // death beat, which frames the killer itself (gore.ts).
+    const bodies = this.hunterBodies;
+    bodies.length = 0;
+    if (this.lensCare && w.status === 'playing') {
+      for (const e of w.entities) {
+        if (!e.alive || !LENS.kinds.includes(e.kind)) continue;
+        const obj = this.objects.get(e.id);
+        if (!obj) continue;
+        const cap = bodyCapsule(obj);
+        if (cap) bodies.push(cap);
+      }
+    }
+    // Fellow migrants (one instanced draw, migrants.ts): the camera keeps clear of them the same way (AI first-timer
+    // round 2: twice a migrant's face filled the screen). Each as a capsule along its heading at its drawn size.
+    if (this.lensCare && w.status === 'playing' && w.stageId === 'return') {
+      for (const m of w.entities) {
+        if (!m.alive || m.kind !== 'migrant' || Math.hypot(m.pos.x - fish.x, m.pos.z - fish.z) > MIGRANT_LENS.near) continue;
+        const sz = MIGRANT_FX.scale * (m.value ?? 1);
+        const hx = Math.cos(m.yaw) * MIGRANT_LENS.half * sz;
+        const hz = Math.sin(m.yaw) * MIGRANT_LENS.half * sz;
+        bodies.push({ a: { x: m.pos.x - hx, y: m.pos.y, z: m.pos.z - hz }, b: { x: m.pos.x + hx, y: m.pos.y, z: m.pos.z + hz }, r: MIGRANT_LENS.radius * sz });
+      }
+    }
+    a.hunters = bodies;
     const focus = this.cinematics.active ? null : threatFocus(this.threats, fish);
     if (focus) {
       const t = this.aimThreat;
@@ -1498,7 +1655,22 @@ export class Renderer {
       t.y = Math.min(focus.threat.at.y, w.arena.surfaceY);
       t.z = focus.threat.at.z;
       a.threat = t;
-      a.threatWeight = focus.weight;
+      // A hunter whose warning has a clock (the lake, the smolt run, the sea): a full look, so it stays on screen while
+      // the fish turns side-on to it (AI Wild playtest 2: the estuary's seals were edge arrows).
+      a.threatWeight = focus.threat.left !== undefined ? CAMERA.clockLook : focus.weight;
+      if (focus.threat.left !== undefined) a.threatSwing = CAMERA.clockSwing;
+    } else if (!this.cinematics.active && w.stageId === 'ocean') {
+      // A hunter making its pass at the edge of sight (oceanLife.ts): a soft look toward it, so the shape the caption
+      // names is on screen (AI first-timer playtest: "passing" hunters were only words).
+      const pass = w.entities.find((e) => e.alive && e.state === 'pass' && (e.kind === 'seal' || e.kind === 'orca' || e.kind === 'shark'));
+      if (pass) {
+        const t = this.aimThreat;
+        t.x = pass.pos.x;
+        t.y = Math.min(pass.pos.y, w.arena.surfaceY);
+        t.z = pass.pos.z;
+        a.threat = t;
+        a.threatWeight = CAMERA.passLook;
+      }
     }
     return a;
   }
@@ -1540,7 +1712,20 @@ export class Renderer {
     const d = this.camera.position.distanceTo(camFish.set(w.body.pos.x, w.body.pos.y, w.body.pos.z));
     const on = this.cameraMode !== 'first' && !this.photo.active;
     plantView.fish.value.set(w.body.pos.x, w.body.pos.y, w.body.pos.z, on ? 1 : 0);
-    plantView.cone.value.set(Math.cos(PLANT_NEAR.outer), Math.cos(PLANT_NEAR.inner), d * PLANT_NEAR.gone, d * PLANT_NEAR.full);
+    // Hidden in the lake's weed bed the plants all round the camera fade over a wider cone and farther from the lens,
+    // so the fish is seen in a clearing, not behind a dark green wall (AI playtests, 11 Dec; PLANT_NEAR.hidden).
+    const hid = w.stageId === 'fry' && !!fryView(w)?.inWeeds;
+    this.weedsOpen += ((hid ? 1 : 0) - this.weedsOpen) * Math.min(1, frameDt * PLANT_NEAR.hidden.ease);
+    const k = this.weedsOpen;
+    const H = PLANT_NEAR.hidden;
+    plantView.cone.value.set(
+      Math.cos(PLANT_NEAR.outer + (H.outer - PLANT_NEAR.outer) * k),
+      Math.cos(PLANT_NEAR.inner + (H.inner - PLANT_NEAR.inner) * k),
+      d * (PLANT_NEAR.gone + (H.gone - PLANT_NEAR.gone) * k),
+      d * (PLANT_NEAR.full + (H.full - PLANT_NEAR.full) * k),
+    );
+    // Hunters' parts right by the lens dither out too (lensFade.ts); not in first person or photo mode.
+    lensFade.value.set(on && this.lensCare ? 1 : 0, d * LENS.fade.gone, d * LENS.fade.full);
   }
 }
 

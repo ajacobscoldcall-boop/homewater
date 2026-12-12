@@ -163,3 +163,84 @@ test('title, settings tabs, first-run content and pause, by mouse, keys and game
   await expect(page.locator('#first-run-content')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+/**
+ * Keyboard-and-voice playtest: focus is easy to see (a thick yellow ring with a dark halo, also on red buttons), a red
+ * primary button doesn't look focused when it isn't, Down never skips a row, and a long page opens at its top.
+ */
+test('focus is visible, never skips a row, and long pages open at the top', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    // Read captions aloud needs voices for its controls; headless Chromium has none.
+    const synth = { speak() {}, cancel() {}, getVoices: () => [{ name: 'Local Voice', lang: 'en-GB', voiceURI: 'local', localService: true, default: true }], addEventListener() {} };
+    Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class { constructor(public text: string) {} }, configurable: true });
+  });
+  await page.goto('./');
+  await expect(page.locator('#btn-new')).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#btn-new')).toBeFocused();
+  const ring = (sel: string) =>
+    page.locator(sel).evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { width: parseFloat(cs.outlineWidth), style: cs.outlineStyle, colour: cs.outlineColor, shadow: cs.boxShadow, bg: cs.backgroundColor };
+    });
+  const onRed = await ring('#btn-new');
+  expect(onRed.style).toBe('solid');
+  expect(onRed.width).toBeGreaterThanOrEqual(3);
+  expect(onRed.colour).toBe('rgb(255, 216, 74)');
+  expect(onRed.shadow).not.toBe('none');
+  // Focus elsewhere: the red button keeps no fill, so it no longer looks focused.
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#btn-new')).not.toBeFocused();
+  expect((await ring('#btn-new')).bg).toBe('rgba(0, 0, 0, 0)');
+  await page.screenshot({ path: `${SHOTS}/aifix-focus-title.png` });
+
+  // Settings, Readability: Down from the tab goes to the Text size row, not past it.
+  await page.locator('#btn-settings').focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#btn-access').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#access-panel')).toBeVisible();
+  await page.locator('#btn-access').focus();
+  await page.keyboard.press('ArrowDown');
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('data-opt') ?? '')).toMatch(/^captionSize:/);
+  // High-contrast markers: the ring is thicker still.
+  await page.locator('[data-opt="highContrast:on"]').click();
+  await page.locator('[data-opt="captionSize:largest"]').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(async () => (await ring(':focus')).width).toBeGreaterThanOrEqual(4);
+
+  // Audio: with Read captions aloud on, Right from the toggle reaches Try the voice beside it, and Down the voice
+  // picker on the next row, before Back.
+  await page.locator('#tab-audio').click();
+  await page.locator('#speech-toggle').click();
+  await expect(page.locator('#speech-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#speech-toggle').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#speech-try')).toBeFocused();
+  await page.locator('#speech-toggle').focus();
+  const seen: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('ArrowDown');
+    seen.push(await page.evaluate(() => document.activeElement?.id ?? ''));
+  }
+  expect(seen[0]).toBe('speech-voice');
+  const back = seen.findIndex((id) => /back/.test(id));
+  if (back >= 0) expect(back).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+
+  // How to play opens at its top, focus on its heading; Down reads on through it.
+  await expect(page.locator('#btn-howto')).toBeVisible();
+  await page.locator('#btn-howto').focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName ?? '')).toMatch(/^H[12]$/);
+  expect(await page.evaluate(() => (document.getElementById('screen')?.scrollTop ?? -1) + (document.getElementById('panel-howto')?.scrollTop ?? 0))).toBe(0);
+  await page.screenshot({ path: `${SHOTS}/aifix-howto-top.png` });
+  // The page (or its panel) scrolls; focus stays at the heading until Back is in reach.
+  const scrolled = () => page.evaluate(() => Math.max(document.getElementById('screen')?.scrollTop ?? 0, document.getElementById('panel-howto')?.scrollTop ?? 0));
+  await page.keyboard.press('ArrowDown');
+  expect(await scrolled()).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});

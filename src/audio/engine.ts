@@ -16,6 +16,7 @@ import type { SimEvent } from '../sim/types';
 import type { World } from '../sim/world';
 import { AUDIO, type AmbienceProfile, type Cue, type MusicSlot } from './config';
 import { ambienceFor, brownNoise, chooseMusic, cueForEvent, cueForStrike, heartInterval, seamless, weakness, type Phase } from './mood';
+import { AppearWatch, ClockTicks, cueForMark, CueGate, GapWatch, markKeys, SwingWatch, type ClockedThreat, type MarkLike } from './moments';
 import { emptyScene, readScene, type AudioScene } from './scene';
 import { glide, Score } from './score';
 import { Synth } from './synth';
@@ -41,12 +42,15 @@ interface Graph {
   ambDuck: GainNode;
   sfx: GainNode;
   alert: GainNode;
+  /** The new moments' gentle cues: the alert path's light filter, dipped (not lost) under narration. */
+  soft: GainNode;
   music: GainNode;
   musicDuck: GainNode;
   send: GainNode;
   wash: Layer;
   texture: Layer & { lfo: OscillatorNode; depth: GainNode; drift: GainNode };
   drone: { osc: OscillatorNode; gain: GainNode };
+  motor: { osc: OscillatorNode; gain: GainNode; putter: OscillatorNode; depth: GainNode };
   swell: Layer & { lfo: OscillatorNode; depth: GainNode };
   roar: Layer;
   rain: Layer;
@@ -112,6 +116,17 @@ export class AudioEngine {
   private readonly states = new Map<number, string>();
   private statesKey = '';
   private lastNearMiss = -Infinity;
+
+  // The new moments (moments.ts): what is marked, the hunter's clock, gaps in the nets and the flood's swings.
+  private readonly gate = new CueGate();
+  private readonly ticks = new ClockTicks();
+  private readonly appear = new AppearWatch();
+  private readonly gaps = new GapWatch();
+  private readonly swings = new SwingWatch();
+  /** Seconds of play heard (the moments' clock), and when the fish last grazed a net's mesh. */
+  private clock = 0;
+  private grazedAt = -Infinity;
+  private momentsKey = '';
 
   constructor(
     private readonly recordings: RecordingSource,
@@ -196,6 +211,7 @@ export class AudioEngine {
       const tc = (on ? AUDIO.duck.attack : AUDIO.duck.release) / 3;
       glide(g.ambDuck.gain, level, now, tc);
       glide(g.musicDuck.gain, level, now, tc);
+      glide(g.soft.gain, on ? AUDIO.duck.soft : 1, now, tc);
     });
   }
 
@@ -258,8 +274,30 @@ export class AudioEngine {
     if (!g || !events.length) return;
     try {
       for (const ev of events) {
+        if (ev.type === 'graze' && ev.key === 'net') this.grazedAt = this.clock;
         const cue = cueForEvent(ev);
-        if (cue) this.play(g, cue, 1);
+        if (cue && this.gate.allow(cue, g.ctx.currentTime)) this.play(g, cue, 1);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  /**
+   * What the HUD marks this frame (screens/play.ts hands its own lists: src/render/threats.ts `activeThreats` and
+   * src/render/foodMarks.ts), read whether or not the markers are drawn, so Documentary view hears them too: the
+   * soonest hunter's warning clock ticks in its last second, and a green way out, the sea's food marks and the redd
+   * sites sound once as they appear. `now` is the sim's clock (it stops while paused).
+   */
+  marks(now: number, threats: readonly (ClockedThreat & MarkLike)[], marks: readonly MarkLike[]): void {
+    const g = this.g;
+    if (!g || this.phase !== 'playing') return;
+    try {
+      const tick = this.ticks.step(threats);
+      if (tick >= 0) this.play(g, 'clockTick', 1, tick);
+      for (const key of this.appear.step(now, markKeys(threats, marks))) {
+        const cue = cueForMark(key);
+        if (cue && this.gate.allow(cue, g.ctx.currentTime)) this.play(g, cue, 1);
       }
     } catch {
       // ignore
@@ -301,6 +339,8 @@ export class AudioEngine {
     if (!g) return;
     try {
       if (playing) {
+        this.clock += dt;
+        this.watchMoments(g);
         this.watchStrikes(g);
         this.tickSprinkles(g, dt);
         this.tickHeart(g, dt);
@@ -397,7 +437,9 @@ export class AudioEngine {
     const musicFilter = filter('lowpass', AUDIO.musicMuffle, phase);
     const musicDuck = gain(1, musicFilter);
     const music = gain(AUDIO.bus.music, musicDuck);
-    const alert = gain(AUDIO.bus.alert, filter('lowpass', AUDIO.alertMuffle, phase));
+    const alertFilter = filter('lowpass', AUDIO.alertMuffle, phase);
+    const alert = gain(AUDIO.bus.alert, alertFilter);
+    const soft = gain(AUDIO.bus.alert, alertFilter);
 
     // The echo: score bells and far-off sounds ring into it; it returns under the music's duck.
     const sp = AUDIO.space;
@@ -427,6 +469,12 @@ export class AudioEngine {
 
     const droneGain = gain(0, ambBus);
     const drone = osc('sine', E.droneFreq, droneGain);
+
+    // A distant outboard idling at the nets (silent elsewhere): a buzz under the world's muffle, its level puttering.
+    const motorGain = gain(0, ambBus);
+    const motor = osc('sawtooth', E.motorFreq, motorGain);
+    const motorDepth = gain(0, motorGain.gain);
+    const putter = osc('sine', E.putterRate, motorDepth);
 
     const swellGain = gain(0, ambBus);
     const swellFilter = filter('lowpass', 300, swellGain);
@@ -459,12 +507,14 @@ export class AudioEngine {
       ambDuck,
       sfx,
       alert,
+      soft,
       music,
       musicDuck,
       send,
       wash: { filter: washFilter, gain: washGain },
       texture: { filter: texFilter, gain: texGain, lfo: texLfo, depth: texDepth, drift },
       drone: { osc: drone, gain: droneGain },
+      motor: { osc: motor, gain: motorGain, putter, depth: motorDepth },
       swell: { filter: swellFilter, gain: swellGain, lfo: swellLfo, depth: swellDepth },
       roar: { filter: roarFilter, gain: roarGain },
       rain: { filter: rainFilter, gain: rainGain },
@@ -543,6 +593,12 @@ export class AudioEngine {
     set(g.texture.drift.gain, p.wobbleRate * AUDIO.wobbleDrift.depth, a.wobbleRate * AUDIO.wobbleDrift.depth);
     set(g.drone.gain.gain, p.droneLevel, a.droneLevel);
     set(g.drone.osc.frequency, p.droneFreq, a.droneFreq);
+    // The motor putters between (1 - depth) and 1 of its level.
+    const pd = AUDIO.outboard.putterDepth;
+    set(g.motor.gain.gain, p.motorLevel * (1 - pd / 2), a.motorLevel * (1 - pd / 2));
+    set(g.motor.depth.gain, (p.motorLevel * pd) / 2, (a.motorLevel * pd) / 2);
+    set(g.motor.osc.frequency, p.motorFreq, a.motorFreq);
+    set(g.motor.putter.frequency, p.putterRate, a.putterRate);
     // The swell rises and falls between (1 - depth) and 1 of its level.
     set(g.swell.gain.gain, p.swellLevel * (1 - p.swellDepth / 2), a.swellLevel * (1 - a.swellDepth / 2));
     set(g.swell.depth.gain, (p.swellLevel * p.swellDepth) / 2, (a.swellLevel * a.swellDepth) / 2);
@@ -663,6 +719,28 @@ export class AudioEngine {
     this.setDanger(g, choice.danger);
   }
 
+  // ---------- Moments ----------
+
+  /** Through a gap in a net line, and the flood swinging (moments.ts). */
+  private watchMoments(g: Graph): void {
+    const sc = this.scene;
+    if (sc.key !== this.momentsKey) {
+      this.momentsKey = sc.key;
+      this.ticks.reset();
+      this.swings.reset();
+      this.appear.reset();
+      this.grazedAt = -Infinity;
+    }
+    const now = g.ctx.currentTime;
+    const squeezed = this.clock - this.grazedAt < AUDIO.moments.grazeHold;
+    if (sc.place.stage === 'return' && this.gaps.step(sc.key, sc.fishX, sc.nets, squeezed) && this.gate.allow('gapThrough', now)) this.play(g, 'gapThrough', 1);
+    const f = sc.flow;
+    if (f) {
+      const side = this.swings.step(this.clock, f.flooding, f.angle, f.err);
+      if (side !== null && this.gate.allow('flowSwing', now)) this.play(g, 'flowSwing', 1, side);
+    } else this.swings.step(this.clock, false, 0, 0);
+  }
+
   // ---------- Strikes ----------
 
   private watchStrikes(g: Graph): void {
@@ -732,12 +810,106 @@ export class AudioEngine {
 
   // ---------- Cues ----------
 
-  private play(g: Graph, cue: Cue, gain: number): void {
+  /** Play a cue. `arg`: the clock tick's index, or the flood swing's side (-1 left, 1 right). */
+  private play(g: Graph, cue: Cue, gain: number, arg = 0): void {
     const c = AUDIO.cue;
     const s = g.synth;
     const now = g.ctx.currentTime;
     const out = g.sfx;
     switch (cue) {
+      case 'splitAhead': {
+        const k = c.splitAhead;
+        s.noise(g.soft, 'bandpass', k.hushFrom, k.hushTo, k.hush * gain, k.length, now, true, 0.3);
+        s.tone(g.soft, 'sine', k.freq, k.level * gain, k.length, now + 0.08, k.freq * k.up, 0.08, 0.4);
+        s.tone(g.soft, 'sine', k.freq, k.level * gain * 0.85, k.length, now + 0.08, k.freq * k.down, 0.08, 0.4);
+        break;
+      }
+      case 'channelMain': {
+        const k = c.channelMain;
+        s.noise(g.soft, 'bandpass', k.from, k.to, k.level * gain, k.length, now, true, 0, 1.1);
+        s.tone(g.soft, 'triangle', k.tone, k.toneLevel * gain, k.length, now + k.length * 0.4, k.tone * 1.12, 0.03);
+        break;
+      }
+      case 'channelSide': {
+        const k = c.channelSide;
+        s.tone(g.soft, 'sine', k.knock, k.knockLevel * gain, k.knockLength, now, k.knock * 0.85, 0.004);
+        s.click(g.soft, k.knock * 4, k.knockLevel * 0.5 * gain, 0.03, now);
+        k.drips.forEach((f, i) => s.tone(g.soft, 'sine', f, k.dripLevel * gain, k.dripLength, now + 0.25 + i * k.dripGap, f * 1.6, 0.004, 0.5));
+        break;
+      }
+      case 'clockTick': {
+        const k = c.clockTick;
+        const i = Math.max(0, Math.min(k.at.length - 1, Math.round(arg)));
+        const f = k.freq * Math.pow(k.rise, i);
+        s.tone(g.alert, 'sine', f, k.level * gain * (1 + 0.15 * i), k.length, now, f * 1.04, 0.003);
+        s.click(g.alert, f * 2.5, k.click * gain, 0.012, now);
+        break;
+      }
+      case 'netsAhead': {
+        const k = c.netsAhead;
+        k.freqs.forEach((f, i) => {
+          s.tone(g.alert, 'sine', f, k.level * gain, k.length, now + i * k.gap, f * 0.92, 0.004);
+          s.click(g.alert, k.knock, k.knockLevel * gain, 0.025, now + i * k.gap);
+        });
+        s.tone(g.alert, 'sawtooth', 180, k.creak * gain, 0.5, now + k.freqs.length * k.gap, 150, 0.12);
+        break;
+      }
+      case 'netBrush': {
+        const k = c.netBrush;
+        s.noise(g.alert, 'highpass', k.swishFrom, k.swishTo, k.swishLevel * gain, k.length, now, true);
+        for (let i = 0; i < k.strands; i++) s.click(g.alert, k.strandFreq * s.between(0.8, 1.2), k.strandLevel * gain, 0.01, now + s.between(0, k.spread));
+        break;
+      }
+      case 'netFree': {
+        const k = c.netFree;
+        for (let i = 0; i < k.strands; i++) s.click(g.alert, k.strandFreq * s.between(0.7, 1.3), k.strandLevel * gain, 0.012, now + s.between(0, k.spread));
+        s.tone(g.alert, 'triangle', k.from, k.level * gain, k.length, now + k.delay, k.to, 0.04);
+        s.noise(g.alert, 'bandpass', 600, 2400, k.level * gain, k.length, now + k.delay, true);
+        break;
+      }
+      case 'gapThrough': {
+        const k = c.gapThrough;
+        s.tone(g.soft, 'sine', k.freq, k.level * gain, k.length, now, undefined, 0.02, 0.3);
+        s.tone(g.soft, 'sine', k.freq * k.ratio, k.level * gain * 0.9, k.length, now + k.gap, undefined, 0.02, 0.3);
+        const b = AUDIO.bubble;
+        s.bubble(g.soft, b.maxFreq * 0.7, k.bubble * gain, now + 0.05);
+        break;
+      }
+      case 'wayOut': {
+        const k = c.wayOut;
+        s.tone(g.alert, 'sine', k.from, k.level * gain, k.length, now, k.to, 0.03);
+        s.bell(g.alert, k.bell, k.bellLevel * gain, now + k.length * 0.7, 1.6, 0.3);
+        break;
+      }
+      case 'foodMark': {
+        const k = c.foodMark;
+        k.freqs.forEach((f, i) => s.bell(g.soft, f, k.level * gain * (1 - 0.15 * i), now + i * k.gap, k.ring, 0.5));
+        break;
+      }
+      case 'sitesMark': {
+        const k = c.sitesMark;
+        k.freqs.forEach((f, i) => s.bell(g.soft, f, k.level * gain, now + i * k.gap, k.ring, 0.6));
+        break;
+      }
+      case 'passOffer': {
+        const k = c.passOffer;
+        s.bell(g.soft, k.freq, k.level * gain, now, k.ring, 0.6);
+        s.bell(g.soft, k.freq * k.fifth, k.fifthLevel * gain, now + k.gap, k.ring, 0.6);
+        break;
+      }
+      case 'passTaken': {
+        const k = c.passTaken;
+        s.noise(g.soft, 'lowpass', k.washFrom, k.washTo, k.washLevel * gain, k.washLength, now, true, 0.4);
+        k.freqs.forEach((f, i) => s.bell(g.soft, f, k.level * gain, now + 0.3 + i * k.gap, k.ring, 0.6));
+        break;
+      }
+      case 'flowSwing': {
+        const k = c.flowSwing;
+        const pan = Math.sign(arg) * k.pan;
+        s.noise(g.alert, 'bandpass', k.from, k.to, k.level * gain, k.length, now, false, 0, 0.8, pan);
+        s.tone(g.alert, 'sine', k.tone, k.toneLevel * gain, k.length, now, k.tone * 0.8, 0.02);
+        break;
+      }
       case 'sting': {
         const k = c.sting;
         s.tone(g.alert, 'triangle', k.freq, k.level * gain, k.length, now);

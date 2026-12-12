@@ -196,6 +196,8 @@ export interface Intent {
   risePressed: boolean;
   /** Burst key went down this step (also in toggle mode, where `burst` can turn off on a press). */
   burstPressed?: boolean;
+  /** "Let the season pass" went down this step (spawning grounds, a female guarding covered eggs; spawn/seasonPass.ts). */
+  passPressed?: boolean;
 }
 
 export const NO_INTENT: Intent = {

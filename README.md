@@ -16,10 +16,10 @@ A short clip, egg to spawning grounds: [docs/media/homewater-clip.webm](docs/med
 
 1. **Egg and alevin:** hatch in the gravel, face into the current and keep your oxygen: crawl out of still water, keep still when a sculpin probes the stones, find a gap when silt settles, ride out the flood, then swim up toward the light.
 2. **Fry in the lake:** lake days from dawn to night. Feed when the plankton rises, keep deep and dark when Dolly Varden hunt and mergansers dive, wait out the winter under the ice, then choose: leave after one year, or stay a second.
-3. **The smolt run:** leave the lake at night with your school, past char, birds and seals, and wait in the brackish estuary at first light until your body is ready for salt water.
+3. **The smolt run:** leave the lake at night with your school, past char, birds and seals. Where the river splits round an island, take the fast, open channel or the slow one under the roots. Then wait in the brackish estuary at first light until your body is ready for salt water.
 4. **Ocean years:** a route through the seasons, along the coast, out over the shelf and into the open North Pacific. Each season, choose a rich patch of food where the hunters come, or a thin, safer one; orca, seals and salmon sharks are waiting.
 5. **The return:** follow the magnetic sense to the coast, thread the nets, smell out your home river, get past bears and anglers, leap the falls, then cross the nursery lake to the stream or beach you came from.
-6. **Spawning:** on crowded gravel: dig a redd and guard your eggs from char and gulls, fight for a female, or sneak in as a small "jack" male.
+6. **Spawning:** on crowded gravel: choose where to dig a redd (the best gravel among other redds, or a quieter patch on its own), cover and guard your eggs from char, gulls and other females, then guard to the end or let the season pass; or fight for a female, or sneak in as a small "jack" male.
 
 ## Lineage and genetics
 
@@ -35,13 +35,23 @@ Your fish carries heritable traits (size, run timing, years at sea, homing, body
 | S | Ease off and hold position against the current |
 | Space / C | Rise / dive (in the egg stage, Space wriggles) |
 | Shift | Burst: fast, but burns energy |
-| E | Act: dig the redd, or dart in as a jack |
-| V | Third- or first-person view |
+| E | Act: dig or cover the redd, or dart in as a jack |
+| R | Let the season pass (a female guarding her eggs, once offered) |
+| V | Camera: low chase, high, or first-person |
 | H | Show details: energy, fat, oxygen, growth, depth |
+| J | Field journal |
+| P | Photo mode |
 | M | Sound on or off |
-| Esc | Pause (J opens the field journal) |
+| Esc | Pause |
 
-On a touch screen the game shows a stick and buttons instead. The title screen also has **How to play** and **About** panels, and one **Settings** screen: gameplay aids (including a **Documentary view** with subtler cues), controls, readability, graphics, audio (including having captions read aloud), content and the play log.
+Every key can be rebound, and a gamepad works too. On a touch screen the game shows a stick and buttons instead. The title screen also has **How to play** and **About** panels, and one **Settings** screen: gameplay aids (including a **Documentary view** with subtler cues), controls, readability, graphics, audio (including having captions read aloud), content and the play log.
+
+## Also
+
+- **Running dry:** a short challenge from the title, outside your lineage. Swim a female up a small creek while a data center's pumps draw its water in cycles: wait in the deep pools while the riffles close, move when the water comes back, and keep clear of the intake. Best times are kept per difficulty.
+- **Field guide or Wild:** Field guide is forgiving, with step-by-step help on a first life and five siblings to carry on if your fish dies; Wild is harsher, with two.
+- **Playing your way:** touch controls on tablets and phones held sideways, captions and guide steps read aloud by your browser's voice, caption size, high-contrast and colour-blind-safe markers, reduced motion, slower game speeds, hold or toggle for swim and burst, and menus that work by keyboard or gamepad alone.
+- **Photo mode** holds the scene still for a picture.
 
 ## Screenshots
 

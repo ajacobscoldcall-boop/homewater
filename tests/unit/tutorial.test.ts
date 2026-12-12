@@ -52,8 +52,9 @@ describe('guide steps', () => {
       const steps = guideSteps(stage, role);
       expect(steps.length, stage).toBeGreaterThanOrEqual(3);
       // The fry stage carries the onboarding (steer, depth, burst) in front of its own steps, and its lake days.
-      // The fry's lake days, the egg stage's threats and the return's falls practice need more steps.
-      expect(steps.length, stage).toBeLessThanOrEqual(stage === 'fry' || stage === 'egg' ? 8 : stage === 'return' ? 6 : 5);
+      // The fry's lake days, the egg stage's threats and the return's falls practice need more steps; a female on the
+      // grounds has one more for "let the season pass" (spawn/seasonPass.ts).
+      expect(steps.length, stage).toBeLessThanOrEqual(stage === 'fry' || stage === 'egg' ? 8 : stage === 'return' ? 8 : stage === 'smolt' || stage === 'spawn' ? 6 : 5);
       const last = steps.at(-1);
       expect(last?.done(snap({ stage, role }), { eat: 99 }, freshGuideState('x').obs)).toBe(false);
     }
@@ -111,7 +112,7 @@ describe('guide progression', () => {
     st = countGuideEvents(st, [ev('caption', 'egg.siltOver')]);
     st = advanceGuide(st, s, 0.1);
     expect(st.index).toBe(6);
-    expect(guidePrompt(st, s)?.progress).toBe('yolk 100%');
+    expect(guidePrompt(st, s)?.progress).toBe('yolk 100% · facing upstream');
     s = snap({ alevin: { hatched: true, aligned: true, turning: false, ready: true } });
     st = advanceGuide(st, s, 0.1);
     expect(st.index).toBe(7);
@@ -201,8 +202,31 @@ describe('guide progression', () => {
     expect(st.index).toBe(2);
     st = advanceGuide(countGuideEvents(st, [ev('warning', 'bird')]), s, 0.1);
     expect(st.index).toBe(2);
+    // Past the bird step, the split's step (index 3) is passed over where there is no choice of channel (snap has none).
+    // The bird step stays up a few seconds once shown (minShow; AI first-timer round 2: it had raced past).
     st = advanceGuide(st, snap({ stage: 'smolt', smoltSection: 'river', depth: 3 }), 0.1);
+    expect(st.index).toBe(2);
+    st = advanceGuide(st, snap({ stage: 'smolt', smoltSection: 'river', depth: 3 }), 5);
+    expect(st.index).toBe(4);
+  });
+
+  it('smolt: the split in view ends the bird step and shows the choice; choosing a channel moves on', () => {
+    const at = (channel: GuideSnapshot['channel'], x = 100) => snap({ stage: 'smolt', smoltSection: 'river', depth: 1, x, channel });
+    let st = advanceGuide(start(snap({ stage: 'smolt', smoltSection: 'outlet', schoolNear: 5, thrust: 1 })), snap({ stage: 'smolt', smoltSection: 'outlet', schoolNear: 5, thrust: 1 }), 2);
+    st = advanceGuide(st, at({ ahead: false, at: 'main', chosen: null, x1: 200 }), 0.1);
+    expect(st.index).toBe(2);
+    // No bird has come yet, but the split is in view: the bird step gives way to the split's.
+    const ahead = at({ ahead: true, at: 'main', chosen: null, x1: 200 }, 90);
+    st = advanceGuide(st, ahead, 5);
     expect(st.index).toBe(3);
+    expect(guidePrompt(st, ahead)?.text).toMatch(/river splits/);
+    // Before the split is in view the step waits unseen; once chosen it is done.
+    expect(guidePrompt(st, at({ ahead: false, at: 'main', chosen: null, x1: 200 }))).toBeNull();
+    // Chosen at once, the choice still stays up long enough to read (minShow).
+    st = advanceGuide(st, at({ ahead: true, at: 'side', chosen: 'side', x1: 200 }, 130), 0.1);
+    expect(st.index).toBe(3);
+    st = advanceGuide(st, at({ ahead: true, at: 'side', chosen: 'side', x1: 200 }, 130), 5);
+    expect(st.index).toBe(4);
   });
 
   it('ocean: an early hunter skips the feeding step; the patch lesson ends with the first summer', () => {
@@ -234,7 +258,8 @@ describe('guide progression', () => {
   });
 
   it('spawn: steps follow the role', () => {
-    const female = snap({ stage: 'spawn', role: 'female', spawn: { dig: 0, spawned: false, hiding: false, nearFemale: false, burial: 0 } });
+    // With the redd-site choice and the season pass off (params), the steps read as before them.
+    const female = snap({ stage: 'spawn', role: 'female', spawn: { dig: 0, spawned: false, hiding: false, nearFemale: false, burial: 0 }, flags: { reddChoice: false, seasonPass: false } });
     expect(guidePrompt(start(female), female)?.text).toMatch(/cobble/);
     let st = advanceGuide(start(female), { ...female, spawn: { dig: 0.3, spawned: false, hiding: false, nearFemale: false, burial: 0 } }, 0.1);
     expect(st.index).toBe(1);

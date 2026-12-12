@@ -32,6 +32,8 @@ import { addFemale, stepLargeMale } from './spawn/largeMale';
 import { rivalJackCount, stepJack } from './spawn/jack';
 import { result } from './spawn/result';
 import { initCrowd, stepCrowd } from './spawn/crowd';
+import { layReddSites, reddSites } from './spawn/reddChoice';
+import { passSeason, seasonPassReady } from './spawn/seasonPass';
 import { addEggThieves, stepEggThieves } from './spawn/eggThieves';
 import { arriveWithToll, stepPrespawn } from './heatToll';
 import { byId, NEAR, reddOf, roleOf, SPOT_Z, st, stepSenescence, type SpawnState } from './spawn/shared';
@@ -41,11 +43,13 @@ import type { Intent } from '../types';
 // The stage is split by concern under ./spawn/: shared state and rivals, bears, and one file per role.
 export { roleOf, senescenceRate, type MalePhase, type SpawnRole } from './spawn/shared';
 export { bearWeight } from './spawn/bears';
-export { eggSurvival, rivalFemaleInterval } from './spawn/female';
+export { eggSurvival, femaleReddView, rivalFemaleInterval, type FemaleReddView } from './spawn/female';
 export { fightWinChance } from './spawn/largeMale';
 export { jackFrequencyFactor, jackSneakShare, largeMaleSneakLoss, rivalJackCount } from './spawn/jack';
 export { crowdCount, crowdCounts, crowdDensity, crowdOpening, crowdRole, crowdVigour, patchContest, CROWD_FISH, type CrowdState } from './spawn/crowd';
 export { gullReach } from './spawn/eggThieves';
+export { cobbleQuality, reddSitesView, type ReddSite, type ReddSitesView } from './spawn/reddChoice';
+export { seasonPassReady, seasonPassView, guardSkill, dodgeSkill } from './spawn/seasonPass';
 
 export const spawnStage: StageDef = {
   id: 'spawn',
@@ -160,6 +164,8 @@ export const spawnStage: StageDef = {
       const px = w.rng.range(8, 34);
       w.spawn('gravelPatch', v3(px, w.arena.floor(px, pz), pz), { radius: 2.2, value: quality, size: v3(cobble, 0, 0) });
     }
+    // A female's choice of redd site: two of those patches become the marked busy and quiet sites (reddChoice.ts; off: nothing changes).
+    layReddSites(w);
     if (role === 'female') {
       w.body.pos = v3(4, -1.5, 0);
     } else if (role === 'largeMale') {
@@ -187,8 +193,15 @@ export const spawnStage: StageDef = {
     // A warm year's toll, carried up the river, and crowding in warm water: less strength, faster ageing, a chance of dying before spawning (heatToll.ts).
     arriveWithToll(w, crowd.rel);
     w.emit('caption', role === 'jack' && habitat === 'beach' ? 'spawn.jackBeach' : `spawn.${role}`);
+    if (reddSites(w)) w.emit('caption', 'spawn.reddChoice');
   },
   step(w, intent, dt) {
+    // "Let the season pass" (seasonPass.ts): the rest of the season plays out at once, by the same rules, with the
+    // fish guarding as she has been. Off, or not yet offered, the key does nothing.
+    if (intent.passPressed && seasonPassReady(w)) {
+      passSeason(w, (iw, ii, idt) => spawnStage.step(iw, ii, idt));
+      return;
+    }
     swimStep(w, intent, dt);
     holdPlace(w, intent, dt);
     // Keep the other fish just above the bottom, whatever the habitat's depth.
@@ -257,6 +270,21 @@ function holdPlace(w: World, intent: Intent, dt: number): void {
   const brake = Math.max(0, 1 - w.p.get('spawn.settleBrake') * dt);
   b.vel.x *= brake;
   b.vel.z *= brake;
+  // A female settled near her redd but outside its ring eases back over it (AI Wild playtest 2: held just outside the
+  // ring she never spawned, and just past the hold the current swept her off it). A game device; 0 is none.
+  const draw = w.p.get('spawn.settleDraw');
+  const redd = st(w).role === 'female' ? reddOf(w) : undefined;
+  if (draw > 0 && redd) {
+    const dx = redd.pos.x - b.pos.x;
+    const dz = redd.pos.z - b.pos.z;
+    const d = Math.hypot(dx, dz);
+    const inner = w.p.get('spawn.overRadius') * 0.6;
+    if (d > inner) {
+      const k = Math.min(1, (d - inner) / 0.5) * draw * w.p.get('swim.drag') * dt;
+      b.vel.x += (dx / d) * k;
+      b.vel.z += (dz / d) * k;
+    }
+  }
 }
 
 /** The grounds' opening line when the year is out of the ordinary: crowded or thin ('' in a typical year). */

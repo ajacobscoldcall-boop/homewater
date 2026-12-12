@@ -10,6 +10,7 @@
  * Tuning: threatCuesConfig at the bottom of this file is presentation, not params.json.
  */
 import * as THREE from 'three';
+import { markAid } from './look/look';
 import type { World } from '../sim/world';
 import type { Entity } from '../sim/types';
 import { type ActiveThreat, SWIMMERS } from './threats';
@@ -56,7 +57,7 @@ export class ThreatCues {
   private readonly tex = softTexture();
   /** Documentary view's soft sprites for scent and track, swapped onto those instanced meshes. */
   readonly softGeo = new THREE.PlaneGeometry(1, 1);
-  readonly scentMat = new THREE.MeshBasicMaterial({ color: CUES.scent.colour, map: this.tex, transparent: true, opacity: CUES.scent.opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+  readonly scentMat = markAid(new THREE.MeshBasicMaterial({ color: CUES.scent.colour, map: this.tex, transparent: true, opacity: CUES.scent.opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
   private shadows: THREE.InstancedMesh;
   private defaults = new Map<string, { geo: THREE.BufferGeometry; mat: THREE.Material | THREE.Material[] }>();
   /** Whether Documentary view is on this frame. */

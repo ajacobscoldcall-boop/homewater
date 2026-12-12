@@ -85,7 +85,7 @@ export function buildLakeHome(w: World, lay: LakeLayout, detail: Detail): LakeHo
       if (h > 0.4) out.lerp(turf, smoothstep(0.4, 1.2, h));
       out.multiplyScalar((0.8 + 0.38 * (fbm(x * 0.07, z * 0.07, 3, 11) + 0.5)) * (0.86 + 0.24 * fbm(x * 1.9, z * 1.9, 2, 5)));
     },
-    envMaterial({ caustics: 1, grain: { amount: 0.4, scale: 2.4 } }),
+    envMaterial({ caustics: 1, grain: { amount: 0.4, scale: 2.4 }, surface: { bed: 'lakeHome' } }),
     C.chunk,
   );
   group.add(...land);
@@ -122,7 +122,9 @@ export function buildLakeHome(w: World, lay: LakeLayout, detail: Detail): LakeHo
   if (tuftMesh) group.add(tuftMesh);
 
   // Rocks: cobble on the beaches and the stream fans, boulders at the shore, a few scattered on the bottom.
-  const rockMat = envMaterial({ caustics: 1, roughness: 0.92, grain: { amount: 0.3, scale: 5 } });
+  // See-through between the camera and the fish (AI first-timer round 2: along the shore the camera sat in the rocks
+  // with the fish hidden among them).
+  const rockMat = envMaterial({ caustics: 1, roughness: 0.92, grain: { amount: 0.3, scale: 5 }, seeThrough: true, surface: 'moss' });
   const boulderGeo = rockGeometry(23, rockLevel(detail, true), { base: 0xffffff, flat: 0.68, rough: 0.26, moss: 0.4 });
   const cobbleGeo = rockGeometry(29, rockLevel(detail, false), { base: 0xffffff, flat: 0.72, rough: 0.15 });
   const tint = (l = 0.3) => stoneTint(rand, l * 0.66);
@@ -220,7 +222,7 @@ export function buildLakeHome(w: World, lay: LakeLayout, detail: Detail): LakeHo
       addLog(tb, rand, m, range(rand, 3, 5), range(rand, 0.15, 0.25), bark.clone().multiplyScalar(1.3), 2);
     }
   }
-  group.add(new THREE.Mesh(tb.build(), envMaterial({ sway: { amp: 0.04, freq: 1.2, flowX: -0.05 }, caustics: 0.6, roughness: 1 })));
+  group.add(new THREE.Mesh(tb.build(), envMaterial({ sway: { amp: 0.04, freq: 1.2, flowX: -0.05 }, caustics: 0.6, roughness: 1, surface: 'bark' })));
 
   return { group, ground };
 }

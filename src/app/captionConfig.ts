@@ -26,7 +26,9 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'smolt.char',
   'smolt.bird',
   'smolt.merganser',
+  'smolt.sideChar',
   'smolt.gulls',
+  'estuary.gulls',
   'smolt.seal',
   'smolt.alone',
   'estuary.saltStress',
@@ -34,6 +36,8 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'ocean.shark',
   'ocean.seal',
   'return.bear',
+  'return.bearAgain',
+  'return.bearLowFat',
   'return.lipBear',
   'return.leapMiss.slow',
   'return.leapMiss.deep',
@@ -51,6 +55,9 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'return.hooked',
   'return.angler',
   'return.lostTrack',
+  'return.netsAhead',
+  'return.netGrace',
+  'return.netGlance',
   'return.wrongBranch',
   'return.wrongRiver',
   'return.overshoot',
@@ -66,7 +73,20 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'spawn.femaleReady',
   'spawn.superimposed',
   'spawn.jackSpotTaken',
+  // Spring's choice (AI Wild playtest 2): on screen at once, and "Staying another year" with the skip's fade.
+  'fry.stayChoosing',
+  'fry.stayUndone',
+  'fry.stay',
+  // The grounds (first-timer 2): a male coming, the act beginning and the eggs laid show at once.
+  'spawn.maleArrives',
+  'spawn.maleAgain',
+  'spawn.actStart',
+  'spawn.femaleSpawned',
+  'spawn.bearTookGuard',
   'spawn.needGravel',
+  'spawn.needGravel.high',
+  'spawn.overRedd',
+  'spawn.overRedd.still',
   'spawn.tooFast',
   'spawn.noDig.away',
   'spawn.noBury.away',
@@ -106,6 +126,9 @@ export const GUIDE_CAPTIONS: readonly string[] = [
   'imprint.smolt',
   'smolt.intro',
   'smolt.nearMiss',
+  'smolt.split',
+  'smolt.mainChannel',
+  'smolt.sideChannel',
   'estuary.edge',
   'estuary.ready',
   'ocean.intro',
@@ -122,6 +145,9 @@ export const GUIDE_CAPTIONS: readonly string[] = [
   'return.practiceMiss',
   'return.falls',
   'return.sideChannel',
+  'return.forkLeft',
+  'return.forkRight',
+  'return.forkFaint',
   'return.lake.wait',
   'return.lake.rest',
   'return.lake.warm',
@@ -141,9 +167,15 @@ export const GUIDE_CAPTIONS: readonly string[] = [
   'spawn.senescence',
   'spawn.crowdReddTaken',
   'spawn.patchContested',
+  'spawn.reddChoice',
+  'spawn.siteQuiet',
+  'spawn.seasonPass',
+  'spawn.seasonPassed',
   'return.heatToll',
   'spawn.heatToll',
   'spawn.heatTollHigh',
+  'spawn.heatToll.lowWater',
+  'spawn.heatTollHigh.lowWater',
   'dry.guide.pools',
   'dry.guide.move',
   'dry.guide.intake',
@@ -152,10 +184,16 @@ export const GUIDE_CAPTIONS: readonly string[] = [
   'dry.seep',
 ];
 
+/** A female's lines from before the spawning act. */
+const FEMALE_BEFORE_SPAWNING = ['spawn.reddReady', 'spawn.waitMale', 'spawn.maleArrives', 'spawn.maleAgain', 'spawn.actStart', 'spawn.femaleChoice', 'spawn.overRedd', 'spawn.overRedd.still'] as const;
+
 /**
  * A line that makes others untrue: when it is queued, those still waiting are dropped and one on screen is cut,
  * so "Stranded!" never shows after "Back in deep enough water" (Running dry bug hunt).
  */
+/** Lines of a quiet moment in the nest that a new event's warning makes out of date. */
+const EGG_BEFORE_EVENT = ['egg.loosening', 'egg.tooEarly', 'egg.flow'];
+
 export const SUPERSEDES: Readonly<Record<string, readonly string[]>> = {
   'dry.freed': ['dry.stranded', 'dry.strandedAgain'],
   'dry.stranded': ['dry.freed'],
@@ -166,6 +204,91 @@ export const SUPERSEDES: Readonly<Record<string, readonly string[]>> = {
   'dry.drawAgain': ['dry.easing', 'dry.easingAgain', 'dry.guide.move'],
   // At the screen: "pulling toward its screen" is out of date, "Pressed against the screen!" goes up at once.
   'dry.screen': ['dry.intake'],
+  // On the grounds, once the eggs are laid (bug hunt 7): waiting for a male, a male arriving and "you will spawn
+  // with the winner" are over. "Cover the eggs" comes the step after; on Field guide it is the guide's own step.
+  'spawn.femaleSpawned': FEMALE_BEFORE_SPAWNING,
+  'spawn.bury': FEMALE_BEFORE_SPAWNING,
+  // A male who has just fertilized her eggs no longer needs "She is ready to spawn. Get beside her, now."
+  'spawn.maleSpawned': ['spawn.femaleReady'],
+  'spawn.maleSpawnedAgain': ['spawn.femaleReady'],
+  // The smolt run's split (review 8): once a channel is taken, "steer into the one you choose" is out of date.
+  'smolt.mainChannel': ['smolt.split'],
+  'smolt.sideChannel': ['smolt.split'],
+  // In the nest (AI first-timer playtest): each event's warning ends the lines of the moment before it ("sink deeper"
+  // under "crawl out of the still water"; "Not yet" after the guide had sent the alevin up), and each event's end
+  // ends its own warnings.
+  'egg.pocket': EGG_BEFORE_EVENT,
+  'egg.sculpin': EGG_BEFORE_EVENT,
+  'egg.siltComing': EGG_BEFORE_EVENT,
+  'egg.floodComing': ['egg.tooEarly'],
+  'egg.floodOver': ['egg.loosening', 'egg.flood', 'egg.floodComing'],
+  'egg.breathing': ['egg.gasping', 'egg.pocket'],
+  'egg.sculpinGone': ['egg.sculpin', 'egg.sculpinNear'],
+  'egg.siltOver': ['egg.silt', 'egg.siltComing'],
+  'egg.ready': ['egg.tooEarly', 'egg.loosening', 'egg.flow'],
+  // In the mesh (AI first-timer fixes): "Nets ahead" is past; the free touch's line goes up at once, and the track's
+  // lost line waits behind it.
+  'return.netGrace': ['return.netsAhead'],
+  // Spring in the lake (AI Wild playtest 2): leaving the weeds in the moment after "Staying another year?" undoes it.
+  'fry.stayChoosing': ['fry.decide', 'fry.decideGrown', 'fry.decideSmall'],
+  'fry.stayUndone': ['fry.stayChoosing'],
+  'fry.stay': ['fry.stayChoosing', 'fry.decide', 'fry.decideGrown', 'fry.decideSmall'],
+};
+
+// AI first-timer round 2 (docs/aiplay/fixes-firsttimer2.md): a hooked fish's line ends "give it a wide berth", and
+// tearing free ends the hooked line; covering the eggs ends the egg thieves' lines (the char's stayed up after).
+Object.assign(SUPERSEDES as Record<string, readonly string[]>, {
+  'return.hooked': ['return.angler'],
+  'return.unhooked': ['return.hooked'],
+  'spawn.buried': [...(SUPERSEDES['spawn.buried'] ?? []), 'spawn.charEggs', 'spawn.gullEggs'],
+  'spawn.eggsSafe': ['spawn.charEggs', 'spawn.gullEggs'],
+});
+
+/**
+ * Lines kept off the screen for a while after others (AI first-timer round 2): "You've left the school" came the
+ * moment a smolt burst away from a char as its line said; a burst leaves the school for a moment and it catches up.
+ * Within `ms` of any line in `after` being said (shown, waiting or covered by the guide), this one goes to the
+ * journal's "This life" page instead.
+ */
+export const QUIET_AFTER: Readonly<Record<string, { after: readonly string[]; ms: number }>> = {
+  'smolt.alone': { after: ['smolt.char', 'smolt.sideChar', 'smolt.merganser', 'smolt.seal', 'smolt.nearMiss'], ms: 9000 },
+};
+
+/** "Fresh water ahead…" lines (returnScent.ts): which one depends on how well the fish learned home. */
+const SCENT_LINES = ['return.scent.strong', 'return.scent.fair', 'return.scent.weak', 'return.scent.stray'];
+
+/**
+ * Lines that must come before a newer one (keyboard-and-voice playtest): when the newer line is queued, any of these
+ * still waiting goes up first, even ahead of a warning, and read aloud a warning does not cut one of them short but
+ * waits for it to end ("The flood passes" was heard after the silt's warning; "This is the river" before "Fresh water
+ * ahead").
+ */
+export const LEADS: Readonly<Record<string, readonly string[]>> = {
+  'egg.siltComing': ['egg.floodOver', 'egg.sculpinGone', 'egg.breathing'],
+  'egg.sculpin': ['egg.floodOver', 'egg.breathing'],
+  'egg.pocket': ['egg.floodOver', 'egg.sculpinGone'],
+  'egg.floodComing': ['egg.sculpinGone', 'egg.breathing', 'egg.siltOver'],
+  'return.rightRiver': SCENT_LINES,
+  // A stray adult's opening line (it strayed in, this river is new to it) is said before the track's do-line comes
+  // with it at the start of the return; it had waited behind it and gone to the journal unseen (stray adult playtest).
+  'return.track': ['return.introStray'],
+  // Bug hunt 8: "Cool water below the warm top layer" (a do-line) showed before "The river opens into the lake" (a
+  // science line said a moment earlier and waiting behind a bear's warning): the lake is named before its water.
+  'return.lake.coolDeep': ['return.lake.enter', 'return.lake.enterBeach', 'return.lake.warm'],
+  // AI first-timer round 2: "The bear took the guarding male" came with no male seen; the line that he came goes first.
+  'spawn.bearTookGuard': ['spawn.maleArrives'],
+};
+
+/**
+ * Lines that say again what an earlier one of the same life said (keyboard-and-voice playtest: "Water from home
+ * drifts into the lake…" and "Water from home flows into the lake here…" back to back for every fry). Once any of
+ * the listed lines has been shown, this one goes to the journal's "This life" page instead of the screen.
+ */
+export const REDUNDANT: Readonly<Record<string, readonly string[]>> = {
+  'imprint.fry': ['imprint.fryHint'],
+  'imprint.fryHint': ['imprint.fry'],
+  // "Fresh water ahead" after "This is the river" reads backwards (a sibling resumed at the river mouth).
+  ...Object.fromEntries(SCENT_LINES.map((id) => [id, ['return.rightRiver']])),
 };
 
 /**
@@ -177,6 +300,9 @@ export const SHORT_CAPTIONS: Readonly<Record<string, string>> = Object.fromEntri
   [
     'egg.intro',
     'egg.hatch',
+    'fry.stayChoosing',
+    'smolt.seal',
+    'estuary.gulls',
     'egg.floodComing',
     'egg.floodOver',
     'egg.pocket',
@@ -188,6 +314,8 @@ export const SHORT_CAPTIONS: Readonly<Record<string, string>> = Object.fromEntri
     'fry.controls',
     'fry.lesson',
     'fry.day',
+    'fry.charDeep',
+    'fry.trout',
     'fry.dusk',
     'fry.warm',
     'fry.winterHint',
@@ -196,6 +324,9 @@ export const SHORT_CAPTIONS: Readonly<Record<string, string>> = Object.fromEntri
     'smolt.char',
     'smolt.merganser',
     'smolt.nearMiss',
+    'smolt.split',
+    'smolt.mainChannel',
+    'smolt.sideChannel',
     'smolt.salt',
     'estuary.enter',
     'estuary.edge',
@@ -217,6 +348,7 @@ export const SHORT_CAPTIONS: Readonly<Record<string, string>> = Object.fromEntri
     'return.coolPool',
     'return.track',
     'return.overshoot',
+    'return.netsAhead',
     'return.scent.weak',
     'return.migrants',
     'return.rapids',
@@ -247,11 +379,16 @@ export const SHORT_CAPTIONS: Readonly<Record<string, string>> = Object.fromEntri
     'spawn.crowdBig',
     'spawn.crowdSmall',
     'spawn.patchContested',
+    'spawn.reddChoice',
     'spawn.gullEggs',
     'return.heatToll',
     'return.heatTollHigh',
     'spawn.heatToll',
     'spawn.heatTollHigh',
+    'spawn.heatToll.lowWater',
+    'spawn.heatTollHigh.lowWater',
+    'return.introStray',
+    'return.scent.stray',
   ].map((id) => [id, `${id}.short`]),
 );
 
@@ -284,4 +421,30 @@ const GUIDE = new Set(GUIDE_CAPTIONS);
 
 export function captionTier(id: string): CaptionTier {
   return WARN.has(id) ? 'warning' : GUIDE.has(id) ? 'guide' : 'science';
+}
+
+/** The return's own bear lines: the sim says each once a stage (return.ts, returnLake.ts `emitOnce`). */
+export const BEAR_LINES: readonly string[] = ['return.bear', 'return.lake.bear', 'return.lipBear'];
+
+/**
+ * Lines App adds to a batch of sim events (keyboard-and-voice playtest: a second bear took the last fish of the brood
+ * with no caption, because the sim's bear line is said once a stage): on the return, a bear warning that came without
+ * one of the bear lines gets `return.bearAgain`. Pure.
+ */
+export function addedWarningLines(events: readonly { type: string; key?: string }[], stage: string | null): string[] {
+  if (stage !== 'return') return [];
+  const warned = events.some((ev) => ev.type === 'warning' && ev.key === 'bear');
+  const said = events.some((ev) => ev.type === 'caption' && !!ev.key && BEAR_LINES.includes(ev.key));
+  return warned && !said ? ['return.bearAgain'] : [];
+}
+
+/**
+ * The return's bear lines when fat is low (AI first-timer round 2b: "or dash past fast" came about ten times and the
+ * dashes spent the fat a fish needed): below `LOW_FAT_BEAR` fat, a line that offers the dash is said as one that offers
+ * only the wait out of reach. Pure.
+ */
+export const LOW_FAT_BEAR = 0.5;
+const BEAR_DASH_LINES = new Set(['return.bear', 'return.bearAgain']);
+export function fatAwareLine(id: string, stage: string | null, fat: number): string {
+  return stage === 'return' && fat < LOW_FAT_BEAR && BEAR_DASH_LINES.has(id) ? 'return.bearLowFat' : id;
 }

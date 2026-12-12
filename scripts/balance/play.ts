@@ -109,13 +109,15 @@ export interface LifeSetupOpts {
   firstLife?: boolean;
   /** Start at this stage (role experiments). */
   startStage?: number;
+  /** A stray adult founding a line: the life starts at the return (World.strayAdult). */
+  strayAdult?: boolean;
   /** Called after every step (debugging bots). */
   onStep?: (w: World, i: Intent) => void;
 }
 
 export function playLife(o: LifeSetupOpts): { result: LifeResult; world: World } {
   const p = paramsFor(o.difficulty);
-  const w = new World(p, { fish: o.fish, conditions: o.conditions, difficulty: o.difficulty, siblings: o.siblings, seed: o.seed, firstLife: o.firstLife ?? false });
+  const w = new World(p, { fish: o.fish, conditions: o.conditions, difficulty: o.difficulty, siblings: o.siblings, seed: o.seed, firstLife: o.firstLife ?? false, strayAdult: o.strayAdult ?? false });
   if (o.startStage) w.debugJumpTo(o.startStage);
   const bot = new Bot(SKILLS[o.skill], (o.seed ^ 0x5bd1e995) >>> 0);
   const attempts: Attempt[] = [];

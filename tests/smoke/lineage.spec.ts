@@ -117,9 +117,19 @@ test('a Wild line dies out: the extinction screen, then a stray from this river'
   await page.screenshot({ path: `${SHOTS}/22-extinction.png` });
   await page.setViewportSize({ width: 1280, height: 720 });
 
+  // On Wild the stray is an adult in from the sea (lineage.strayAdult.wild), and the offer says so.
+  await expect(end.locator('#stray-adult-offer')).toContainText('adult');
   await page.click('#btn-stray-line');
   await page.click('#btn-accept-name');
   await expect(page.locator('#btn-play')).toBeVisible();
+  // Its first card is the return: nearing the coast, a stray new to this river, and a map that starts at sea.
+  const card = page.locator('.stage-card');
+  await expect(card).toContainText('Stage 5 of 6');
+  await expect(card.locator('#card-place')).toContainText('nearing the coast');
+  await expect(card.locator('#card-stray')).toContainText('born in another river');
+  await expect(card.locator('#stage-map')).toHaveAttribute('data-joined', 'return');
+  await expect(card.locator('.lm-total')).toContainText('Born in another river');
+  await page.screenshot({ path: `${SHOTS}/23-stray-adult-card.png` });
   const fish = await page.evaluate(() => {
     const l = window.__hw?.app.lineage;
     return l ? { generation: l.current.generation, isStray: l.current.isStray, ancestor: l.ancestor?.name ?? null } : null;
@@ -130,5 +140,31 @@ test('a Wild line dies out: the extinction screen, then a stray from this river'
   // The dead line is kept for the Lineages page.
   const archived = await page.evaluate(() => window.__hw?.app.archive.map((l) => l.extinct));
   expect(archived).toEqual([true]);
+
+  // The stray adult plays from the coast: the return, then the grounds.
+  await page.evaluate(() => (document.getElementById('btn-play') as HTMLButtonElement).click());
+  await expect.poll(() => page.evaluate(() => window.__hw?.state()?.stage)).toBe('return');
+  const x0 = await page.evaluate(() => window.__hw!.app.world!.body.pos.x);
+  await page.evaluate(() => window.__hw?.step(120));
+  expect(await page.evaluate(() => window.__hw!.app.world!.body.pos.x)).not.toBe(x0);
+  await page.evaluate(() => window.__hw?.completeStage());
+  // The grounds are new to it: its card does not say it hatched there.
+  await expect(page.locator('#card-place')).toContainText('spawning');
+  await expect(page.locator('#card-place')).not.toContainText('hatched');
+  await page.click('#btn-play');
+  await expect.poll(() => page.evaluate(() => window.__hw?.state()?.stage)).toBe('spawn');
+  await page.evaluate(() => window.__hw?.completeStage());
+  await expect(page.locator('#recap')).toBeVisible({ timeout: 15_000 });
+  // The recap says it came in from the sea, its map starts at sea, and its tree node is marked as a stray adult.
+  await expect(page.locator('#recap-stray')).toContainText('came in from the sea');
+  await expect(page.locator('#recap-map')).toHaveAttribute('data-joined', 'return');
+  await page.setViewportSize({ width: 1280, height: 1800 });
+  await page.screenshot({ path: `${SHOTS}/24-stray-adult-recap.png` });
+  await page.click('#recap-tab-line');
+  await expect(page.locator('#family-tree .stray-adult-tag')).toHaveCount(1);
+  await expect(page.locator('#family-tree .tree-note')).toContainText('stray adult');
+  await page.screenshot({ path: `${SHOTS}/25-stray-adult-tree.png` });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  expect(await page.evaluate(() => window.__hw?.app.lineage?.records[0]?.joined)).toBe('return');
   expect(errors).toEqual([]);
 });

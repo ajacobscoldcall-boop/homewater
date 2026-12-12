@@ -118,7 +118,8 @@ export function saltAfter(w: World, s: SaltState, dt: number): void {
   if (salty) s.brackishTime += dt;
   const drain = saltEffects(p, s.over).drain;
   if (drain > 0) w.body.energy = Math.max(0, w.body.energy - drain * dt);
-  if (s.over > p.get('estuary.stressShown')) w.emitOnce('caption', 'estuary.saltStress');
+  // Not while gulls are about to strike: diving from them is right for that moment (AI Wild playtest 2b).
+  if (s.over > p.get('estuary.stressShown') && !w.live('birdShadow').length) w.emitOnce('caption', 'estuary.saltStress');
   if (estuaryFraction(p, w.body.pos.x) >= 0) {
     w.emitOnce('caption', 'estuary.enter');
     if (salty && s.over <= 0 && s.ready < p.get('estuary.readyDone')) w.emitOnce('caption', 'estuary.edge');

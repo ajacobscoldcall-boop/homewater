@@ -17,7 +17,7 @@
  *   two minutes; later lives meet the flood and one other in under a minute.
  */
 import { fillImprint, stepAlevinImprint } from '../imprint';
-import { canStart, crawl, finish, newThreatState, quietFlow, stepActivity, stepOxygen, stepPocket, stepSculpin, stepSilt, gravelFlow, gravelHeight, oxygenFor, sculpinExposure, siltCloud, type EggThreat, type EggThreatState, type PocketPhase, type SiltPhase, type Stone } from './eggThreats';
+import { canStart, crawl, fullNest, finish, newThreatState, quietFlow, stepActivity, stepOxygen, stepPocket, stepSculpin, stepSilt, gravelFlow, gravelHeight, oxygenFor, sculpinExposure, siltCloud, type EggThreat, type EggThreatState, type PocketPhase, type SiltPhase, type Stone } from './eggThreats';
 import type { StageDef } from './index';
 import { v3, wrapAngle } from '../vec';
 import type { Entity } from '../types';
@@ -60,6 +60,8 @@ interface AlevinState {
   broodScoured: number;
   /** The pocket, the silt, the sculpin and the queue of events (eggThreats.ts). */
   threats: EggThreatState;
+  /** Seconds of quiet left after an event ended before the next may begin (`alevin.eventGap`). */
+  calm?: number;
 }
 
 export type FloodPhase = 'none' | 'warning' | 'flood' | 'over';
@@ -134,12 +136,12 @@ function stepBrood(w: World, s: AlevinState, dt: number): void {
 }
 
 /** The flood: a long warning (rising, clouding water), then a few seconds of scouring flow. */
-function stepFlood(w: World, s: AlevinState, dt: number): void {
+function stepFlood(w: World, s: AlevinState, dt: number, held: boolean): void {
   const p = w.p;
   s.floodLeft -= dt;
   if (s.flood === 'none') {
-    // Wait for any surge already under way to pass, so the two never overlap.
-    if (!canStart(w, s.threats, 'flood', s.warnLeft > 0 || s.pulseLeft > 0)) return;
+    // Wait for any surge already under way to pass, so the two never overlap (and for the quiet after an event).
+    if (!canStart(w, s.threats, 'flood', s.warnLeft > 0 || s.pulseLeft > 0 || held)) return;
     s.threats.active = 'flood';
     s.flood = 'warning';
     s.floodLeft = p.get('alevin.floodWarning');
@@ -300,14 +302,22 @@ export const eggStage: StageDef = {
     const activity = Math.min(1, turning + Math.abs(rise) + crawled);
     // The sculpin senses movement: crawling, rising and diving count fully, turning on the spot less.
     stepActivity(w, th, Math.max(crawled, climbed, turning * p.get('alevin.turnActivity')), dt);
-    const yolkScale = w.firstLife ? p.get('alevin.firstLifeYolk') : 1;
+    const yolkScale = fullNest(w) ? p.get('alevin.firstLifeYolk') : 1;
     w.progress.yolk -= (p.get('alevin.yolkRate') * w.conditions.temperature + p.get('alevin.activityYolk') * activity) * yolkScale * dt;
 
     const surging = s.warnLeft > 0 || s.pulseLeft > 0;
-    stepFlood(w, s, dt);
-    stepPocket(w, th, dt, surging);
-    stepSculpin(w, th, dt, surging, (b) => eatBrood(s, b));
-    stepSilt(w, th, dt, surging, (b) => smotherBrood(s, b));
+    // After each event a quiet spell before the next may begin (AI first-timer: the silt's warning came in the same
+    // moment as "The flood passes", and its step showed before that line was read).
+    const wasActive = th.active;
+    if (s.calm !== undefined) s.calm = Math.max(0, s.calm - dt);
+    const calm = (s.calm ?? 0) > 0;
+    const held = surging || calm;
+    stepFlood(w, s, dt, calm);
+    stepPocket(w, th, dt, held);
+    stepSculpin(w, th, dt, held, (b) => eatBrood(s, b));
+    stepSilt(w, th, dt, held, (b) => smotherBrood(s, b));
+    const gap = p.get('alevin.eventGap');
+    if (wasActive !== null && th.active === null && gap > 0) s.calm = gap;
     stepBrood(w, s, dt);
     stepOxygen(w, th, dt);
     if (w.status !== 'playing') return;
@@ -374,7 +384,10 @@ export const eggStage: StageDef = {
     // Said again now and then while the alevin stays up there (holding rise at the top does nothing until it is ready);
     // never during the silt, whose line sends it to a high gap on purpose.
     s.earlyT = (s.earlyT ?? 0) - dt;
-    if (!s.ready && s.height > 0.6 && th.active !== 'silt' && s.earlyT <= 0) {
+    // Nor once every event is over and the yolk is all but ready (AI first-timer: right after the silt's high gap,
+    // "Not yet" came one second before "swim up").
+    const readySoon = th.active === null && th.queue.length === 0 && w.progress.yolk <= p.get('alevin.readyYolk') + p.get('alevin.tooEarlyQuiet');
+    if (!s.ready && s.height > 0.6 && th.active !== 'silt' && !readySoon && s.earlyT <= 0) {
       s.earlyT = p.get('alevin.tooEarlyGap');
       w.emit('caption', 'egg.tooEarly');
     }
@@ -412,6 +425,8 @@ export interface AlevinView {
   height: number;
   exposure: number;
   drift: number;
+  /** The loosening line's bout is on (said, and the drift not yet eased back): the shell withdraws the line after. */
+  loosening: boolean;
   ready: boolean;
   flood: FloodPhase;
   /** 0..1 how high and muddy the water is: rises through the warning, full in the flood, then clears. */
@@ -461,6 +476,7 @@ export function alevinView(w: World): AlevinView | null {
     height: s.height,
     exposure: Math.max(s.exposure, th.sculpin.notice),
     drift: s.drift,
+    loosening: !!s.looseSaid,
     ready: s.ready,
     flood: s.flood,
     floodLevel: floodLevel(w, s),

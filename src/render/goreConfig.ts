@@ -134,8 +134,10 @@ export interface EndCard {
  * The post-spawn sequence: the spent fish, its death, (Unflinching only) the
  * decaying carcass close up, the stream and forest, the seasons, the eggs.
  */
-export function endCards(sex: Sex, mode: GoreMode): EndCard[] {
+export function endCards(sex: Sex, mode: GoreMode, seasonPassed = false): EndCard[] {
   const cards: EndCard[] = [
+    // Let the season pass: its line is the first card, since the caption box is gone the step the life ends (review 8).
+    ...(seasonPassed ? [{ id: 'spawn.seasonPassed', scene: 'spent' } as EndCard] : []),
     { id: sex === 'F' ? 'end.spentFemale' : 'end.spentMale', scene: 'spent' },
     { id: 'end.decay', scene: 'death' },
   ];

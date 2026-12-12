@@ -14,6 +14,7 @@
  * every geometry and texture it made and hands its materials to the ProgramKeeper,
  * so compiled shaders stay for the next visit (CLAUDE.md, CPU performance).
  */
+import { withPlainLook } from '../look/look';
 import * as THREE from 'three';
 import type { Entity, EntityKind } from '../../sim/types';
 import type { World } from '../../sim/world';
@@ -28,6 +29,7 @@ import { buildFishGeometry, fishMaterial, setSwim, type FishLook } from '../fish
 import { quality } from '../quality';
 import { frameQuality, pixelRatioFor } from '../qualityRender';
 import { LightShafts, MarineSnow, sharedWater, surfaceMaterial } from '../water';
+import { warmScene, type WarmJob } from '../shaderWarm';
 import { TITLE, TITLE_LEVELS, TITLE_LOOK } from './titleConfig';
 import { fishPose, TITLE_PATCHES, TITLE_WEEDS, titleCamera, titleFish, type TitleFish, type TitlePlace } from './titleScene';
 
@@ -46,6 +48,8 @@ interface Built {
   snow: MarineSnow;
   surface: THREE.ShaderMaterial;
   fish: { f: TitleFish; obj: THREE.Object3D; mesh: THREE.Mesh }[];
+  /** Its shaders, compiled a few a frame before the first draw (shaderWarm.ts), so the menu answers meanwhile. */
+  warm: WarmJob;
 }
 
 const v = new THREE.Vector2();
@@ -93,6 +97,8 @@ export class TitleBackdrop {
   private stillDrawn = false;
   private lastW = 0;
   private lastH = 0;
+  /** A build waits one frame, so the title menu is painted before the scene behind it is made (docs/performance.md, "Load"). */
+  private waited = false;
   /** Frames drawn since the page loaded (tests: reduced motion draws one still frame). */
   draws = 0;
 
@@ -128,9 +134,19 @@ export class TitleBackdrop {
     let b = this.built;
     if (!b || this.stale || b.place !== place || b.level !== level) {
       this.dispose();
+      if (!this.waited) {
+        this.waited = true;
+        return false;
+      }
+      this.waited = false;
       b = this.built = this.build(place, level);
       this.stale = false;
       this.stillDrawn = false;
+    }
+    // Until its shaders are compiled nothing is drawn: the canvas keeps what it showed, the menu keeps answering.
+    if (!b.warm.done) {
+      b.warm.step();
+      if (!b.warm.done) return false;
     }
     // A lower resolution while the title shows; dispose() gives the game back its own.
     const ratio = this.gamePixelRatio() * TITLE.resolution;
@@ -183,7 +199,12 @@ export class TitleBackdrop {
     this.gl.render(b.scene, b.camera);
   }
 
+  /** Always the plain look: the photoreal look test (render/look/) is tuned and finished only in play. */
   private build(place: TitlePlace, level: QualityLevel): Built {
+    return withPlainLook(() => this.buildPlain(place, level));
+  }
+
+  private buildPlain(place: TitlePlace, level: QualityLevel): Built {
     const look = TITLE_LOOK[place];
     const counts = TITLE_LEVELS[level];
     const detail = Math.min(quality.envDetail, level === 'low' ? 0 : level === 'medium' ? 1 : 2) as Detail;
@@ -249,7 +270,8 @@ export class TitleBackdrop {
       scene.add(obj);
       return { f, obj, mesh };
     });
-    return { place, level, scene, camera, fog, density: look.density, env, stub, arena, above, shafts, snow, surface, fish };
+    const warm = warmScene(this.gl, scene, camera, { draw: true });
+    return { place, level, scene, camera, fog, density: look.density, env, stub, arena, above, shafts, snow, surface, fish, warm };
   }
 
   /** The pixel ratio the game draws at (Renderer.applyQuality). */

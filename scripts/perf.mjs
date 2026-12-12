@@ -4,12 +4,20 @@
  *
  *   npm run build && PW_PORT=4182 npm run perf -- [presets...] [--seconds=3] [--stages=fry,ocean] [--aa=on|off] [--shots=dir] [--dir=dist] [--lake]
  * --lake measures the return in the lake at its end instead of at sea.
+ * --coast measures the return near the coastline beside the home mouth, looking along the shore (where the set nets stand, env/setNets.ts).
+ * --nets measures the return 8 units before the first gillnet line, facing it, the mesh filling the view (gillnet.ts).
+ * --smolt=main|side measures the smolt run where the river splits round an island (smoltChannels.ts), in the open main
+ *   channel or in the side channel under the roots (on a build without the split, the same spots in the straight river).
  * --weather=rain|clear fixes the weather (weather.ts): rain is the costliest look (heavy cloud, rain rings, wind); clear has none.
  * --run=x sets the year's run size (1 = typical) before the spawning grounds are filled, so the crowd there is a known size.
  * --egg=silt measures the egg stage with the silt settled round the nest (eggThreats.ts), its heaviest look.
  * --fry=night measures the fry stage at night in the lake's summer (fryDay in fry.ts; fryNight.ts lights the fry), past the lesson if there is one.
  * --ocean=<marker> measures the ocean at a season (oceanRoute.ts): 0 the first summer on the coast (the default start),
  *   2 the first winter far out, 3 a later spring, 4 a later summer, 5 a later autumn; a fish 3 years at sea resumes there.
+ *
+ * --look=real|plain draws the photographic or natural look (render/look/, docs/look-test.md; the photographic look only
+ *   applies on High); --looktune=<JSON> overrides its finish and shading for the run (e.g. '{"shadow":0}').
+ * --habitat=creek|river|beach sets the home habitat before the spawning grounds are filled (the look test is tuned on the creek).
  *
  * --dir serves another build folder (e.g. a build of an older commit, to compare).
  *
@@ -28,18 +36,26 @@ const shots = args.find((a) => a.startsWith('--shots='))?.split('=')[1];
 const forceAA = args.find((a) => a.startsWith('--aa='))?.split('=')[1];
 const only = args.find((a) => a.startsWith('--stages='))?.split('=')[1]?.split(',');
 const lake = args.includes('--lake');
+const coastView = args.includes('--coast');
+const netsView = args.includes('--nets');
+const smoltWay = args.find((a) => a.startsWith('--smolt='))?.split('=')[1];
 const weather = args.find((a) => a.startsWith('--weather='))?.split('=')[1];
 const runSize = Number(args.find((a) => a.startsWith('--run='))?.split('=')[1] ?? NaN);
 const eggLook = args.find((a) => a.startsWith('--egg='))?.split('=')[1];
 const fryLook = args.find((a) => a.startsWith('--fry='))?.split('=')[1];
 const oceanMarker = Number(args.find((a) => a.startsWith('--ocean='))?.split('=')[1] ?? NaN);
 const dir = args.find((a) => a.startsWith('--dir='))?.split('=')[1] ?? 'dist';
+const lookArg = args.find((a) => a.startsWith('--look='))?.split('=')[1];
+const habitat = args.find((a) => a.startsWith('--habitat='))?.split('=')[1];
 const presets = args.filter((a) => !a.startsWith('--'));
 if (presets.length === 0) presets.push('low', 'medium', 'high', 'auto');
 const STAGES = ['egg', 'fry', 'smolt', 'ocean', 'return', 'spawn'];
 
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(port), '--strictPort', '--outDir', dir], { stdio: 'pipe' });
-const base = `http://localhost:${port}/`;
+// --looktune=<JSON> passes finish and shading overrides to the photographic look for this run (look/look.ts, LOOK_TUNE).
+const lookTune = args.find((a) => a.startsWith('--looktune='))?.slice('--looktune='.length);
+const query = [lookArg ? `look=${lookArg}` : '', lookTune ? `looktune=${encodeURIComponent(lookTune)}` : ''].filter(Boolean).join('&');
+const base = `http://localhost:${port}/${query ? `?${query}` : ''}`;
 for (let i = 0; i < 100; i++) {
   try {
     if ((await fetch(base)).ok) break;
@@ -79,14 +95,17 @@ try {
     await page.click('#btn-accept-name');
     const row = { preset, cells: {} };
     for (const stage of STAGES) {
-      if (stage === 'spawn' && Number.isFinite(runSize)) {
-        // Refill the grounds for this run size.
-        await page.evaluate((r) => {
+      if (stage === 'spawn' && (Number.isFinite(runSize) || habitat)) {
+        // Refill the grounds for this run size and habitat.
+        await page.evaluate(([r, h]) => {
           const app = window.__hw.app;
-          app.world.conditions.runSize = r;
-          delete app.world.conditions.harvestRate;
+          if (Number.isFinite(r)) {
+            app.world.conditions.runSize = r;
+            delete app.world.conditions.harvestRate;
+          }
+          if (h) app.world.fish.habitat = h;
           app.debugJump(5);
-        }, runSize);
+        }, [runSize, habitat]);
       }
       await page.click('#btn-play');
       if (only && !only.includes(stage)) {
@@ -102,6 +121,49 @@ try {
           w.body.pos = { x: lay.start + 40, y: -3, z: 0 };
           w.body.yaw = 0.2;
         });
+      }
+      // --coast: near the coastline beside the home mouth, looking along the shore at the set nets (env/setNets.ts).
+      if (coastView && stage === 'return') {
+        await page.evaluate(() => {
+          const w = window.__hw.app.world;
+          const hm = w.stage.homeMouth;
+          const side = hm > 0 ? -1 : 1;
+          w.body.pos = { x: 82, y: -2, z: hm + side * 6 };
+          w.body.yaw = side * 0.9;
+          w.stage.prevX = 82; // placed past the gillnet lines (the current drifts it back a few units), not across them
+        });
+      }
+      // --nets: 8 units before the first gillnet line, facing it at mid-depth (gillnet.ts).
+      if (netsView && stage === 'return') {
+        await page.evaluate(() => {
+          const w = window.__hw.app.world;
+          const x = Math.min(...w.stage.netXs);
+          w.body.pos = { x: x - 8, y: -3, z: 0 };
+          w.body.yaw = 0;
+          w.stage.prevX = x - 8;
+        });
+      }
+      if (smoltWay && stage === 'smolt') {
+        // Held halfway through the split, facing downstream, in the main channel or the side channel's water.
+        await page.evaluate((way) => {
+          const w = window.__hw.app.world;
+          const x = 156;
+          let z = 0;
+          if (way === 'side') {
+            let low = 0;
+            for (let zz = 8; zz < 30; zz += 0.1) {
+              const f = w.arena.floor(x, zz);
+              if (f < low) {
+                low = f;
+                z = zz;
+              }
+            }
+          }
+          setInterval(() => {
+            w.body.pos = { x, y: -2, z };
+            w.body.yaw = 0;
+          }, 30);
+        }, smoltWay);
       }
       if (eggLook === 'silt' && stage === 'egg') {
         // Silt settled round the nest, held there; the fish is kept from smothering.
@@ -185,7 +247,9 @@ try {
         let gpu = Infinity;
         for (let i = 0; i < 6; i++) {
           const s = performance.now();
-          r.renderer.render(r.scene, r.camera);
+          // The photoreal look draws through its finish (shadows, the scene, bloom, the film curve): time all of it.
+          if (r.redraw) r.redraw();
+          else r.renderer.render(r.scene, r.camera);
           gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
           if (i > 0) gpu = Math.min(gpu, performance.now() - s);
         }

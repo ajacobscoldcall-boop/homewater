@@ -21,7 +21,7 @@
  * ocean stage turns it into growthPerf in decideMaturation.
  */
 import { fillImprint, stepFryImprint } from '../imprint';
-import { swimStep } from '../swim';
+import { speedOf, swimStep } from '../swim';
 import { patchSizeFor } from '../population';
 import type { Entity, LifeProgress } from '../types';
 import type { Params } from '../params';
@@ -56,6 +56,11 @@ interface FryState {
   carry: number;
   lakeYears: number;
   stayTime: number;
+  /**
+   * Spring: seconds left in the moment after "Staying another year?" in which swimming out of the weeds still leaves
+   * (fry.stayConfirm); 0 when it isn't running (AI Wild playtest 2: lost in the shallows, a fry stayed by accident).
+   */
+  stayConfirm?: number;
   lessonTroutId: number;
   lessonDone: boolean;
   /** Lake days since the summer began (whole days plus the fraction of the current one, from dawn). */
@@ -101,14 +106,14 @@ const inWeeds = (x: number): boolean => x < WEED_EDGE;
 
 /** When the teaching char comes, and how long the lesson lasts: a first life has time to try the controls first. */
 const lessonDelay = (w: World): number => {
-  if (!w.firstLife) return w.p.get('fry.lessonDelay');
-  // A first life: the base delay after the fry has fed at the patch, or at the latest after lessonDelayFirst.
+  if (!w.lessonGrace) return w.p.get('fry.lessonDelay');
+  // A first life (or a guided one): the base delay after the fry has fed at the patch, or at the latest after lessonDelayFirst.
   const fedAt = st(w).lessonFedAt;
   // Never before lessonMinFirst: bites taken while trying the controls would otherwise bring it mid-onboarding (bug hunt 5).
   const fed = fedAt === undefined ? Infinity : Math.max(w.p.get('fry.lessonMinFirst'), fedAt + w.p.get('fry.lessonDelay'));
   return Math.min(w.p.get('fry.lessonDelayFirst'), fed);
 };
-const lessonMax = (w: World): number => (w.firstLife ? w.p.get('fry.lessonMaxFirst') : dur(w, 'fry.lessonMax'));
+const lessonMax = (w: World): number => (w.lessonGrace ? w.p.get('fry.lessonMaxFirst') : dur(w, 'fry.lessonMax'));
 
 /** Add (or remove) growth and keep the progress record in step with it. */
 function addGrowth(w: World, g: number, rich = false): void {
@@ -260,7 +265,9 @@ function stepTrout(w: World, t: Entity, dt: number, speedScale: number, forceWar
       t.state = 'warn';
       t.timer = t.id === s.lessonTroutId ? p.get('fry.lessonWarning') : p.get('fry.troutWarning');
       w.emit('warning', 'trout');
-      w.emitOnce('caption', 'fry.trout');
+      // The teaching char's line is the lesson's own (fry.lesson: dart into the weeds); fry.trout's "swim on away into
+      // the dark" doesn't hold for it, which never loses a fry by distance (AI playtests, 11 Dec).
+      if (!teaching && t.id !== s.lessonTroutId) w.emitOnce('caption', 'fry.trout');
       // Deep water by day is darker, not empty.
       if (today(w)?.tod === 'day' && w.arena.surfaceY - fish.y > p.get('fry.warmDepth')) w.emitOnce('caption', 'fry.charDeep');
     }
@@ -478,6 +485,7 @@ function setup(w: World, phase: Next): void {
       // The outflowing current, made visible as drifting specks toward the outlet.
       for (let i = 0; i < 70; i++) w.spawn('scent', v3(w.rng.range(-10, 29), w.rng.range(-5, -1.5), w.rng.range(-3, 3)), { radius: 0.1, timer: 9, value: 2 });
       s.stayTime = 0;
+      s.stayConfirm = 0;
       const grew = s.growth - s.yearStart;
       w.emit('caption', 'fry.decide');
       w.emit('caption', grew >= p.get('fry.growthTarget') ? 'fry.decideGrown' : 'fry.decideSmall');
@@ -580,6 +588,8 @@ export interface FryView {
   lakeYears: number;
   growth: number;
   inWeeds: boolean;
+  /** Spring: seconds left to swim out of the weeds after "Staying another year?" (0 when not choosing). */
+  staying: number;
   outletX: number;
   weedEdge: number;
   /** Time of day in a lived summer day; null in the lesson, winter, spring and skips. */
@@ -624,6 +634,7 @@ export function fryView(w: World): FryView | null {
     lakeYears: s.lakeYears,
     growth: s.growth,
     inWeeds: inWeeds(w.body.pos.x),
+    staying: s.phase === 'decide' ? (s.stayConfirm ?? 0) : 0,
     outletX: OUTLET_X,
     weedEdge: WEED_EDGE,
     tod: d?.tod ?? null,
@@ -769,10 +780,32 @@ export const fryStage: StageDef = {
           setup(w, 'done');
           return;
         }
-        s.stayTime = inWeeds(w.body.pos.x) ? s.stayTime + dt : 0;
+        const weeds = inWeeds(w.body.pos.x);
+        if (s.stayConfirm) {
+          // "Staying another year?": still in the weeds when it runs out, she stays; out of them, she is leaving.
+          if (!weeds) {
+            s.stayConfirm = 0;
+            s.stayTime = 0;
+            w.emit('caption', 'fry.stayUndone');
+          } else {
+            s.stayConfirm = Math.max(0, s.stayConfirm - dt);
+            if (s.stayConfirm === 0) {
+              w.emit('caption', 'fry.stay');
+              skipTo(w, 'second', 'fry.secondSummer');
+            }
+          }
+          break;
+        }
+        // Waiting means waiting: in the weeds and nearly still (a fry darting about lost is not choosing to stay).
+        s.stayTime = weeds && speedOf(w) < p.get('fry.stayStill') ? s.stayTime + dt : weeds ? s.stayTime : 0;
         if (s.stayTime >= p.get('fry.stayHold')) {
-          w.emit('caption', 'fry.stay');
-          skipTo(w, 'second', 'fry.secondSummer');
+          s.stayConfirm = p.get('fry.stayConfirm');
+          // With no moment to undo it (fry.stayConfirm 0) she stays at once, as before.
+          if (s.stayConfirm > 0) w.emit('caption', 'fry.stayChoosing');
+          else {
+            w.emit('caption', 'fry.stay');
+            skipTo(w, 'second', 'fry.secondSummer');
+          }
         } else if (s.phaseTime >= p.get('fry.decideMax')) {
           setup(w, 'done');
         }

@@ -133,10 +133,12 @@ describe('life route map layout', () => {
         }
   });
 
-  it('a life in progress stops at the start of its stage; years at sea are uncertain until decided', () => {
+  it('a life in progress stops at the start of its stage (the fry at the lake); years at sea are uncertain until decided', () => {
     for (const [i, stage] of STAGE_IDS.entries()) {
       const m = layoutLifeMap(life({ stage, state: 'playing', oceanYears: null }));
-      expect(m.reached).toBe(m.spans[stage][0]);
+      // Fresh look 2: the fry's stretch begins at the nest, but its card shows the fish where the stage is lived, at the lake.
+      if (stage === 'fry') expect(m.reached).toBeGreaterThan(m.spans.fry[0]);
+      else expect(m.reached).toBe(m.spans[stage][0]);
       expect(m.seaUncertain).toBe(true);
       expect(m.timeline.find((t) => t.id === 'sea')?.uncertain).toBe(true);
       expect(m.timeline.every((t) => t.done >= 0 && t.done <= 1)).toBe(true);

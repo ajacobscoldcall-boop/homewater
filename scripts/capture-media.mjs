@@ -434,7 +434,7 @@ for (const sc of SCENES) {
   if (sc.title) {
     // The title screen's living backdrop (src/render/title).
     await newPage();
-    for (let i = 0; i < 600 && !(await page.evaluate(() => window.__hw?.app.titleView.backdrop.active)); i++) await tick(1);
+    for (let i = 0; i < 600 && !(await page.evaluate(() => window.__hw?.app.titleView.backdrop.active && window.__hw.app.titleView.backdrop.draws > 0)); i++) await tick(1);
   } else {
     await freshLife(!!sc.male);
     if (sc.before) await page.evaluate(sc.before);

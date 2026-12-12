@@ -5,7 +5,8 @@
  *   PW_PORT=4230 node scripts/perf-rounds.mjs --builds=before:/tmp/dist-a,after:dist [--rounds=3] [--presets=low,medium]
  *     [--cases=base,silt,ocean2,ocean4,lake,bigrun,rain,frynight] [--log=file]
  *
- * Cases: base (every stage), silt (--egg=silt), ocean2/ocean4 (--ocean=2/4), lake (--lake),
+ * Cases: base (every stage), silt (--egg=silt), ocean2/ocean4 (--ocean=2/4), lake (--lake), coast (--coast: the return by the set nets), nets (--nets: before the first gillnet line, gillnet.ts),
+ * smoltmain/smoltside (--smolt=main|side: the smolt run's split, smoltChannels.ts),
  * stage:<name> (that stage alone), bigrun (--run=2.4), rain (--weather=rain on fry, return, spawn), frynight (--fry=night).
  * Every perf.mjs run founds a new random lineage, so read the medians, not single runs.
  */
@@ -27,6 +28,10 @@ const CASES = {
   ocean2: ['--stages=ocean', '--ocean=2'],
   ocean4: ['--stages=ocean', '--ocean=4'],
   lake: ['--stages=return', '--lake'],
+  nets: ['--stages=return', '--nets'],
+  coast: ['--stages=return', '--coast'],
+  smoltmain: ['--stages=smolt', '--smolt=main'],
+  smoltside: ['--stages=smolt', '--smolt=side'],
   bigrun: ['--stages=spawn', '--run=2.4'],
   rain: ['--stages=fry,return,spawn', '--weather=rain'],
   frynight: ['--stages=fry', '--fry=night'],

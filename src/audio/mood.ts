@@ -5,6 +5,8 @@
  */
 import type { Entity, EntityKind, SimEvent, StageId } from '../sim/types';
 import { AUDIO, type AmbienceProfile, type Cue, type MusicSlot } from './config';
+import { skiffLayout, type NetLineEnds } from '../render/skiffLayout';
+import { cueForCaption } from './moments';
 
 export type { Cue } from './config';
 
@@ -76,6 +78,10 @@ export interface Place {
   /** "Running dry": 0..1 how hard the pumps draw (the hum rises with it), and 0..1 how full the creek is. */
   pump?: number;
   full?: number;
+  /** Return: 0..1 how near the nearest gillnet skiff is (see `outboardNear`); absent or 0 with no nets out. */
+  outboard?: number;
+  /** Smolt: in the side channel under the roots, where the river splits (smoltView().channel). */
+  roots?: boolean;
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -84,6 +90,21 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 export function fallsNear(dist: number): number {
   const f = AUDIO.falls;
   return Math.pow(clamp01(1 - dist / f.range), f.curve);
+}
+
+/** 0..1 how loud a skiff's outboard is at a distance (world units). */
+export function outboardNear(dist: number): number {
+  const o = AUDIO.outboard;
+  return Math.pow(clamp01(1 - dist / o.range), o.curve);
+}
+
+/**
+ * Where the skiffs idle: the renderer's own layout (`skiffLayout`, which boats.ts draws), so the hum is loudest
+ * at the boat on screen and a line whose boat is not drawn (water too shallow to float it) has none. Before
+ * review 6 this was the line's very end, some 6 units from the hull, and every line had a hum.
+ */
+export function skiffSpots(lines: readonly NetLineEnds[], floor?: (x: number, z: number) => number, surfaceY = 0): { x: number; z: number }[] {
+  return skiffLayout(lines, floor, surfaceY).map((s) => ({ x: s.x, z: s.z }));
 }
 
 /** Splashes per second on the spawning grounds for a crowd of `n` spawners. */
@@ -130,10 +151,29 @@ export function ambienceFor(place: Place, out: AmbienceProfile): AmbienceProfile
     out.washLevel *= 1 + f.washBoost * near;
     out.bubbleRate += f.bubbleRate * near;
   }
+  // A skiff idling at the end of a net line: a distant outboard, louder as the fish nears it.
+  const boat = st === 'return' ? clamp01(place.outboard ?? 0) : 0;
+  const o = AUDIO.outboard;
+  out.motorLevel = o.level * boat;
+  out.motorFreq = o.freq;
+  out.putterRate = o.putterRate;
   if (st === 'smolt' && place.mouth) {
     out.washCutoff *= AUDIO.smoltMouth.washCutoff;
     out.droneLevel *= AUDIO.smoltMouth.droneLevel;
     out.swellLevel = AUDIO.smoltMouth.swellLevel;
+  }
+  if (st === 'smolt' && place.roots) {
+    // The side channel: quieter and closer, drips from the roots overhead.
+    const c = AUDIO.sideChannel;
+    out.washLevel *= c.wash;
+    out.washCutoff *= c.washCutoff;
+    out.textureLevel *= c.texture;
+    out.textureFreq *= c.textureFreq;
+    out.wobbleRate *= c.wobbleRate;
+    out.bubbleRate *= c.bubbleRate;
+    out.trickleRate = c.trickleRate;
+    out.plopRate = c.plopRate;
+    out.muffle *= c.muffle;
   }
   if (st === 'smolt' && (place.estuary ?? -1) >= 0) {
     const e = clamp01(place.estuary ?? 0);
@@ -212,6 +252,8 @@ export function cueForWarning(key: string | undefined): Cue {
     case 'stranded':
     case 'intake':
       return 'warnHook';
+    case 'net': // tangled in the mesh and twisting free (Field guide's free touch)
+      return 'netFree';
     default:
       return 'sting';
   }
@@ -232,6 +274,8 @@ export function cueForEvent(ev: Pick<SimEvent, 'type' | 'key'>): Cue | null {
       return 'death';
     case 'stageComplete':
       return 'stageComplete';
+    case 'caption':
+      return cueForCaption(ev.key);
     default:
       return null;
   }

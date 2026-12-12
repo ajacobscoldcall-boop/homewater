@@ -240,6 +240,17 @@ export class Cinematics {
       y < a.floor(x, z) + floorClear ||
       y > a.surfaceY - CINEMATICS.surfaceClear ||
       (a.walls ?? []).some((bx) => x > bx.min.x - c && x < bx.max.x + c && y > bx.min.y && y < bx.max.y && z > bx.min.z - c && z < bx.max.z + c);
+    // A shot planned below a fish that lies near the bed (the estuary's, from below against the surface) would be
+    // pulled in right against the fish, cramped or with the fish out of frame (AI first-timer playtest): first try
+    // the same spot raised, up to a little above the fish, and only then pull in.
+    if (blocked(P.x, P.y, P.z) && P.y < b.pos.y) {
+      const y0 = P.y;
+      for (const k of CINEMATICS.raiseSteps) {
+        P.y = Math.min(a.surfaceY - CINEMATICS.surfaceClear, b.pos.y + k * (0.5 + 0.5 * s));
+        if (!blocked(P.x, P.y, P.z)) break;
+      }
+      if (blocked(P.x, P.y, P.z)) P.y = y0;
+    }
     if (blocked(P.x, P.y, P.z)) {
       let lo = 0; // fraction of the way from the fish to P that is clear
       let hi = 1;

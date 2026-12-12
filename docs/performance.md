@@ -665,3 +665,157 @@ The challenge changed shared render code (the water surface shader's above-water
 | lake | 24.0 ms (29.7 fps) | 25.5 ms (31.3 fps) | 86.0 ms (10.3 fps) | 87.0 ms (9.8 fps) |
 
 GPU ms per frame, medians of four runs. No slowdown. The challenge itself was not measured on its own.
+
+## Set nets as scenery (Sat 5 Dec)
+
+Design audit item C adds a few set nets along the shore by the home mouth on the return (`src/render/env/setNets.ts`): three draw calls whatever the count (twine and ropes as one set of lines, floats and buoys as one instanced draw, stakes and anchor stones as one merged mesh), two nets on Low and up to four on High. A first version drew the mesh as a textured, double-sided transparent panel like the gillnets; with the fish beside the nets it cost about 1-2 ms on Low and 2-6 ms on Medium (a panel filled every pixel behind it, twice), so the twine is drawn as lines, which cost only the pixels they cover.
+
+`perf.mjs --coast` (new) places the fish past the gillnet lines by the home mouth, looking along the shore at the nets; `perf-rounds.mjs` has it as case `coast`. Four rounds, before (`4a18a3a`) and after, pointer lock stubbed, on a machine shared with another session's browser tests, so single runs swing by 5 ms or more:
+
+| Case | Low before | Low after | Medium before | Medium after |
+|---|---|---|---|---|
+| return (at sea, the default start) | 21.5 ms (34.0 fps) | 23.5 ms (30.6 fps) | 77.0 ms (11.4 fps) | 75.5 ms (11.5 fps) |
+| lake | 20.5 ms (33.8 fps) | 21.0 ms (36.7 fps) | 78.0 ms (10.5 fps) | 101.0 ms (10.3 fps) |
+| coast (by the nets) | 29.0 ms (25.1 fps) | 28.0 ms (27.6 fps) | 89.5 ms (9.6 fps) | 89.0 ms (9.3 fps) |
+
+GPU ms per frame, medians of four runs; every run founds a new random lineage, so the scene differs between runs (the lake's Medium 101 ms is one such swing: the nets are far behind the fish there and fog-culled). Because the medians are this noisy, the nets were also timed directly: the same frozen frame rendered with the set nets shown and hidden, alternated 24 times (median of the fastest of five renders each), two lives per preset:
+
+| Where | Low, shown − hidden | Medium, shown − hidden |
+|---|---|---|
+| At sea (the start, nets 75+ units ahead) | +0.0 ms | −0.2 to +1.3 ms (noise) |
+| By the nets (fish at x 80 beside the home mouth) | +0.6 ms (lines 0.6, floats and stakes 0) | +0.9 to +3.5 ms (lines) |
+
+The nets cost nothing measurable at sea or in the lake; beside them, about 0.6 ms on Low (2%) and a few ms on Medium, within the swing of a single perf run. They add up to three draw calls when in view.
+
+## After the second autonomous weekend (5 Dec)
+
+Measured with `scripts/perf-rounds.mjs` under SwiftShader, before (`45d5767`, the start of the weekend) against after (`6ba3aee`: the ring round your fish, hunters at the lens with their fade, the flow cue, set nets, the outboard layer, the ancestor's journey). GPU ms (fps), medians.
+
+- **Every stage, the coast by the set nets and a sea season, 3 rounds, Low and Medium:** level within the noise except three cells that looked slower: smolt Low (20 → 26 ms), fry Medium (111 → 126 ms), ocean Medium (28 → 35 ms).
+- **Those three again, 6 rounds:** ocean Medium 32 → 29.5 ms (22.6 → 25.2 fps), smolt Medium 78 → 75.5 ms, fry Medium 108.5 → 111 ms, fry Low 20.5 → 22.5 ms, smolt Low 18.5 → 21 ms.
+- **Smolt and fry on Low, 6 rounds, with a third build that leaves the lens fade out of every fish material** (the fade's `discard` sits in all fish shaders behind a uniform, so it was the first suspect): smolt 21.5 / 20.0 / 20.5 ms (before / after / no fade), fry 21.5 / 21.0 / 21.5 ms.
+
+Conclusion: no measurable slowdown from the weekend's work; the first round's differences were run-to-run noise (each `perf.mjs` run founds a new random lineage). The lens fade stays in the fish materials. No checklist item: nothing visible changed.
+
+## The smolt run's channels (11 Dec)
+
+Measured with `scripts/perf-rounds.mjs` under SwiftShader on Low, 3 rounds, before (`36a1f2d`, the straight river) against after (the split round the island, `src/render/env/river.ts`, `smoltChannelConfig.ts`). New `perf.mjs --smolt=main|side` holds the fish halfway through the split in the main channel or in the side channel's water (on the old build, the same spots in the straight river); `perf-rounds.mjs` cases `smoltmain`, `smoltside`. GPU ms (fps) · draw calls, medians:
+
+| Case | Before | After |
+|---|---|---|
+| The smolt run's start (`stage:smolt`) | 20.0 (33.4) · 29 | 20.0 (36.5) · 28 |
+| Halfway, main channel (`smoltmain`) | 20.0 (32.3) · 39 | 19.0 (38.8) · 40 |
+| Halfway, side channel (`smoltside`) | 19.0 (35.1) · 38 | 18.0 (39.2) · 37 |
+
+No measurable cost: the island, the side channel's roots, lips, fallen trees and cobble go into the existing tube mesh and instanced rocks (one more instanced cell set at most), and the terrain's finer rows out to the side channel are within the fog-culled chunks.
+
+## The return's gillnets and track after the AI first-timer (11 Dec)
+
+`PW_PORT=4356 node scripts/perf-rounds.mjs --builds=before:<old dist>,after:dist --rounds=3 --presets=low
+--cases=stage:return,nets,coast` (headless Chromium, SwiftShader, a shared machine: single runs swing by 5 ms; medians of
+three). `nets` is new (`perf.mjs --nets`): 8 units before the first gillnet line, facing it.
+
+| Low, median GPU ms (fps) · draw calls | before | after |
+|---|---|---|
+| return at its start (the track) | 20.0 (40.2) · 44 | 19.0 (41.6) · 25 |
+| in front of the first net line | 30.0 (23.9) · 64 | 30.0 (25.9) · 42 |
+| by the set nets at the coast | 28.0 (25.8) · 82 | 23.0 (32.9) · 46 |
+
+No stage slower. Each net line is now one draw for its mesh and one for its ropes (it was one panel per span between
+gaps), so draw calls fell; the procedural twine costs about what the texture did.
+
+Details in `docs/aiplay/fixes-return.md`.
+
+## Photoreal look test (11 Dec)
+
+The look test (`?look=real`, High only, off by default; `docs/look-test.md`) on the creek grounds, measured with
+`node scripts/perf.mjs high --stages=spawn --habitat=creek` (new flags `--look=real` and `--habitat=`; with the look on
+the drawing time covers the whole finish through `Renderer.redraw`). Under SwiftShader a frame took 106-132 ms with the
+look off (this build and the one before, within noise, as were Low at 25-26 ms and Medium at 88-91 ms) and 544-565 ms
+with it on: about 4.3×. A frozen frame with parts switched off: 4× MSAA on the half-float target about 185 ms, the
+scanned physically based materials about 170 ms, sun shadows about 55 ms, the environment light about 40 ms, bloom
+about 10 ms. Software GL makes per-pixel work and multisampling far dearer than a GPU does, so this is an upper bound;
+it needs measuring on a real mid-range GPU before any rollout.
+
+## Load: from opening the page to play (12 Dec)
+
+What every player meets first: the time from opening the page to a title that can be used, and from pressing
+Accept (a new life) or Continue to the stage being drawn. Measured with `scripts/load-measure.mjs`: the build served
+as GitHub Pages serves it (gzip, `Cache-Control: max-age=600`, ETags), Chromium headless with SwiftShader, CPU
+throttled 4x, network throttled by DevTools to **10 Mbit** (10 down, 5 up, 40 ms) and **Fast 3G** (1.6 Mbit down,
+750 kbit up, 562.5 ms), Google Fonts fetched from Google. Cold cache: a fresh browser profile; warm: a reload within
+ten minutes. Presses are timed from the input event's own time stamp, so a busy page's delay in answering counts.
+The two builds were run in turn (before, after, before, …) on a machine shared with other sessions (load average
+about 20 on 4 cores), 3 runs each, medians; the numbers are for comparing the two builds, not absolute.
+
+    node scripts/load-measure.mjs --dir=<old build>,dist --labels=before,after --runs=3 --net=10mbit,fast3g --port=4516
+    node scripts/bundle-sizes.mjs    # what is in each file of the build, by source folder
+
+| Measure (s unless KB) | 10 Mbit before | 10 Mbit after | Fast 3G before | Fast 3G after |
+|---|---:|---:|---:|---:|
+| KB downloaded before the title (cold) | 625 | 605 | 625 | 605 |
+| First contentful paint (cold) | 5.86 | **0.43** | 9.61 | **1.56** |
+| Title menu painted (cold) | 5.83 | **1.71** | 9.64 | **5.11** |
+| Title backdrop first frame (cold) | 5.86 | 6.57 | 9.65 | 10.01 |
+| Title backdrop moves (cold) | 5.97 | 6.75 | 9.85 | 10.15 |
+| Longest frame until it moves (cold) | 4.18 | **1.25** | 4.70 | **1.23** |
+| Title menu painted (warm cache) | 4.54 | **1.49** | 4.61 | **1.64** |
+| Title backdrop moves (warm cache) | 4.77 | 5.97 | 4.80 | 5.39 |
+| Accept name to stage card painted | 2.27 | **0.39** | 1.94 | **0.29** |
+| Accept name to the egg ready behind the card | 2.27 | 3.31 | 1.94 | 3.33 |
+| Begin (pressed then) to the egg drawn | 0.23 | 0.09 | 0.30 | 0.15 |
+| Continue to stage card painted | 2.42 | **0.36** | 1.81 | **0.42** |
+| Continue, card button at once, to the stage drawn | 3.35 | 2.06 | 2.63 | 2.79 |
+
+### What the time went on (before)
+
+- **Nothing was painted until the title's backdrop had drawn its first frame.** The title menu was put up, then the
+  same frame built the backdrop's scene and drew it, compiling every shader on the way: one frame of 4-5 s (under
+  SwiftShader at 4x; on a laptop, Windows' shader compiler is the same kind of cost), and the menu only painted
+  after it. First contentful paint was the title itself.
+- **The Google Fonts stylesheet blocked the first paint** (a stylesheet in the head): on Fast 3G its connection and
+  round trips alone are about 2 s.
+- **The stage card waited for the stage.** Accept or Continue put the card up, then the next frame built the egg's
+  scene and drew it (compiling its shaders) before the card could paint: about 2 s with the old title frozen.
+- The JavaScript: 1.64 MB in one file (497 KB gzipped), of which three.js 511 KB (129 KB gzipped). Evaluating the
+  module took about 0.15 s at 4x and making the App about 0.45-0.7 s (its Renderer 0.3 s, mostly small textures and
+  the krill swarm, `FoodSwarm`, 0.11 s); too little to notice, so left alone. `params.json` was the largest single
+  piece of the game's own code (196 KB), two thirds of it source citations and notes the game never reads.
+- In software GL the costly part of a shader is its first draw (SwiftShader compiles there), not its link (0.3 s of
+  `getProgramParameter` in all); with a GPU driver the link is the costly part. The warm-up below covers both.
+
+### What changed, and what a player notices
+
+- **The page shows the game's name from its first paint** (`index.html`: a loading panel in `#screen`, replaced by
+  the title; the fonts' stylesheet loads without blocking, the page shows in fallback fonts until they arrive): the
+  first thing on screen comes 5.4 s sooner on a 10 Mbit line and 8 s sooner on Fast 3G (5.9 → 0.4 s, 9.6 → 1.6 s).
+- **The title menu paints before its backdrop is built** (`TitleBackdrop`: the build waits one frame) and **the
+  backdrop's shaders are warmed a few a frame** (`src/render/shaderWarm.ts`): the menu can be read and clicked
+  4.1 s sooner on 10 Mbit and 4.5 s sooner on Fast 3G (5.8 → 1.7 s, 9.6 → 5.1 s; 3 s sooner on a reload), and no
+  frame is frozen for longer than about 1.2 s while the backdrop gets ready (was 4.2-4.7 s). The price: the
+  backdrop starts moving 0.3-0.8 s later than before (0.6-1.2 s on a reload): the same compile work, spread over frames.
+- **The stage card shows at once and the stage is made behind it** (`src/app/stagePrep.ts`, `Renderer.prepare`):
+  after Accept or Continue the card is up 1.4-2.1 s sooner (2.3 → 0.4 s after Accept on 10 Mbit), over the title's backdrop, which
+  goes on moving until the stage is ready. The egg is ready behind the card about 3.3 s after Accept (was 2.3 s, all
+  of it a frozen screen); a player who reads the card first presses Begin into a stage that draws at once
+  (0.1-0.15 s). Pressing Begin before it is ready draws at once and finishes the compiling then, as before.
+- **three.js in its own file** (`vite.config.ts`, `manualChunks`): a returning player's browser keeps it across
+  game updates, so after an update the next visit downloads 129 KB (gzipped) less, about 0.7 s on Fast 3G.
+- **The shipped `params.json` without its notes** (`vite.config.ts`, `slimParams`; build only, the file itself is
+  unchanged): 24 KB less to download, 0.1 s on Fast 3G; not noticeable alone.
+- **Rarely used screens in their own files** (`src/app/lazyScreens.ts`: the Lineages page, About and How to play, the
+  end-of-life recap and offspring choice, the `?debug=1` panel), fetched in the background 3 s after the title shows,
+  so they still open at once: 9 KB gzipped out of the first download, not noticeable alone. Running dry's screen,
+  photo mode and the photoreal look test are wired into App and the Renderer and were left where they are.
+
+Taken together: 471 KB of JavaScript (gzipped) before the title instead of 497. Guarded by `tests/smoke/load.spec.ts`
+(the initial JavaScript under 495 KB gzipped, split-off screens not fetched before the title and still opening, the
+name on the first paint, a new life's card and stage, the recap). Unit tests: `tests/unit/loadWarm.test.ts`. Shots at
+the moments that matter, CPU 4x: `node tests/smoke/load-shots.mjs` (preview on `PW_PORT`, default 4517), saved as
+`docs/gallery/load-*.png`: the name before any script has run, the menu painted before its backdrop, the backdrop
+moving, the card just after Accept over the moving backdrop, and the egg drawn behind the card.
+
+Notes for render code: a scene can be warmed before it is shown with `warmScene(renderer, scene, camera, { draw })`
+and one `step()` a frame; the first-draw pass (`draw: true`) clears the canvas, so use it only where another
+picture is drawn over the canvas in the same frame or nothing is on it yet. Review scripts that wait for the
+title backdrop should wait for `backdrop.draws > 0`, not `backdrop.active` (it is built before its first draw).

@@ -12,6 +12,8 @@ import { fightWinChance } from './largeMale';
 import { endLife, seasonOver } from './result';
 import { clamp01, hint, inChargeReach, reddOf, rivalSize, st, stepRivals } from './shared';
 import { crowdReddNear, crowdRel, maleFromCrowd, patchContest, rivalFromCrowd } from './crowd';
+import { reddSites, siteAt, siteContest } from './reddChoice';
+import { noteBuried, noteRivalDriven, seasonPassReady } from './seasonPass';
 
 /**
  * How well a female's eggs survive in the gravel, relative to a perfect,
@@ -46,6 +48,7 @@ export function femaleCharges(w: World, intent: Intent): void {
       r.state = 'flee';
       r.timer = 4;
       hit = true;
+      noteRivalDriven(w);
       w.emitOnce('caption', 'spawn.chargeWorked');
     }
   }
@@ -61,8 +64,13 @@ export function stepFemale(w: World, intent: Intent, dt: number, spent: boolean)
   const still = speedOf(w) < 2.2;
   let redd = reddOf(w);
 
-  // Dig: hold E over gravel. Each way pressing E can fail says why (hint, at most every few seconds).
-  if (intent.action && s.dig < 1 && !still) hint(w, 'spawn.tooFast');
+  // Dig: hold E over gravel. Each way pressing E can fail says why (hint, at most every few seconds). Too fast only
+  // once E has been held that long while moving: over gravel, holding E settles her (spawn.ts holdPlace) and she
+  // stops in a moment, so a fish just arriving is not told to stop (AI Wild playtest 2: "too fast" while holding S).
+  const fastAfter = p.get('spawn.tooFastAfter');
+  if (fastAfter > 0) s.fastHeld = intent.action && !still ? (s.fastHeld ?? 0) + dt : 0;
+  const tooFast = fastAfter > 0 ? (s.fastHeld ?? 0) > fastAfter : intent.action && !still;
+  if (intent.action && s.dig < 1 && tooFast) hint(w, 'spawn.tooFast');
   if (intent.action && still && s.dig < 1) {
     const patch = w.live('gravelPatch').find((g) => distXZ(g.pos, fish) < g.radius);
     const atRedd = !!redd && distXZ(redd.pos, fish) < 2.5;
@@ -76,6 +84,11 @@ export function stepFemale(w: World, intent: Intent, dt: number, spent: boolean)
         redd = w.spawn('redd', v3(fish.x, -2.2, fish.z), { radius: 1.2, value: 0, state: 'dug' });
         s.quality = patch!.value ?? 0.5;
         w.emitOnce('caption', 'spawn.digging');
+        // The redd-site choice (reddChoice.ts): which marked site she chose.
+        if (reddSites(w)) {
+          s.site = siteAt(w, fish) ?? 'other';
+          if (s.site === 'quiet') w.emitOnce('caption', 'spawn.siteQuiet');
+        }
         if (patchContest(p, s.quality) > 1.15 && crowdRel(w) > 0.8) w.emitOnce('caption', 'spawn.patchContested');
         const cobble = patch!.size?.x ?? 0.2;
         if (cobble > 0.3) w.emitOnce('caption', 'spawn.cobbleLarge');
@@ -87,11 +100,13 @@ export function stepFemale(w: World, intent: Intent, dt: number, spent: boolean)
         if (s.dig >= 1) w.emit('caption', 'spawn.reddReady');
       }
     } else if (!redd) {
-      hint(w, 'spawn.needGravel');
+      // Seen from behind and above, a fish high in the water looks over gravel it is not over: send her down to it.
+      hint(w, fish.y - w.arena.floor(fish.x, fish.z) > p.get('spawn.highAboveBed') ? 'spawn.needGravel.high' : 'spawn.needGravel');
     }
   }
   // E with the redd dug and no eggs yet: the wait is for a male.
   if (intent.actionPressed && s.dig >= 1 && !s.spawned) hint(w, w.live('guardMale').length ? 'spawn.reddReady' : 'spawn.waitMale');
+  const overR = p.get('spawn.overRadius');
 
   // Males gather once the redd is under way; she spawns with the one that wins.
   const males = w.live('guardMale');
@@ -104,7 +119,12 @@ export function stepFemale(w: World, intent: Intent, dt: number, spent: boolean)
     if (males.length === 0 && s.maleTimer <= 0) {
       const m = maleFromCrowd(w, redd.pos);
       w.spawn('guardMale', m ? v3(m.pos.x, -1.6, m.pos.z) : v3(redd.pos.x > 20 ? 2 : 38, -1.6, redd.pos.z + 1), { radius: 0.8, state: 'court', value: m?.size ?? rivalSize(w) });
-      w.emitOnce('caption', 'spawn.maleArrives');
+      // Each male that comes says so, not only the first (first-timer 2: "the bear took the guarding male" when none
+      // had been seen); spawn.matingLines 0 keeps the old single line.
+      if (p.get('spawn.matingLines') > 0) {
+        w.emit('caption', s.malesCome ? 'spawn.maleAgain' : 'spawn.maleArrives');
+        s.malesCome = (s.malesCome ?? 0) + 1;
+      } else w.emitOnce('caption', 'spawn.maleArrives');
     }
     if (s.dig >= 1 && !s.contested && males.length === 1) {
       s.contested = true;
@@ -155,9 +175,25 @@ export function stepFemale(w: World, intent: Intent, dt: number, spent: boolean)
     // While males are still contesting her, she waits for the winner.
     const contesting = w.live('guardMale').some((m) => m.state === 'challenge' || m.state === 'fight');
     const mate = contesting ? undefined : w.live('guardMale').find((m) => m.state === 'court' && distXZ(m.pos, redd!.pos) < p.get('spawn.mateRadius'));
-    const over = distXZ(redd.pos, fish) < 1.5 && still;
-    if (s.dig >= 1 && over && mate) s.act += dt;
-    else s.act = Math.max(0, s.act - dt);
+    // Over it: inside its ring (spawn.overRadius, no smaller than where a settled fish is held, spawn.settleRadius).
+    const inRing = distXZ(redd.pos, fish) < overR;
+    const over = inRing && still;
+    if (s.dig >= 1 && over && mate) {
+      // The act is about to begin: say so before it happens, not after (first-timer 2: it came in a letterbox shot
+      // with no line first).
+      if (s.act === 0 && p.get('spawn.matingLines') > 0 && !s.actSaid) {
+        s.actSaid = true;
+        w.emit('caption', 'spawn.actStart');
+      }
+      s.act += dt;
+    } else s.act = Math.max(0, s.act - dt);
+    // A male is beside the redd but she is not over it, or not still: say what is missing (AI Wild playtest 2: "a
+    // male right beside her" and no spawn).
+    const hintAfter = p.get('spawn.overHintAfter');
+    if (hintAfter > 0) {
+      s.mateWait = s.dig >= 1 && mate && !over ? (s.mateWait ?? 0) + dt : 0;
+      if (s.mateWait > hintAfter) hint(w, inRing ? 'spawn.overRedd.still' : 'spawn.overRedd');
+    }
     if (s.dig >= 1 && w.live('guardMale').length === 0) w.emitOnce('caption', 'spawn.waitMale');
     if (s.act >= p.get('spawn.spawnActTime')) {
       s.spawned = true;
@@ -174,13 +210,14 @@ export function stepFemale(w: World, intent: Intent, dt: number, spent: boolean)
   // Cover the eggs: hold E over the redd to sweep gravel over them.
   if (s.spawned && redd && s.burial < 1) {
     w.emitOnce('caption', 'spawn.bury');
-    if (intent.action && !still) hint(w, 'spawn.tooFast');
+    if (intent.action && tooFast) hint(w, 'spawn.tooFast');
     else if (intent.action && distXZ(redd.pos, fish) >= 2.5) hint(w, 'spawn.noBury.away');
     if (intent.action && still && distXZ(redd.pos, fish) < 2.5) {
       s.burial = Math.min(1, s.burial + dt / p.get('spawn.buryTime'));
       if (s.burial >= 1) {
         redd.state = 'buried';
         w.emit('caption', 'spawn.buried');
+        noteBuried(w);
       }
     }
   }
@@ -192,7 +229,7 @@ export function stepFemale(w: World, intent: Intent, dt: number, spent: boolean)
       // A female from the crowd still looking for a site; good gravel draws them more often.
       rivalFromCrowd(w, redd, 'F', 0.7);
       w.emitOnce('caption', 'spawn.rivalFemale');
-      s.rivalTimer = rivalFemaleInterval(p, crowdRel(w), t / p.get('spawn.duration'), patchContest(p, s.quality)) * w.rng.range(0.8, 1.2);
+      s.rivalTimer = rivalFemaleInterval(p, crowdRel(w), t / p.get('spawn.duration'), patchContest(p, s.quality) * siteContest(w)) * w.rng.range(0.8, 1.2);
     }
   }
   femaleCharges(w, intent);
@@ -208,5 +245,32 @@ export function stepFemale(w: World, intent: Intent, dt: number, spent: boolean)
   });
   stepBears(w, dt, false);
   if (w.status !== 'playing') return;
+  // Guarded long enough with the eggs covered: offer to let the season pass (seasonPass.ts).
+  if (seasonPassReady(w)) w.emitOnce('caption', 'spawn.seasonPass');
   if (seasonOver(w, spent)) endLife(w, 'spawn.spentFemale');
+}
+
+/** A female's own redd, for the HUD and the ring on the bed: where it is, how near she must be, and how far along. */
+export interface FemaleReddView {
+  x: number;
+  z: number;
+  /** Over it within this many units (spawn.overRadius). */
+  radius: number;
+  /** Dug (0..1), spawned, covered (0..1). */
+  dig: number;
+  spawned: boolean;
+  burial: number;
+  /** She is inside the ring now. */
+  over: boolean;
+}
+
+/** The player's redd while she is a female on the grounds (null otherwise). Pure, no rng. */
+export function femaleReddView(w: World): FemaleReddView | null {
+  if (w.stageId !== 'spawn' || w.status !== 'playing') return null;
+  const s = st(w);
+  if (s.role !== 'female') return null;
+  const redd = reddOf(w);
+  if (!redd) return null;
+  const radius = w.p.get('spawn.overRadius');
+  return { x: redd.pos.x, z: redd.pos.z, radius, dig: s.dig, spawned: s.spawned, burial: s.burial, over: distXZ(redd.pos, w.body.pos) < radius };
 }

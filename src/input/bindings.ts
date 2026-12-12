@@ -8,7 +8,7 @@
  */
 import { touchActive } from './touchMode';
 
-export const ACTIONS = ['steerLeft', 'steerRight', 'forward', 'easeOff', 'rise', 'dive', 'burst', 'act', 'view', 'details', 'sound', 'journal', 'guide', 'photo', 'pause'] as const;
+export const ACTIONS = ['steerLeft', 'steerRight', 'forward', 'easeOff', 'rise', 'dive', 'burst', 'act', 'pass', 'view', 'details', 'sound', 'journal', 'guide', 'photo', 'pause'] as const;
 export type Action = (typeof ACTIONS)[number];
 
 /** Each action has up to two keys (KeyboardEvent.code values). */
@@ -24,6 +24,7 @@ export const ACTION_LABELS: Record<Action, string> = {
   dive: 'Dive',
   burst: 'Burst',
   act: 'Act (dig, dart in)',
+  pass: 'Let the season pass (spawning)',
   view: 'Switch view',
   details: 'Detailed HUD',
   sound: 'Sound on/off',
@@ -34,7 +35,7 @@ export const ACTION_LABELS: Record<Action, string> = {
 };
 
 /** Actions that steer the fish, as opposed to menu and view keys. */
-export const SWIM_ACTIONS: readonly Action[] = ['steerLeft', 'steerRight', 'forward', 'easeOff', 'rise', 'dive', 'burst', 'act'];
+export const SWIM_ACTIONS: readonly Action[] = ['steerLeft', 'steerRight', 'forward', 'easeOff', 'rise', 'dive', 'burst', 'act', 'pass'];
 
 /** Escape always pauses and closes menus, whatever else is bound. */
 export const FIXED_PAUSE = 'Escape';
@@ -48,6 +49,7 @@ export const DEFAULT_BINDINGS: Readonly<Bindings> = Object.freeze({
   dive: ['KeyC', 'ControlLeft'],
   burst: ['ShiftLeft', 'ShiftRight'],
   act: ['KeyE'],
+  pass: ['KeyR'],
   view: ['KeyV'],
   details: ['KeyH'],
   sound: ['KeyM'],
@@ -65,6 +67,16 @@ export function defaultBindings(): Bindings {
 export function actionFor(b: Bindings, code: string): Action | null {
   for (const a of ACTIONS) if (b[a].includes(code)) return a;
   return null;
+}
+
+/**
+ * The action a key press drives, with the modifiers held. A browser shortcut never lets the season pass: Ctrl+R or
+ * Cmd+R (reload) is a letter with a modifier, and "let the season pass" can't be undone (review 8: it ended the
+ * season and blocked the reload). Every other action is as `actionFor` (Ctrl itself is a dive key).
+ */
+export function actionForKey(b: Bindings, code: string, mods: { ctrl?: boolean; meta?: boolean; alt?: boolean } = {}): Action | null {
+  const a = actionFor(b, code);
+  return a === 'pass' && (mods.ctrl || mods.meta || mods.alt) ? null : a;
 }
 
 /** Keys that can't be bound: they belong to the browser or to the pause key. */
@@ -223,11 +235,17 @@ function echoes(before: string, hint: string): boolean {
 }
 
 function keyHint(kind: string, a: string, b: Bindings): string {
+  // An action the player left with no key (e.g. their own R took it from `pass`): say where to set one, not "(—)"
+  // (review 8, open item 11; bug hunt 8).
+  if ((ACTIONS as readonly string[]).includes(a) && b[a as Action].length === 0) return NO_KEY_HINT;
   const name = a === 'steer' ? hintFor(b, 'steer') : (ACTIONS as readonly string[]).includes(a) ? hintFor(b, a as Action) : a;
   const mouse = a === 'steer' ? ' or the mouse' : '';
   if (kind === 'hold') return `(hold ${name}${mouse})`;
   return `(${name}${mouse})`;
 }
+
+/** What a key placeholder says for an action with no key bound. */
+export const NO_KEY_HINT = '(no key set: choose one in Settings, Controls)';
 
 function touchHint(kind: string, a: string): string {
   const t = TOUCH_NAMES[a as Action | 'steer'];
@@ -248,6 +266,7 @@ export const TOUCH_NAMES: Partial<Record<Action | 'steer', { key: string; hold: 
   dive: { key: 'Dive', hold: 'hold Dive' },
   burst: { key: 'Burst', hold: 'hold Burst' },
   act: { key: 'Act', hold: 'hold Act' },
+  pass: { key: 'Pass', hold: 'Pass' },
   details: { key: 'Details', hold: 'Details' },
   pause: { key: 'Pause', hold: 'Pause' },
 };

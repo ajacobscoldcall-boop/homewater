@@ -15,6 +15,7 @@ import { wrapAngle } from '../../../src/sim/vec';
 import { World } from '../../../src/sim/world';
 import type { Difficulty } from '../../../src/sim/params';
 import { newWorld } from '../helpers';
+import { advanceGuide, countGuideEvents, freshGuideState, guideKey, guidePrompt, guideSnapshot } from '../../../src/ui/tutorial';
 import { Player, REACTION, SEC, type Key } from '../player';
 
 function eggWorld(seed: number, firstLife: boolean, difficulty: Difficulty = 'fieldGuide'): World {
@@ -318,6 +319,124 @@ describe('egg: the instructions work when followed literally', () => {
     const n = a.count('egg.tooEarly');
     expect(n).toBeGreaterThanOrEqual(2);
     expect(n).toBeLessThanOrEqual(5);
+  });
+});
+
+/** The egg stage's planned events still to come (eggThreats.ts). */
+const queue = (w: World): string[] => [...((w.stage as unknown as { threats: { queue: string[] } }).threats.queue)];
+/** A first life with siblings to carry on, on the given difficulty (params overridden where given). */
+function broodWorld(seed: number, difficulty: Difficulty, set: Record<string, number> = {}): World {
+  const { w: w0, p } = newWorld({ seed, difficulty, set });
+  return new World(p, { fish: w0.fish, conditions: w0.conditions, difficulty, siblings: 2, seed: seed * 31 + 7, firstLife: true });
+}
+/** Follow the lines until the first event's warning, then the fish is lost there; its sibling carries on in the nest. */
+function loseFirstFish(w: World): void {
+  const a = new Alevin(w);
+  follow(a, { until: (p) => p.seen.some((e) => e.type === 'warning' && e.key !== 'flow'), max: 200 });
+  expect(w.status).toBe('playing');
+  w.die('sculpin');
+  w.continueWithSibling('Sib');
+}
+
+describe('egg: a Wild sibling restarting the nest gets the shorter nest (owner decision 11 Dec)', () => {
+  it('the first fish of a Wild first life plans all four events; its sibling after a death in the nest plans the flood and one other', () => {
+    for (const seed of SEEDS) {
+      const w = broodWorld(seed, 'wild');
+      expect(queue(w), `seed ${seed}`).toEqual(['pocket', 'sculpin', 'flood', 'silt']);
+      loseFirstFish(w);
+      expect(w.nestRetry).toBe(true);
+      const q = queue(w);
+      expect(q, `seed ${seed}`).toHaveLength(2);
+      expect(q).toContain('flood');
+    }
+  });
+
+  it('on Field guide (alevin.siblingShortNest.fieldGuide 0) and with the Wild switch off, the sibling replays the whole nest', () => {
+    for (const [d, set] of [['fieldGuide', {}], ['wild', { 'alevin.siblingShortNest.wild': 0 }]] as const) {
+      const w = broodWorld(3, d, set);
+      loseFirstFish(w);
+      expect(queue(w), d).toEqual(['pocket', 'sculpin', 'flood', 'silt']);
+    }
+  });
+
+  it('after a reload the sibling keeps its shorter nest (App sets World.nestRetry from the life\'s saved deaths before restore)', () => {
+    const w = broodWorld(5, 'wild');
+    loseFirstFish(w);
+    const cp = w.checkpoint;
+    // A fresh world, as App builds on Continue: without the flag the nest is a first life's whole nest again.
+    const again = broodWorld(5, 'wild');
+    again.restore(cp);
+    expect(queue(again)).toHaveLength(4);
+    const kept = broodWorld(5, 'wild');
+    kept.nestRetry = [{ stage: 'egg' }].some((d) => d.stage === 'egg');
+    kept.restore(cp);
+    expect(queue(kept)).toHaveLength(2);
+  });
+
+  it('the sibling, every line followed, is out of the gravel in about a minute; the first fish takes about two', () => {
+    const first: number[] = [];
+    const sib: number[] = [];
+    let left = 0;
+    let total = 0;
+    for (const seed of SEEDS) {
+      const w0 = broodWorld(seed, 'wild');
+      follow(new Alevin(w0), { max: 400 });
+      if (w0.status === 'stageComplete') first.push(w0.stageTime);
+      const w = broodWorld(seed, 'wild');
+      loseFirstFish(w);
+      const a = new Alevin(w);
+      let counted = false;
+      follow(a, {
+        max: 400,
+        until: () => {
+          if (!counted && view(w).ready) {
+            counted = true;
+            left += w.live('brood').filter((b) => b.state === 'hidden').length;
+            total += view(w).broodTotal;
+          }
+          return false;
+        },
+      });
+      expect(w.status, `seed ${seed}: ${w.deathCause ?? ''}`).toBe('stageComplete');
+      sib.push(w.stageTime);
+    }
+    const mean = (v: number[]) => v.reduce((x, y) => x + y, 0) / v.length;
+    if (process.env.EGG_RATE) console.log('NEST first', mean(first).toFixed(0), 's; sibling', mean(sib).toFixed(0), 's; brood left', ((100 * left) / total).toFixed(0), '%');
+    expect(mean(first)).toBeGreaterThan(100);
+    expect(mean(sib)).toBeLessThan(75);
+    expect(mean(sib)).toBeGreaterThan(40);
+    // The advisor's 10-20% of eggs to emergence, seen in the brood-mates left when the sibling is ready.
+    expect(left / total).toBeGreaterThanOrEqual(0.08);
+    expect(left / total).toBeLessThanOrEqual(0.22);
+  });
+
+  it('the Field guide steps still read right for the shorter nest: no step names a pocket or a sculpin that has not come', () => {
+    for (const seed of SEEDS) {
+      // A guided first life with the shorter nest switched on for Field guide too (the owner's call).
+      const w = broodWorld(seed, 'fieldGuide', { 'alevin.siblingShortNest.fieldGuide': 1 });
+      loseFirstFish(w);
+      const a = new Alevin(w);
+      let st = freshGuideState(guideKey(guideSnapshot(w)));
+      let seen = 0;
+      const shown = new Set<string>();
+      follow(a, {
+        max: 400,
+        until: (p) => {
+          st = countGuideEvents(st, p.seen.slice(seen));
+          seen = p.seen.length;
+          st = advanceGuide(st, guideSnapshot(w), 1 / SEC);
+          const text = guidePrompt(st, guideSnapshot(w))?.text ?? '';
+          if (/flecks have stopped/.test(text)) expect(p.saw('egg.pocket'), `seed ${seed}`).toBe(true);
+          if (/nosing through the gravel/.test(text)) expect(p.saw('egg.sculpin'), `seed ${seed}`).toBe(true);
+          if (/silt clouds/.test(text)) expect(p.seen.some((e) => e.type === 'warning' && e.key === 'silt'), `seed ${seed}`).toBe(true);
+          if (text) shown.add(text);
+          return false;
+        },
+      });
+      expect(w.status).toBe('stageComplete');
+      expect([...shown].some((t) => /flood/.test(t))).toBe(true);
+      expect([...shown].some((t) => /swim straight up/.test(t)), [...shown].join(' / ')).toBe(true);
+    }
   });
 });
 

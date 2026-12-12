@@ -78,7 +78,36 @@ interface Line {
   warning: boolean;
   /** For a caption: is it still the one on screen? A held line that has gone is not spoken. */
   stillShown?: () => boolean;
+  /** The caption ID spoken (captions only). */
+  id?: string;
+  /** 0 warning, 1 a line saying what to do, 2 science: a waiting line gives way only to one of the same rank or higher. */
+  rank?: number;
+  /** Caption IDs (full; their short lines count too) this line must not cut: it waits for them to end (LEADS). */
+  waitFor?: readonly string[];
 }
+
+/** How a line is offered, besides its words (keyboard-and-voice playtest). */
+export interface SayOptions {
+  /** Is it still current? A line that waited and has gone is not spoken. */
+  stillShown?: () => boolean;
+  /** Caption IDs it must not cut short (captionConfig.ts LEADS). */
+  waitFor?: readonly string[];
+  /** Its rank among lines waiting (default by tier: 0 warning, 1 guide, 2 science); spoken directions sit between. */
+  rank?: number;
+  /**
+   * Cut in on a caption once it has been heard this long (ms), rather than wait for its end: "turn left" while the
+   * flow's warning is still being read (keyboard-and-voice playtest: said after it, the surge had already come).
+   */
+  cutAfterMs?: number;
+  /**
+   * If the caption speaking began less than this long ago (ms), this line goes first and the caption is read again
+   * from its start after it: "Bear to your right. A bear at the bank…" (a hunter's direction came after its long
+   * warning, when the bear had already struck).
+   */
+  leadInMs?: number;
+}
+
+const RANKS: Record<CaptionTierLike, number> = { warning: 0, guide: 1, science: 2 };
 
 export const DEFAULT_SPEECH: SpeechPrefs = { on: false, voice: null, rate: SPEECH.rate.default };
 
@@ -161,11 +190,20 @@ export class Speaker {
   prefs: SpeechPrefs;
   /** Lines spoken this life (by caption ID and values, or screen key), with when (env clock, ms). */
   readonly spoken = new Map<string, number>();
-  private current: { line: Line; u: UtteranceLike; watchdog: unknown } | null = null;
-  private held: Line | null = null;
+  private current: { line: Line; u: UtteranceLike; watchdog: unknown; at: number } | null = null;
+  /** A line waiting to cut in once the one speaking has been heard a moment (SayOptions.cutAfterMs). */
+  private cutTimer: unknown = null;
+  /**
+   * Lines waiting for the one speaking: at most one of each rank (a newer line of the same rank takes its place),
+   * most important first, at most `SPEECH.heldMax` (keyboard-and-voice playtest: a Field guide step and a hunter's
+   * direction both wait; a science line does not push either out).
+   */
+  private held: Line[] = [];
   private gapTimer: unknown = null;
   /** The line waiting out the gap timer. */
   private gapLine: Line | null = null;
+  /** Screen lines waiting to follow the one speaking (screenAfter), in order. */
+  private followers: Line[] = [];
   /** Keys of screen lines spoken (a subset of `spoken`), forgotten for a sibling (newFish). */
   private screenKeys = new Set<string>();
   /** Keys of lines read to their end this life (not cut off), so a stage card need not read one again (bug hunt 6). */
@@ -237,13 +275,54 @@ export class Speaker {
    * version if it has one). Returns true if it will be spoken (now or after
    * the line speaking ends).
    */
-  caption(id: string, vars: Record<string, string | number>, tier: CaptionTierLike, stillShown?: () => boolean): boolean {
+  caption(id: string, vars: Record<string, string | number>, tier: CaptionTierLike, stillShown?: () => boolean, opts: SayOptions = {}): boolean {
     if (!this.on || this.hooks.recorded(id, vars)) return false;
     const key = lineKey(id, vars);
-    if (this.spoken.has(key) && !this.mayRepeat(key, tier)) return false;
+    if (this.spoken.has(key) && !this.mayRepeat(key, tier, id)) return false;
     const text = narrationText(id, vars);
     if (!text) return false;
-    return this.offer({ key, text, kind: 'caption', warning: tier === 'warning', stillShown });
+    return this.offer({ key, text, kind: 'caption', warning: tier === 'warning', stillShown: stillShown ?? opts.stillShown, id, rank: RANKS[tier], waitFor: opts.waitFor });
+  }
+
+  /**
+   * Words that are not a caption on screen but say what the player sees (keyboard-and-voice playtest): a Field
+   * guide step as it appears (`key` names the step; `text` its words, keys left out), or a HUD word with a
+   * direction ("Bear to your right"). The caller decides how often (DirectionVoice, GuideVoice); spoken like a
+   * caption of `tier`, so it stops with caption speech on pause.
+   */
+  say(key: string, text: string, tier: CaptionTierLike, opts: SayOptions = {}): boolean {
+    if (!this.on || !text) return false;
+    const line: Line = { key: `say|${key}`, text, kind: 'caption', warning: tier === 'warning', stillShown: opts.stillShown, rank: opts.rank ?? RANKS[tier], waitFor: opts.waitFor };
+    const cur = this.current;
+    if (opts.leadInMs !== undefined && cur && cur.line.kind === 'caption' && this.env && (this.env.now?.() ?? 0) - cur.at < opts.leadInMs) {
+      const again = cur.line;
+      this.offer({ ...line, warning: true });
+      // The caption it cut, barely begun, follows it from its start.
+      this.held = [again, ...this.held.filter((l) => l !== again)].slice(0, SPEECH.heldMax);
+      return true;
+    }
+    if (opts.cutAfterMs !== undefined && cur && cur.line.kind === 'caption' && this.env) {
+      const heardFor = (this.env.now?.() ?? 0) - cur.at;
+      if (heardFor >= opts.cutAfterMs) return this.offer({ ...line, warning: true });
+      // Wait the rest of the moment, then cut in if the same line is still speaking and this one still holds.
+      const ok = this.offer(line);
+      if (this.cutTimer !== null) this.env.clearTimer(this.cutTimer);
+      this.cutTimer = this.env.setTimer(() => {
+        this.cutTimer = null;
+        if (this.current !== cur || !this.held.includes(line) || (line.stillShown && !line.stillShown())) return;
+        this.held = this.held.filter((l) => l !== line);
+        this.offer({ ...line, warning: true });
+      }, opts.cutAfterMs - heardFor);
+      return ok;
+    }
+    return this.offer(line);
+  }
+
+  /** True while the line speaking is this caption (by ID, short lines counting for their full line) or this `say` key. */
+  speakingNow(idOrKey: string): boolean {
+    const l = this.current?.line;
+    if (!l) return false;
+    return l.key === `say|${idOrKey}` || l.id === idOrKey || l.id === `${idOrKey}.short`;
   }
 
   /** The player asked for the whole line ("more"): spoken even if heard before, cutting in on any caption speaking. */
@@ -265,6 +344,22 @@ export class Speaker {
     return ok;
   }
 
+  /**
+   * A further line of the same screen (keyboard-and-voice playtest: a death screen read its death line but not "the
+   * last of the brood"): read after the screen's lines before it, not cutting them. Spoken once a life like `screen`.
+   */
+  screenAfter(key: string, text: string | null, vars: Record<string, string | number> = {}): boolean {
+    if (!this.on || this.hooks.recorded(key, vars)) return false;
+    const words = text ?? narrationText(key, vars);
+    const k = lineKey(key, vars);
+    if (!words || this.spoken.has(k) || this.hooks.level() <= 0) return false;
+    const line: Line = { key: k, text: words, kind: 'screen', warning: true };
+    this.screenKeys.add(k);
+    if (this.current?.line.kind === 'screen' || this.followers.length) this.followers.push(line);
+    else this.offer(line);
+    return true;
+  }
+
   /** Try the voice (Settings, Audio): speaks even while the setting is off, interrupting anything. */
   preview(text: string): boolean {
     if (!this.env) return false;
@@ -280,7 +375,7 @@ export class Speaker {
 
   /** Stop caption speech (pause, a menu, a stage card): screen lines carry on. Nothing replays on resume. */
   stopCaptions(): void {
-    if (this.held?.kind === 'caption') this.held = null;
+    this.held = this.held.filter((l) => l.kind !== 'caption');
     // A caption waiting out the short gap after the last line is dropped too (it would play over the menu).
     if (this.gapLine?.kind === 'caption') {
       this.clearGap();
@@ -294,16 +389,18 @@ export class Speaker {
     if ((this.current || this.gapTimer !== null) && this.hooks.level() <= 0) this.stop();
   }
 
-  private mayRepeat(key: string, tier: CaptionTierLike): boolean {
+  private mayRepeat(key: string, tier: CaptionTierLike, id?: string): boolean {
     const at = this.spoken.get(key);
     const now = this.env?.now?.();
     if (tier === 'science' || at === undefined || now === undefined) return false;
-    return now - at >= SPEECH.repeatGapMs;
+    const gap = (id ? SPEECH.repeatGapFor[id] : undefined) ?? SPEECH.repeatGapMs;
+    return now - at >= gap;
   }
 
   /** Stop everything. */
   stop(): void {
-    this.held = null;
+    this.held = [];
+    this.followers = [];
     this.cut();
   }
 
@@ -326,16 +423,21 @@ export class Speaker {
   private offer(line: Line, remember = true): boolean {
     if (this.hooks.level() <= 0) return false; // muted: nothing to hear, and no ducking
     const cur = this.current?.line;
+    // A line it must not cut (LEADS: "The flood passes" before the silt's warning) is let finish; this one waits.
+    const leadSpeaking = !!cur?.id && !!line.waitFor?.some((x) => cur.id === x || cur.id === `${x}.short`);
     if (!cur && this.gapTimer === null) {
       this.start(line, remember);
-    } else if (line.warning) {
-      // A warning (or a screen line, or "more") cuts in; what was held is dropped.
-      this.held = null;
+    } else if (line.warning && !leadSpeaking) {
+      // A warning (or a screen line, or "more") cuts in. What was held is dropped, but for a direction or a Field
+      // guide step waiting behind a caption warning: they follow it, if still current (keyboard-and-voice playtest).
+      this.held = line.kind === 'screen' ? [] : this.held.filter((l) => (l.rank ?? 1) < 2 && l.key.startsWith('say|'));
+      if (line.kind === 'screen') this.followers = [];
       this.cut(true);
       this.start(line, remember);
     } else {
-      // Never two at once: wait for the line speaking; only the newest waits.
-      this.held = line;
+      // Never two at once: wait for the line speaking. Of each rank only the newest waits.
+      const rank = line.rank ?? 1;
+      this.held = [...this.held.filter((l) => (l.rank ?? 1) !== rank), line].sort((a, b) => (a.rank ?? 1) - (b.rank ?? 1)).slice(0, SPEECH.heldMax);
     }
     return true;
   }
@@ -355,7 +457,7 @@ export class Speaker {
     u.onerror = () => this.ended(u, false);
     const ms = Math.max(SPEECH.watchdog.floorMs, (line.text.length * SPEECH.watchdog.perCharMs) / Math.max(0.1, this.prefs.rate));
     const watchdog = this.env.setTimer(() => this.ended(u, false), ms);
-    this.current = { line, u, watchdog };
+    this.current = { line, u, watchdog, at: this.env.now?.() ?? 0 };
     this.setActive(true);
     try {
       this.env.synth.speak(u);
@@ -370,8 +472,13 @@ export class Speaker {
     this.env?.clearTimer(cur.watchdog);
     this.current = null;
     if (heard) this.finished.add(cur.line.key);
-    const next = this.held;
-    this.held = null;
+    // A screen's further lines come first, then a caption that waited.
+    const follow = this.followers.shift();
+    let next: Line | undefined = follow;
+    while (!next && this.held.length) {
+      const h = this.held.shift() as Line;
+      if (!h.stillShown || h.stillShown()) next = h;
+    }
     if (next && this.env && (!next.stillShown || next.stillShown())) {
       this.gapLine = next;
       this.gapTimer = this.env.setTimer(() => {

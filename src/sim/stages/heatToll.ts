@@ -21,6 +21,7 @@
  * reversible game choice. Every number is a param (`heat.*`, placeholders).
  */
 import type { World } from '../world';
+import { yearFavours } from '../genetics';
 import { riverWarmth } from './returnWater';
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -123,7 +124,9 @@ export function arriveWithToll(w: World, crowdRel: number): GroundsHeat | null {
   const s = w.stage as { vigour: number; heat?: GroundsHeat };
   s.heat = g;
   s.vigour = Math.max(p.get('spawn.senescenceEnd') + 0.05, s.vigour - p.get('heat.vigourLoss') * burden);
-  if (toll >= p.get('heat.tollCaption')) w.emit('caption', burden >= p.get('heat.prespawnFrom') ? 'spawn.heatTollHigh' : 'spawn.heatToll');
+  // Not "the warm river" in a year the card calls cool: there the warmth came from the low water (AI Wild playtest 2).
+  const cool = yearFavours(w.conditions).includes('year.cool');
+  if (toll >= p.get('heat.tollCaption')) w.emit('caption', burden >= p.get('heat.prespawnFrom') ? (cool ? 'spawn.heatTollHigh.lowWater' : 'spawn.heatTollHigh') : cool ? 'spawn.heatToll.lowWater' : 'spawn.heatToll');
   if (crowd >= p.get('heat.crowdCaption')) w.emit('caption', 'spawn.warmCrowd');
   return g;
 }

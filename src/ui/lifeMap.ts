@@ -10,7 +10,7 @@
  * a lake with the home creek or river feeding it (or its beach), an outlet
  * river down to the sea. Coordinates are in a 1000 × 560 view box.
  */
-import type { LifeRecord } from '../sim/lineage';
+import type { LifeRecord, LifeStart, Lineage } from '../sim/lineage';
 import { STAGE_IDS, type DeathCause, type Habitat, type Sex, type StageId } from '../sim/types';
 
 export const MAP_W = 1000;
@@ -40,6 +40,16 @@ export interface MapInput {
   eggs?: number | null;
   /** The fish's name, for the marker. */
   name?: string;
+  /**
+   * Which channel the smolt took where the river splits on the way to sea (smoltChannels.ts), if known. Not saved:
+   * the app notes it during the life, so only stage cards of the life in progress draw it; absent draws the river as before.
+   */
+  channel?: 'main' | 'side' | null;
+  /**
+   * Where the life began: 'return' for a stray adult that founded the line, in from the sea to a river it was not
+   * born in (its route starts at sea and it has no nest, lake or smolt run here); absent or 'egg' for every other life.
+   */
+  joined?: LifeStart;
 }
 
 export type StopId = 'nest' | 'inlet' | 'lake' | 'outlet' | 'fork' | 'falls' | 'rapids' | 'mouth' | 'sea' | 'nets' | 'grounds';
@@ -99,6 +109,10 @@ export interface MapLayout {
   timeline: TimelinePart[];
   /** Years from the egg to spawning (or to now). */
   totalYears: number;
+  /** The side channel round the island on the way to sea, drawn when the map knows which way the fish went. */
+  branch: Pt[] | null;
+  /** A stray adult's life: in from the open sea, its route starts there (MapInput.joined). */
+  strayIn: boolean;
 }
 
 // ---------- Geography (illustrative) ----------
@@ -144,6 +158,10 @@ const SEA = { cx: 888, cy: 300, rx: 78, ry: 158 };
 
 /** The river from the lake's outlet down to the mouth, as waypoints. */
 export const RIVER_DOWN = [OUTLET, P(448, 222), FORK, P(496, 262), FALLS, P(548, 306), RAPIDS, P(616, 356), P(652, 384), MOUTH];
+/** A stray adult's way in from the open sea to the coast and the nets (MapInput.joined 'return'). */
+export const STRAY_IN = [P(986, 150), P(962, 232), P(930, 312), P(884, 384), P(828, 430), P(780, 458)];
+/** The smolt run's side channel round an island (smoltChannels.ts), from the river below the rapids back into it. */
+export const SIDE_BRANCH = [RAPIDS, P(600, 325), P(628, 337), P(648, 358), P(652, 384)];
 
 function ellipse(cx: number, cy: number, rx: number, ry: number, from: number, to: number, n: number): Pt[] {
   const out: Pt[] = [];
@@ -213,10 +231,19 @@ export function layoutLifeMap(m: MapInput): MapLayout {
   const nestPath = NEST[m.habitat];
   const nest = nestPath[0]!;
   const inlet = nestPath.at(-1)!;
+  const strayIn = m.joined === 'return';
+  if (strayIn) {
+    // A stray adult was born in another river: no nest, lake or smolt run here. Its route begins out at sea and
+    // comes in to the coast (the stages before the return are empty spans at its start).
+    span('egg', () => push([STRAY_IN[0]!]));
+    span('fry', () => undefined);
+    span('smolt', () => undefined);
+    span('ocean', () => push(STRAY_IN));
+  }
   // Egg: the nest itself.
-  span('egg', () => push([nest]));
+  else span('egg', () => push([nest]));
   // Fry: down to the lake and round it once a year.
-  span('fry', () => {
+  if (!strayIn) span('fry', () => {
     push(nestPath);
     const a = loopAngle(inlet);
     for (let y = 0; y < lake; y++) {
@@ -224,10 +251,11 @@ export function layoutLifeMap(m: MapInput): MapLayout {
       push(ellipse(LAKE.cx, LAKE.cy, LAKE.rx * 0.62 * r, LAKE.ry * 0.5 * r, a, a + Math.PI * 2, 28));
     }
   });
-  // Smolt: across the lake, out and down the river to the sea.
-  span('smolt', () => push(RIVER_DOWN));
+  // Smolt: across the lake, out and down the river to the sea (round the island by the side channel if it went that way).
+  const riverWay = m.channel === 'side' ? [...RIVER_DOWN.slice(0, 7), ...SIDE_BRANCH.slice(1), MOUTH] : RIVER_DOWN;
+  if (!strayIn) span('smolt', () => push(riverWay));
   // Ocean: out to the open sea, a loop for each year, and back toward the coast.
-  span('ocean', () => {
+  if (!strayIn) span('ocean', () => {
     push([P(722, 420), P(770, 410)]);
     for (let k = 0; k < sea; k++) {
       const l = lap(k);
@@ -243,15 +271,25 @@ export function layoutLifeMap(m: MapInput): MapLayout {
 
   const nestLabel = NEST_LABEL[m.habitat];
   const L = (x: number, y: number) => P(x, y);
+  const nestName = m.habitat === 'beach' ? 'Lake beach' : m.habitat === 'river' ? 'River gravel' : 'Creek gravel';
   const stops: Stop[] = [
-    { id: 'nest', label: m.habitat === 'beach' ? 'Lake beach: the nest' : m.habitat === 'river' ? 'River gravel: the nest' : 'Creek gravel: the nest', at: nest, labelAt: nestLabel.at, anchor: nestLabel.anchor, sub: [{ text: 'autumn: an egg', kind: 'year' }] },
-    { id: 'lake', label: 'Nursery lake', at: P(LAKE.cx, LAKE.cy + LAKE.ry), labelAt: L(LAKE.cx, LAKE.cy + LAKE.ry + 22), anchor: 'middle', sub: [{ text: lake === 2 ? 'spring, years 1 and 2' : 'spring, year 1', kind: 'year' }] },
+    strayIn
+      ? { id: 'nest', label: `${nestName}: the grounds`, at: nest, labelAt: nestLabel.at, anchor: nestLabel.anchor, sub: [{ text: 'new to it', kind: 'year' }] }
+      : { id: 'nest', label: `${nestName}: the nest`, at: nest, labelAt: nestLabel.at, anchor: nestLabel.anchor, sub: [{ text: 'autumn: an egg', kind: 'year' }] },
+    { id: 'lake', label: strayIn ? 'The lake' : 'Nursery lake', at: P(LAKE.cx, LAKE.cy + LAKE.ry), labelAt: L(LAKE.cx, LAKE.cy + LAKE.ry + 22), anchor: 'middle', sub: strayIn ? [] : [{ text: lake === 2 ? 'spring, years 1 and 2' : 'spring, year 1', kind: 'year' }] },
     { id: 'fork', label: 'The fork', at: FORK, labelAt: L(FORK.x + 10, FORK.y + 2), anchor: 'start', sub: [] },
     { id: 'falls', label: 'The falls', at: FALLS, labelAt: L(FALLS.x - 12, FALLS.y + 4), anchor: 'end', sub: [] },
     { id: 'rapids', label: 'Rapids', at: RAPIDS, labelAt: L(RAPIDS.x - 12, RAPIDS.y + 4), anchor: 'end', sub: [] },
-    { id: 'mouth', label: 'Estuary', at: MOUTH, labelAt: L(MOUTH.x - 12, MOUTH.y + 2), anchor: 'end', sub: [{ text: `spring, year ${1 + lake}: to sea`, kind: 'year' }] },
-    { id: 'nets', label: 'Coast and nets', at: NETS, labelAt: L(NETS.x + 12, NETS.y + 16), anchor: 'start', sub: [{ text: seaKnown ? `summer, year ${1 + lake + sea}: home` : `summer, year ${1 + lake + sea} or ${2 + lake + sea}: home`, kind: 'year' }] },
-    { id: 'sea', label: 'Open sea', at: P(SEA.cx, SEA.cy - SEA.ry), labelAt: L(SEA.cx, SEA.cy - SEA.ry - 34), anchor: 'middle', sub: [] },
+    { id: 'mouth', label: 'Estuary', at: MOUTH, labelAt: L(MOUTH.x - 12, MOUTH.y + 2), anchor: 'end', sub: strayIn ? [] : [{ text: `spring, year ${1 + lake}: to sea`, kind: 'year' }] },
+    {
+      id: 'nets',
+      label: 'Coast and nets',
+      at: NETS,
+      labelAt: L(NETS.x + 12, NETS.y + 16),
+      anchor: 'start',
+      sub: [{ text: strayIn ? 'summer: in from the sea' : seaKnown ? `summer, year ${1 + lake + sea}: home` : `summer, year ${1 + lake + sea} or ${2 + lake + sea}: home`, kind: 'year' }],
+    },
+    { id: 'sea', label: 'Open sea', at: P(SEA.cx, SEA.cy - SEA.ry), labelAt: L(SEA.cx, SEA.cy - SEA.ry - 34), anchor: 'middle', sub: strayIn ? [{ text: 'a stray from another river', kind: 'year' }] : [] },
   ];
   const stop = (id: StopId) => stops.find((x) => x.id === id)!;
 
@@ -275,6 +313,12 @@ export function layoutLifeMap(m: MapInput): MapLayout {
   else if (m.state === 'died') {
     const last = m.deaths.at(-1);
     reached = last ? deathPoint(last, 0).i : s0;
+  } else if (m.stage === 'fry') {
+    // Fresh look 2: the fry stage is lived in the lake, so its card shows the fish there, not back at the nest
+    // where the stage's stretch of route begins (the creek down to the lake is behind it).
+    const [a, b] = spans.fry;
+    reached = a;
+    for (let i = a; i <= b; i++) if (dist(route[i]!, inlet) < dist(route[reached]!, inlet)) reached = i;
   } else reached = s0;
   function deathPoint(d: { stage: StageId; cause: DeathCause; where?: 'lake' }, k: number) {
     // On the lake crossing: spread along it.
@@ -309,18 +353,21 @@ export function layoutLifeMap(m: MapInput): MapLayout {
   };
   const la = loopAngle(inlet);
   const secondLoop = P(LAKE.cx + LAKE.rx * 0.62 * 0.72 * Math.cos(la), LAKE.cy + LAKE.ry * 0.5 * 0.72 * Math.sin(la));
-  if (past('fry') && lake === 2) event('fry', secondLoop, 'Stayed a second year', 'lake');
+  if (!strayIn && past('fry') && lake === 2) event('fry', secondLoop, 'Stayed a second year', 'lake');
   // Through the estuary at first light, ready for salt water (the end of the smolt run).
-  if (past('smolt')) event('smolt', MOUTH, 'To sea at first light', 'mouth');
-  if (past('ocean')) event('ocean', route[spans.ocean[1] - 1]!, m.isJack ? 'Home early, after 1 year: a jack' : `Home after ${sea} years`, 'sea');
+  if (!strayIn && past('smolt') && m.channel) event('smolt', m.channel === 'side' ? SIDE_BRANCH[2]! : P(616, 356), m.channel === 'side' ? 'By the side channel' : 'By the fast channel', 'mouth');
+  if (!strayIn && past('smolt')) event('smolt', MOUTH, 'To sea at first light', 'mouth');
+  if (strayIn) event('ocean', STRAY_IN[2]!, m.isJack ? 'Strayed in after 1 year at sea: a jack' : `Strayed in after ${sea} years at sea`, 'sea');
+  else if (past('ocean')) event('ocean', route[spans.ocean[1] - 1]!, m.isJack ? 'Home early, after 1 year: a jack' : `Home after ${sea} years`, 'sea');
   if (past('return')) {
     event('return', FALLS, 'Past the falls', 'falls');
     event('return', crossing[Math.floor(crossing.length / 2)]!, 'Home across the lake', 'lake');
   }
-  if (m.state === 'spawned') event('spawn', nest, m.eggs ? `Spawned: ${m.eggs.toLocaleString('en')} eggs` : 'Spawned', 'nest');
+  // A male's eggs are the ones he fertilized (bug hunt 7: "Spawned: 2,100 eggs" read as if he had laid them).
+  if (m.state === 'spawned') event('spawn', nest, m.eggs ? `Spawned: ${m.eggs.toLocaleString('en')} eggs${m.sex === 'M' ? ' fertilized' : ''}` : 'Spawned', 'nest');
 
   // A label inside the top of each ring at sea.
-  const years: YearLabel[] = Array.from({ length: sea }, (_, k) => {
+  const years: YearLabel[] = Array.from({ length: strayIn ? 0 : sea }, (_, k) => {
     const l = lap(k);
     return { at: P(l.cx, l.cy - l.ry + 17), text: `sea year ${k + 1}${seaKnown || k === 0 ? '' : '?'}` };
   });
@@ -333,12 +380,18 @@ export function layoutLifeMap(m: MapInput): MapLayout {
     const at = order + (m.state === 'died' ? 0.5 : 0);
     return Math.max(0, Math.min(1, (at - first) / part.length));
   };
-  const timeline: TimelinePart[] = [
+  // A stray adult lived its early years in another river and at sea: only its last summer is here.
+  const timeline: TimelinePart[] = strayIn
+    ? [
+        { id: 'sea', label: `Born elsewhere, ${sea} year${sea === 1 ? '' : 's'} at sea`, years: lake + sea + 0.5, done: 1 },
+        { id: 'home', label: 'Here', years: 0.5, done: doneOf(['return', 'spawn']) },
+      ]
+    : [
     { id: 'gravel', label: 'Gravel', years: 0.5, done: doneOf(['egg']) },
     { id: 'lake', label: lake === 2 ? 'Lake, 2 years' : 'Lake, 1 year', years: lake, done: doneOf(['fry']) },
     { id: 'sea', label: seaKnown ? `Sea, ${sea} year${sea === 1 ? '' : 's'}` : 'Sea, 2 or 3 years', years: sea, done: doneOf(['smolt', 'ocean']), uncertain: !seaKnown },
     { id: 'home', label: 'Home', years: 0.5, done: doneOf(['return', 'spawn']) },
-  ];
+      ];
 
   return {
     habitat: m.habitat,
@@ -349,10 +402,12 @@ export function layoutLifeMap(m: MapInput): MapLayout {
     stops,
     marks,
     years,
-    seaLaps: Array.from({ length: sea }, (_, k) => lap(k)),
+    seaLaps: strayIn ? [] : Array.from({ length: sea }, (_, k) => lap(k)),
     seaUncertain: !seaKnown,
     timeline,
     totalYears: lake + sea + 1,
+    branch: m.channel && !strayIn ? SIDE_BRANCH : null,
+    strayIn,
   };
 }
 
@@ -413,14 +468,44 @@ export function mapFromRecord(rec: LifeRecord): MapInput {
     deaths: rec.deaths,
     eggs: rec.result?.eggs ?? null,
     name: rec.name,
+    joined: rec.joined ?? 'egg',
   };
+}
+
+/** An ancestor's journey, opened from its node in the family tree: the map input and the words around it. */
+export interface AncestorJourney {
+  record: LifeRecord;
+  input: MapInput;
+  /** The tree node's accessible name. */
+  label: string;
+  /** The panel's heading. */
+  title: string;
+}
+
+const possessive = (name: string) => (name.endsWith('s') ? `${name}'` : `${name}'s`);
+
+/** The tree node's accessible name: "Show <name>'s journey". */
+export function journeyLabel(name: string): string {
+  return `Show ${possessive(name)} journey`;
+}
+
+/**
+ * The journey of the line's fish in `generation`, from its saved life record (no save change: the
+ * records already hold habitat, sex, jack, sea and lake years, deaths and eggs). Null for a generation
+ * with no record yet (the fish living now, whose map is on its stage cards).
+ */
+export function ancestorJourney(l: Pick<Lineage, 'records'>, generation: number): AncestorJourney | null {
+  const record = l.records.find((r) => r.generation === generation);
+  if (!record) return null;
+  return { record, input: mapFromRecord(record), label: journeyLabel(record.name), title: `${possessive(record.name)} journey` };
 }
 
 /** The map for a life in progress, at the start of its current stage (stage cards). */
 export function mapFromLife(
-  w: { fish: { habitat: Habitat; sex: Sex; name: string }; progress: { isJack: boolean | null; oceanYears: number | null }; stageId: StageId; checkpoint: { marker: number } },
+  w: { fish: { habitat: Habitat; sex: Sex; name: string }; progress: { isJack: boolean | null; oceanYears: number | null }; stageId: StageId; checkpoint: { marker: number }; strayAdult?: boolean },
   deaths: MapInput['deaths'],
   lakeYears: number | null,
+  channel: 'main' | 'side' | null = null,
 ): MapInput {
   // A sibling resuming in the second lake year is already into its second year.
   const lake = lakeYears ?? (w.stageId === 'fry' && w.checkpoint.marker >= 2 ? 2 : null);
@@ -434,5 +519,7 @@ export function mapFromLife(
     state: 'playing',
     deaths,
     name: w.fish.name,
+    channel,
+    joined: w.strayAdult ? 'return' : 'egg',
   };
 }

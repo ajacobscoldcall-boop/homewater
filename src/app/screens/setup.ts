@@ -79,6 +79,10 @@ export function showSetup(app: App): void {
               h('p', { class: 'muted small' }, 'You can change this at any time in Settings, under Content.'),
             )
           : null,
+        // AI first-timer playtest: at 1280x720 Difficulty and River sat below the fold behind the pinned buttons.
+        // Difficulty, the choice that matters most to a newcomer, comes first; the pinned row repeats every choice.
+        h('p', { class: 'label', id: 'setup-difficulty' }, 'Difficulty'),
+        h('div', { class: 'grid3', role: 'group', 'aria-labelledby': 'setup-difficulty' }, diffBtn('fieldGuide', 'Field guide', `Forgiving. ${siblingWords(app.params.get('lineage.siblings.fieldGuide'))} per life. Recommended.`), diffBtn('wild', 'Wild', `Harsher, closer to real odds. ${siblingWords(app.params.get('lineage.siblings.wild'))}.`)),
         h('div', { class: 'grid3', role: 'group', 'aria-label': 'How to start' }, choice('quick', 'Quick start', 'A typical young sockeye.'), choice('custom', 'Custom', 'Set the starting traits yourself.'), choice('jack', 'Start as a jack', 'A male locked into early maturation: small, quick, a sneaker.')),
         h('p', { class: 'label', id: 'setup-sex' }, 'Sex'),
         h('div', { class: 'grid3', role: 'group', 'aria-labelledby': 'setup-sex' }, sexBtn('F'), sexBtn('M')),
@@ -99,12 +103,11 @@ export function showSetup(app: App): void {
           riverBtn('changing', 'Changing river', 'Optional. The river changes as your line goes on.'),
         ),
         h('p', { class: 'muted small', id: 'river-note' }, caption('change.mode') ?? ''),
-        h('p', { class: 'label', id: 'setup-difficulty' }, 'Difficulty'),
-        h('div', { class: 'grid3', role: 'group', 'aria-labelledby': 'setup-difficulty' }, diffBtn('fieldGuide', 'Field guide', `Forgiving. ${siblingWords(app.params.get('lineage.siblings.fieldGuide'))} per life. Recommended.`), diffBtn('wild', 'Wild', `Harsher, closer to real odds. ${siblingWords(app.params.get('lineage.siblings.wild'))}.`)),
         h(
           'div',
           { class: 'row sticky-actions' },
           h('button', { id: 'btn-setup-back', 'data-back': true, onclick: () => void readSave().then((s) => showTitle(app, s)) }, 'Back'),
+          h('p', { class: 'setup-summary muted small', id: 'setup-summary', 'aria-live': 'polite' }, setupSummary({ preset, sex: preset === 'jack' ? 'M' : sex, habitat, riverMode, difficulty })),
           h(
             'button',
             {
@@ -128,4 +131,12 @@ export function showSetup(app: App): void {
     );
   };
   render();
+}
+
+const PRESET_WORDS: Record<StartPreset, string> = { quick: 'quick start', custom: 'custom', jack: 'a jack' };
+const HOME_WORDS: Record<Habitat, string> = { creek: 'small creek', river: 'river', beach: 'lake beach' };
+
+/** The choices in one line beside Next, so the ones below the fold are seen before starting (pure). */
+export function setupSummary(c: { preset: StartPreset; sex: Sex; habitat: Habitat; riverMode: RiverMode; difficulty: Difficulty }): string {
+  return [c.difficulty === 'wild' ? 'Wild' : 'Field guide', PRESET_WORDS[c.preset], c.sex === 'F' ? 'female' : 'male', HOME_WORDS[c.habitat], c.riverMode === 'changing' ? 'changing river' : 'healthy river'].join(' · ');
 }

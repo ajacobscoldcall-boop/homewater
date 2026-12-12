@@ -70,7 +70,7 @@ describe('virtual stick', () => {
 
 describe('TouchPad', () => {
   it('buttons press their own actions', () => {
-    expect(BUTTON_ACTION).toEqual({ rise: 'rise', dive: 'dive', burst: 'burst', act: 'act', pause: 'pause', details: 'details' });
+    expect(BUTTON_ACTION).toEqual({ rise: 'rise', dive: 'dive', burst: 'burst', act: 'act', pass: 'pass', pause: 'pause', details: 'details' });
     for (const b of TOUCH_BUTTONS) {
       const p = new TouchPad();
       expect(p.down(1, b, 0, 0)).toBe(BUTTON_ACTION[b]);

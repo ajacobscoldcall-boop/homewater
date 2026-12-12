@@ -6,5 +6,5 @@ import { lifeMap } from '../../ui/lifeMapView';
 import type { App } from '../App';
 
 export function stageCardMap(app: App, w: World): HTMLElement {
-  return h('div', { class: 'stage-card-map' }, lifeMap(mapFromLife(w, app.deaths, app.lakeYears), { id: 'stage-map' }));
+  return h('div', { class: 'stage-card-map' }, lifeMap(mapFromLife(w, app.deaths, app.lakeYears, app.smoltChannel), { id: 'stage-map' }));
 }
