@@ -18,6 +18,9 @@ export function showStageCard(app: App, w: World, note: string | null = null, no
   const place = stageCardLine(w.stageId, w.progress.oceanYears, w.fish.habitat, marker, w.strayAdult);
   // A stray adult founding a line comes in from the sea: its first card says it strayed in and this river is new to it.
   const strayLine = w.strayAdult && w.stageId === 'return' ? (caption('card.strayAdult') ?? '') : '';
+  // Resumed up the return (a sibling or a reload at a checkpoint): the fat it starts with is what the brood had left
+  // there (AI Wild playtest 3: siblings at the river mouth began with 60% and 82% fat, with nothing saying why).
+  const fatLine = w.stageId === 'return' && marker > 0 ? (caption('card.resumeFat', { fat: Math.round(w.progress.fat * 100) }) ?? '') : '';
   app.messages.clearCaptions();
   app.mode = 'menu';
   app.input.releaseLock();
@@ -40,6 +43,7 @@ export function showStageCard(app: App, w: World, note: string | null = null, no
       h('h2', {}, STAGE_TITLES[w.stageId]),
       h('p', { id: 'card-place' }, place),
       strayLine ? h('p', { class: 'card-stray', id: 'card-stray' }, strayLine) : null,
+      fatLine ? h('p', { class: 'muted', id: 'card-fat' }, fatLine) : null,
       h('p', { class: 'muted', id: 'card-year' }, yearLine, ' ', toggle),
       details,
       // Fresh look 2: what to do comes before the map. Below it, the only instructions an unguided player gets

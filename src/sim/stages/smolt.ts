@@ -14,6 +14,7 @@ import { fillImprint, finishSmoltImprint, stepSmoltImprint } from '../imprint';
 import { flockStep, flockTuning, type Threat } from '../flock';
 import { curvedChase, personalityOf } from '../personality';
 import { currentAt, depthOf, swimStep } from '../swim';
+import { slideAlongBank } from '../bankSlide';
 import type { Entity, Vec3 } from '../types';
 import { lakeGrowth } from './fry';
 import { checkpointReady, estuaryFraction, haloclineDepth, newSalt, saltAfter, saltBefore, type SaltState } from './estuary';
@@ -72,6 +73,11 @@ const geo = (w: World): ChannelGeometry | null => (st(w).channel ? channelGeomet
 function covered(g: ChannelGeometry | null, pos: Vec3): boolean {
   if (g && inSplit(g, pos.x)) return waterAt(g, pos.x, pos.z) === 'side';
   return Math.abs(pos.z) > COVER_Z;
+}
+
+/** Cover overhead from birds where `pos` is (bank cover along the river, the side channel's roots): for the HUD. */
+export function smoltBirdCover(w: World, pos: Vec3): boolean {
+  return covered(geo(w), pos);
 }
 
 /**
@@ -602,7 +608,11 @@ export const smoltStage: StageDef = {
   step(w, intent, dt) {
     const ss = st(w);
     // Water saltier than the fish is ready for weakens recovery and the burst (estuary.ts).
+    const before = { x: w.body.pos.x, z: w.body.pos.z };
     swimStep(w, intent, dt, saltBefore(w, ss.salt));
+    // Pressed into a bank that runs at a slant (the side channel's curves), the fish slides along it instead of sticking
+    // (AI first-timer, round three: 140 s stuck with forward held). bankSlide.ts.
+    slideAlongBank(w, before, dt, { speed: w.p.get('smolt.bankSlide'), minShare: w.p.get('smolt.bankSlideMin') });
     saltAfter(w, ss.salt, dt);
     const section = smoltSection(w);
     ss.grace = Math.max(0, ss.grace - dt);

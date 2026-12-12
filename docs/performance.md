@@ -819,3 +819,87 @@ Notes for render code: a scene can be warmed before it is shown with `warmScene(
 and one `step()` a frame; the first-draw pass (`draw: true`) clears the canvas, so use it only where another
 picture is drawn over the canvas in the same frame or nothing is on it yet. Review scripts that wait for the
 title backdrop should wait for `backdrop.draws > 0`, not `backdrop.active` (it is built before its first draw).
+
+## After the third weekend (12 Dec)
+
+A speed comparison between last weekend's build (`36a1f2d`, "before") and today's head ("after"), 3 rounds on Low
+under SwiftShader, had found the return slower (GPU 18 → 21 ms, 45.9 → 38.6 fps), the return in front of the first
+gillnet line slower (24 → 29 ms, 34.1 → 26.6 fps), the spawning grounds at a lower frame rate (36.1 → 30.9 fps, draw
+calls 49 → 55) and the fry on Medium slower (109 → 141 ms). Each `perf.mjs` run founds a new random lineage, so a run
+can meet a big run's five net lines or a closed fishery's none; three runs per cell could not tell those apart.
+
+**New for measuring: the same lineage on every build.** `perf.mjs --seed=N`, `perf-layers.mjs --seed=N` and
+`profile.mjs --seed=N` seed `Math.random` in the same task as each click that draws a seed (the lineage's, then the
+life's), so no frame's particles draw from it in between; `perf-rounds.mjs --seeds=11,22,33` gives round r the seed
+`seeds[r % n]` on every build. `perf-layers.mjs --via=complete` reaches the stage as `perf.mjs` does (Play, then
+`completeStage`), so its frozen frame matches a `perf.mjs` run with the same seed; `--deep` also times each part of the
+scenery group. `tests/smoke/perf3-shots.mjs` draws one frozen frame the old and the new way in one page (see below).
+
+### What was real
+
+| Low, median GPU ms (fps) · draw calls | before | after |
+|---|---|---|
+| return at its start, 5 rounds, unseeded | 18.0 (46.6) · 30 | 18.0 (44.2) · 24 |
+| return at its start, 6 rounds, seeded | 19.5 (40.0) · 37 | 19.0 (40.0) · 30 |
+| spawning grounds, 5 rounds, unseeded | 23.0 (35.2) · 49 | 23.0 (35.8) · 53 |
+| spawning grounds, 6 rounds, seeded | 23.5 (34.0) · 50 | 24.0 (34.5) · 54 |
+| in front of the first net line, 5 rounds, unseeded | 31.0 (26.3) · 74 | 31.0 (28.1) · 62 |
+| in front of the first net line, 6 rounds, seeded | 29.0 (26.8) · 56 | 33.0 (24.9) · 56 |
+| fry on **Medium**, 5 rounds, seeded | 98.0 (9.2) · 28 | 99.0 (9.3) · 31 |
+
+- **The return, the spawning grounds and the fry on Medium: not real.** Level within the noise. The grounds' four more
+  draw calls are the redd-site rings and her redd's ring (three small transparent rings, invisible while not shown);
+  the main thread's script per frame (CPU profiles, `profile.mjs --seed=22`, 15 s) grew by about 0.3 ms a frame on the
+  grounds (the marker layout, the HUD's new marks) and less on the return, while over 90% of the main thread's time is
+  outside script (in the browser's own work and GL calls): not what sets the frame rate.
+- **In front of the net lines: real, 1-4 ms.** Frozen frames 8 units before the first line (`perf-layers.mjs
+  --via=complete --seed=N`, fastest of five draws, two runs per build, the builds in turn), before → after: 32.1 →
+  35.9 ms (seed 11, three lines in view), 28.6 → 32.1 (22), 30.2 → 33.2 (33), 24.9 → 25.3 (44). The cause is the new
+  net drawing (`src/render/gillnet.ts`): the mesh now hangs from the floats to the bed (the old panel stopped 7 units
+  down) and a crowded year's lines stand 11 units apart out to sea, so two or three see-through panels cover most of
+  the screen where one did. Each costs 2.5-5 ms there; a version of its shader with nothing but a flat colour costs
+  1.4-1.7 ms of that (the pixels themselves), and three rewrites of the twine's maths (fewer square roots, the
+  camera-to-fish distance worked out per vertex, the far curtain's strands skipped, the fading moved to the vertices)
+  saved nothing measurable. The cost is the nets the AI first-timer fixes made visible, so they stay as they are.
+
+### What changed: the depth dome drawn last
+
+`perf-layers.mjs --deep` at the nets showed the scenery's **depth dome** (the water's colour round the camera: brighter
+up, darker down, `src/render/env/index.ts`) costing 4.4 ms of a 37 ms frame. It was drawn first, with the depth test
+off, so every pixel of it was shaded and then mostly drawn over by the scenery. It is now drawn last among the solid
+things, with the depth test on and pushed to the far end of the depth range by a polygon offset (`DOME_ORDER`,
+`DOME_OFFSET`; depth values are clamped to [0, 1] after the offset), so it is shaded only where nothing solid was
+drawn. Its vertices are where they were, so on Low and Medium, which pull the far plane in to where the fog is opaque
+(often inside the dome's 60-unit sphere), it is still clipped exactly as before and the clear colour shows there. (A
+first version moved the dome onto the far plane in the vertex shader: it lost that clipping, so the picture changed
+where the dome had been clipped and those frames got 1-2 ms slower; keeping the clipping with a `discard` cost about
+the same.)
+
+The picture is the same. `tests/smoke/perf3-shots.mjs` draws each frozen frame twice in one page, with the old dome (its
+material cloned with the depth test off and no offset, drawn first) and the new one, and counts the pixels that differ:
+at most 4 of 589,824 on Low, by 1/255, and none or 2 of 921,600 on Medium and High, over seven spots (the lake at dusk,
+the smolt run at night, the sea, the coast, in front of the nets, the home lake, the grounds) and three lineages. GPU
+ms on Low, old dome → new, medians of the three lineages:
+
+| Low | fry | smolt | ocean | return | nets | lake | spawn |
+|---|---|---|---|---|---|---|---|
+| old dome | 19.7 | 18.9 | 11.4 | 24.9 | 33.3 | 18.3 | 23.6 |
+| new dome | 18.7 | 18.4 | 11.5 | 21.7 | 31.5 | 16.9 | 23.4 |
+
+Most is saved where the scenery covers most of the screen (the coast, the nets, the home lake); nothing where open
+water fills it (the sea) or where the far plane already clipped most of the dome (the grounds on Low). Medium and High:
+level within the noise (frames of 33-180 ms). The egg has no dome.
+
+In front of the net lines, frozen frames, before → after → after with the dome drawn last (means of two runs): 32.1 →
+35.9 → 32.2 ms (seed 11), 28.6 → 32.1 → 27.9 (22), 30.2 → 33.2 → 29.7 (33), 24.9 → 25.3 → 23.1 (44): no slower than
+last weekend. The live rounds of `perf-rounds.mjs` (4 rounds, seeded, every stage, before / after / fix) were taken on
+a machine shared with other sessions (load average about 3; the egg, which has no dome, swung by 9 ms between runs) and
+could not resolve 1-3 ms; the frozen frames, timed in turn in one page or one build at a time, could.
+
+Shots: `PW_PORT=4274 node tests/smoke/perf3-shots.mjs [outDir] --dir=<build>` (`Q`, `SEED`, `ONLY`, `VIA=complete`);
+side by side (old dome left, new right) in `docs/gallery/perf3-*-low-before-after.png`. Unit test: the dome is last,
+depth-tested, offset and unmoved, and every solid scenery material writes depth and comes before it
+(`tests/unit/env.test.ts`). Render only, nothing saved, sim unchanged (no determinism hash moved).
+
+What a player perceives: on a weak machine (Low) the coast, the nets and the home lake draw a frame 5-13% faster than
+before this change, so the approach to the nets is no slower than last weekend; nothing looks different.

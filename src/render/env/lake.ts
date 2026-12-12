@@ -13,6 +13,9 @@ import { addLog, bladeClumpGeometry, byDetail, envMaterial, fbm, gridLines, inst
 
 const OUT = 48;
 
+/** Weed clumps over the shelf and in the dense wall at its edge (every preset). */
+export const LAKE_WEEDS = { filler: 150, edge: 60 } as const;
+
 export function buildLake(w: World, detail: Detail): EnvParts {
   const group = new THREE.Group();
   const rand = seeded(2203);
@@ -71,10 +74,13 @@ export function buildLake(w: World, detail: Detail): EnvParts {
     weeds.push({ x, y: f - 0.05, z, s: [width, h, width], yaw: rand() * Math.PI * 2, colour: tint });
   };
   for (const e of w.live('weed')) addWeed(e.pos.x, e.pos.z, 0.35 + 0.4 * (e.value ?? 1), range(rand, 1.2, 1.7));
-  const filler = byDetail(150, detail);
+  // The weed bed is the lake's cover (the sim hides a fry anywhere shoreward of the weed edge), so it is drawn whole on
+  // every preset: on Low, 40% of it left a fry "hidden in the weeds" over what looked like bare sand (AI first-timer,
+  // round three). Instanced: one draw either way.
+  const filler = LAKE_WEEDS.filler;
   for (let i = 0; i < filler; i++) addWeed(range(rand, a.min.x - 1, edgeX - 0.3), range(rand, a.min.z - 1, a.max.z + 1), range(rand, 0.2, 0.5), range(rand, 0.9, 1.5));
   // A dense wall of tall weed right at the edge, so the safe line reads at a glance.
-  const edge = byDetail(60, detail);
+  const edge = LAKE_WEEDS.edge;
   for (let i = 0; i < edge; i++) addWeed(edgeX - 0.25 - rand() * 1.5, range(rand, a.min.z, a.max.z), range(rand, 0.5, 0.85), range(rand, 1.1, 1.6));
   group.add(...instancedCells(weedGeo, weedMat, weeds));
 

@@ -40,7 +40,7 @@ import type { DebugPanel } from './debugPanel';
 import { PlayLog } from '../telemetry/playLog';
 import { access } from '../ui/accessibility';
 import { Messages, screenId } from './messages';
-import { addedWarningLines, fatAwareLine } from './captionConfig';
+import { addedWarningLines, fatAwareLine, strayLine } from './captionConfig';
 import { buildSave } from './saving';
 import { loadSettings, QUALITY_URL_PARAM, saveSettings } from './settings';
 import { onDeath, showDeath } from './screens/death';
@@ -269,7 +269,8 @@ export class App {
           if (ev.key === 'fry.leave' || ev.key === 'fry.leaveSecond') this.lakeYears = ev.key === 'fry.leave' ? 1 : 2;
           if (ev.key === 'smolt.mainChannel' || ev.key === 'smolt.sideChannel') this.smoltChannel = ev.key === 'smolt.sideChannel' ? 'side' : 'main';
           // Low on fat, a bear line offers only the wait out of reach (captionConfig.ts fatAwareLine).
-          const key = this.world ? fatAwareLine(ev.key, this.world.stageId, this.world.progress.fat) : ev.key;
+          // A stray adult's own words where a line calls this river its home (captionConfig.ts strayLine).
+          const key = this.world ? strayLine(fatAwareLine(ev.key, this.world.stageId, this.world.progress.fat), this.world.strayAdult) : ev.key;
           this.messages.caption(key, ev.vars);
           this.lastCaption = caption(screenId(key), ev.vars);
           this.lastSaid = narrationText(screenId(key), ev.vars);

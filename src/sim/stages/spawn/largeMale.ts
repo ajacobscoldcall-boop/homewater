@@ -74,6 +74,75 @@ export function addFemale(w: World, at: Vec3): Entity {
   return f;
 }
 
+/**
+ * His female spawned with another male while he was away from her (AI Wild playtest 3: the line ended with "the season
+ * ended before this fish could spawn", at half strength, with nothing said of her). In the game another female is
+ * digging further along the grounds and he may court her, `spawn.mateRetry.count` times while he has the strength
+ * (`spawn.mateRetry.minVigour`) and the season the time (`spawn.mateRetry.digTime` before `spawn.duration`); else the
+ * life ends, saying why. A game device; count 0 restores the old end.
+ */
+export function mateLost(w: World, female: Entity, waited: boolean): void {
+  const p = w.p;
+  const s = st(w);
+  const t = w.stageTime;
+  const retries = s.retries ?? 0;
+  const timeLeft = p.get('spawn.duration') - t;
+  if (retries < p.get('spawn.mateRetry.count') && s.vigour > p.get('spawn.mateRetry.minVigour') && timeLeft > p.get('spawn.mateRetry.digTime') + p.get('spawn.femaleWaitTime')) {
+    // She spawned with another male: she guards her covered redd from now on.
+    female.state = 'guard';
+    const redd = w.live('redd').find((r) => distXZ(r.pos, female.pos) < 1.5);
+    if (redd) redd.state = 'buried';
+    s.retries = retries + 1;
+    s.mateFrom = t;
+    s.near = 0;
+    s.wait = 0;
+    s.stolen = 0;
+    s.rivalTimer = p.get('spawn.rivalInterval') * 0.5;
+    // The best gravel left that is not hers, further along the grounds (else the second female's place).
+    const patch = w
+      .live('gravelPatch')
+      .filter((g) => distXZ(g.pos, female.pos) > p.get('spawn.mateRetry.clear') && !w.live('redd').some((r) => distXZ(r.pos, g.pos) < 2))
+      .sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || a.id - b.id)[0];
+    const gap = p.get('spawn.secondFemaleGap');
+    const at = patch ? v3(patch.pos.x, -1.7, patch.pos.z) : v3(Math.max(4, Math.min(36, female.pos.x >= 20 ? female.pos.x - gap : female.pos.x + gap)), -1.7, female.pos.z);
+    s.mateId = addFemale(w, at).id;
+    w.emit('caption', 'spawn.mateTaken');
+    return;
+  }
+  // (Said as before when she had waited for him: with spawn.mateRetry.count 0 the grounds play exactly as before.)
+  if (waited) w.emit('caption', 'spawn.maleLost');
+  w.die('noSpawn', 'death.noSpawn.mateLost');
+}
+
+/** The female a large male is with, for the HUD (AI Wild playtest 3: "Get beside her" came with no mark on her). */
+export interface MaleMateView {
+  /** Where she is. */
+  pos: Vec3;
+  /** She has finished her redd and waits for him to come beside her. */
+  ready: boolean;
+  /** He is beside her (within NEAR). */
+  near: boolean;
+  /** While she waits: how much of her wait is left (1 full, 0 when she spawns with another male). */
+  left?: number;
+  /** He is with her after losing a female to another male (mateLost). */
+  retry: boolean;
+}
+
+/** The courted female while a large male is with one (null for other roles, before or after). Pure. */
+export function maleMateView(w: World): MaleMateView | null {
+  if (w.stageId !== 'spawn' || !w.stage || w.status !== 'playing') return null;
+  const s = st(w);
+  if (s.role !== 'largeMale') return null;
+  const id = s.phase === 'first' ? s.mateId : s.phase === 'seeking' ? s.secondId : 0;
+  const f = id ? byId(w, id) : undefined;
+  if (!f || f.state !== 'dig') return null;
+  const p = w.p;
+  const dig = s.phase === 'seeking' ? p.get('spawn.secondDigTime') : s.retries ? p.get('spawn.mateRetry.digTime') : p.get('spawn.aiDigTime');
+  const ready = f.timer >= dig;
+  const near = dist(f.pos, w.body.pos) < NEAR;
+  return { pos: { ...f.pos }, ready, near, ...(ready ? { left: Math.max(0, Math.min(1, 1 - s.wait / p.get('spawn.femaleWaitTime'))) } : {}), retry: !!s.retries };
+}
+
 export function stepLargeMale(w: World, intent: Intent, dt: number, spent: boolean): void {
   const p = w.p;
   const s = st(w);
@@ -108,10 +177,12 @@ export function stepLargeMale(w: World, intent: Intent, dt: number, spent: boole
     p.get('spawn.largeMaleShare') * (0.4 + 0.6 * clamp01(presence)) * (1 - s.stolen) * largeMaleSneakLoss(p, s.jackFraction);
 
   if (s.phase === 'first' && first) {
-    if (aiFemaleDigs(w, first, p.get('spawn.aiDigTime'), dt)) {
-      const presence = s.near / Math.max(1, t);
+    const dig = s.retries ? p.get('spawn.mateRetry.digTime') : p.get('spawn.aiDigTime');
+    if (aiFemaleDigs(w, first, dig, dt)) {
+      // Presence beside this female since she was his (the first from the stage's start, a later one from her arrival).
+      const presence = s.near / Math.max(1, t - (s.mateFrom ?? 0));
       if (presence < p.get('spawn.minPresence')) {
-        w.die('noSpawn');
+        mateLost(w, first, false);
         return;
       }
       if (dist(first.pos, fish) < NEAR) {
@@ -126,10 +197,9 @@ export function stepLargeMale(w: World, intent: Intent, dt: number, spent: boole
         w.emit('spawned', 'spawn.maleSpawned');
       } else {
         s.wait += dt;
-        w.emitOnce('caption', 'spawn.femaleReady');
+        if (s.wait <= dt) w.emit('caption', 'spawn.femaleReady');
         if (s.wait > p.get('spawn.femaleWaitTime')) {
-          w.emit('caption', 'spawn.maleLost');
-          w.die('noSpawn');
+          mateLost(w, first, true);
           return;
         }
       }

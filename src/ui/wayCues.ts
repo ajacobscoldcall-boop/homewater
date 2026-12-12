@@ -15,7 +15,7 @@
  */
 import { alevinView } from '../sim/stages/egg';
 import { fallsView } from '../sim/stages/falls';
-import { bearEscape, forkHome, hookView, returnLayout } from '../sim/stages/return';
+import { bearEscapeView, forkHome, hookView, returnLayout } from '../sim/stages/return';
 import { lakeHomeView } from '../sim/stages/returnLake';
 import type { World } from '../sim/world';
 import type { ThreatMarker } from './hudView';
@@ -61,10 +61,16 @@ export function homeEdgeCue(w: World, project: Project): { angle: number; streng
 
 /** The out-of-reach mark while a river bear warns (null otherwise). */
 export function escapeMark(w: World, project: Project): ThreatMarker | null {
-  const at = bearEscape(w);
-  if (!at) return null;
-  return { ...placeOnScreen(project(at.x, at.y, at.z)), label: 'out of reach', hot: false, opening: true };
+  const e = bearEscapeView(w);
+  if (!e) return null;
+  // The quickest way out (return.ts escapeFrom): ahead or to one side, or, by letting go, back down with the current,
+  // which needs no turn, so its mark says so instead of "turn left" (AI Wild playtest 3).
+  const at = e.at;
+  return { ...placeOnScreen(project(at.x, at.y, at.z)), label: e.drift ? ESCAPE_LABELS.drift : ESCAPE_LABELS.swim, hot: false, opening: true, ...(e.drift ? { kind: 'drift' as const } : {}) };
 }
+
+/** The out-of-reach mark's words. */
+export const ESCAPE_LABELS = { swim: 'out of reach', drift: 'out of reach · let go, drift back' } as const;
 
 /** The practice ledge's mark (shown while the guide's step about it is up). */
 export function ledgeMark(w: World, project: Project): ThreatMarker | null {
@@ -160,3 +166,125 @@ export class BranchMemory {
     return { ...placeOnScreen(project(x, Math.min(-0.8, f.y), z)), label: 'tried · not home', hot: false, kind: 'sighting' };
   }
 }
+
+/** Tuning for the stuck and upstream cues (AI Wild playtest 3). */
+export const STUCK = {
+  /** Pushing forward at least this much (0..1 thrust)... */
+  pushing: 0.5,
+  /** ...while moving over the ground slower than this (u/s)... */
+  speed: 0.7,
+  /** ...for this long (s) is stuck. */
+  after: 2,
+  /** Moving faster than this (u/s) is free again at once. */
+  free: 1.2,
+  /** Swimming downstream in the home river (facing within this cosine of straight down) this long (s) shows "upstream". */
+  downCos: -0.35,
+  downAfter: 3,
+  /** Facing upstream again (cosine above this) this long (s) takes it away. */
+  upCos: 0.35,
+  upAfter: 1,
+  /** The bank: within this many units ahead of the nose (u)... */
+  ahead: 1.5,
+  /** ...water shallower than this (u, × the fish's size). */
+  bankWater: 0.9,
+  /** The upstream mark lies this far (u) up the river from the fish. */
+  lead: 9,
+} as const;
+
+/**
+ * Stuck and lost on the return (AI Wild playtest 3: a fish pushed its nose into a bank for 70 s, fat falling from 87%
+ * to 25% with nothing on screen, the chase camera showing only the bank; another turned round below the falls with
+ * no track and a faint scent, swam back out to sea and into a net). Per fish:
+ * - stuck: swimming forward but not getting anywhere for `STUCK.after` s (a chip says so, and in the home river the
+ *   upstream mark shows);
+ * - heading down the home river for `STUCK.downAfter` s, not dropping back from a bear: the upstream mark shows;
+ * - out at the coast again after having been up the home river: its mouth is marked "home river" (by coastWay.ts).
+ */
+export class StuckWatch {
+  private fish = '';
+  private stuckT = 0;
+  private downT = 0;
+  private upT = 0;
+  private lostWay = false;
+  /** Swimming on the spot (the chip). */
+  stuck = false;
+
+  step(w: World, dt: number, playing: boolean): void {
+    const key = `${w.fish.id}|${w.stageIndex}`;
+    if (key !== this.fish || w.stageId !== 'return' || w.challenge) {
+      this.fish = key;
+      this.stuckT = this.downT = this.upT = 0;
+      this.lostWay = false;
+      this.stuck = false;
+    }
+    if (w.stageId !== 'return' || w.challenge || !playing) return;
+    const b = w.body;
+    const ground = Math.hypot(b.vel.x, b.vel.z);
+    // Getting nowhere the way it faces: held against the bank (perhaps sliding along it with the current) or wedged.
+    const along = b.vel.x * Math.cos(b.yaw) + b.vel.z * Math.sin(b.yaw);
+    const bankAhead = shallowAhead(w);
+    // Not at the falls' face, where pressing on is the leap's business (falls.ts says why a burst did not leap).
+    const atFalls = fallsView(w)?.leapPower != null;
+    const nowhere = along < STUCK.speed && (bankAhead || ground < STUCK.speed);
+    if (b.thrust >= STUCK.pushing && nowhere && !atFalls) this.stuckT += dt;
+    else if (along > STUCK.free || b.thrust < STUCK.pushing) this.stuckT = 0;
+    this.stuck = this.stuckT >= STUCK.after;
+    // Heading down the home river (not letting go to drop back from a bear, which the out-of-reach mark shows).
+    const lay = returnLayout(w);
+    const inRiver = !!lay && b.pos.x > lay.coast && b.pos.x < lay.riverEnd && Math.abs(b.pos.z - lay.homeMouth) <= lay.riverHalf + 1;
+    const c = Math.cos(b.yaw);
+    const fleeing = w.live('bear').some((e) => e.state === 'warn' || e.state === 'strike');
+    if (inRiver && c < STUCK.downCos && b.thrust > 0.2 && !fleeing) this.downT += dt;
+    else if (c > STUCK.upCos) this.upT += dt;
+    if (this.downT >= STUCK.downAfter) this.lostWay = true;
+    if (this.upT >= STUCK.upAfter) {
+      this.lostWay = false;
+      this.downT = 0;
+      this.upT = 0;
+    }
+    if (c <= STUCK.upCos) this.upT = 0;
+  }
+
+  /** Where "upstream" points, or null (world units). */
+  point(w: World): { at: { x: number; y: number; z: number }; label: string } | null {
+    const lay = returnLayout(w);
+    if (!lay) return null;
+    const f = w.body.pos;
+    const inRiver = f.x > lay.coast && f.x < lay.riverEnd && Math.abs(f.z - lay.homeMouth) <= lay.riverHalf + 1;
+    if (inRiver && (this.stuck || this.lostWay)) {
+      // Up the wrong branch past the fork there is no upstream to point to: it dead-ends, and "back out and try the
+      // other" is what its line says (review 12: the mark pointed on up the wrong branch while the fish backed out as
+      // told, and into the dead end's wall while it was pressed against it).
+      if (f.x > lay.fork && Math.sign(f.z - lay.homeMouth) !== lay.homeSide) return null;
+      let x = Math.min(lay.riverEnd - 1, f.x + STUCK.lead);
+      // Below the fork, up to the fork itself, not into a branch: which branch is home is the scent's to say.
+      if (f.x <= lay.fork) x = Math.min(x, lay.fork);
+      const z = x > lay.fork ? lay.homeMouth + lay.homeSide * lay.riverHalf * 0.5 : lay.homeMouth;
+      return { at: { x, y: Math.min(-0.8, f.y), z }, label: STUCK_LABELS.upstream };
+    }
+    // Back out at the coast the home river's mouth is marked by coastWay.ts (homeMouthMark), one mark for both (review 12:
+    // this watch and coastWay each drew a "home river" ring there).
+    return null;
+  }
+
+  /** The mark (soft blue, as the track's pull), or null. */
+  mark(w: World, project: Project): ThreatMarker | null {
+    const u = this.point(w);
+    if (!u) return null;
+    return { ...placeOnScreen(project(u.at.x, u.at.y, u.at.z)), label: u.label, hot: false, pull: true, dy: u.at.y - w.body.pos.y };
+  }
+}
+
+/** Water too shallow for the fish (or out of the arena) just ahead of its nose: the bank. */
+function shallowAhead(w: World): boolean {
+  const b = w.body;
+  const a = w.arena;
+  const x = b.pos.x + Math.cos(b.yaw) * STUCK.ahead;
+  const z = b.pos.z + Math.sin(b.yaw) * STUCK.ahead;
+  if (x < a.min.x || x > a.max.x || z < a.min.z || z > a.max.z) return true;
+  if (a.walls?.some((q) => x >= q.min.x && x <= q.max.x && z >= q.min.z && z <= q.max.z)) return true;
+  return a.surfaceY - a.floor(x, z) < STUCK.bankWater * Math.max(0.5, b.scale);
+}
+
+/** The stuck and upstream cues' words. */
+export const STUCK_LABELS = { upstream: 'upstream' } as const;

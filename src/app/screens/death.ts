@@ -43,7 +43,8 @@ export function showDeath(app: App, w: World): void {
   const cause = w.deathCause ?? 'exhaustion';
   app.noteJournal([`death.${cause}`]);
   // A stage may have its own line for a cause (e.g. a merganser over the fry's lake, which the notes leave open).
-  const lineId = deathLineId(cause, w.stageId);
+  // Or the stage's own reason, where it knows one (AI Wild playtest 3: a male whose female spawned with another).
+  const lineId = w.deathLine && caption(w.deathLine) ? w.deathLine : deathLineId(cause, w.stageId);
   const science = caption(lineId) ?? '';
   app.messages.narrate(lineId);
   const l = app.lineage;

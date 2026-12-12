@@ -29,7 +29,7 @@ export interface ThreatMarker {
   opening?: boolean;
   /** Not a threat (foodMarks.ts): food to swim to, or a hunter passing at the edge of sight; or the return's next
    *  net gap, shown faintly behind the one being crossed (`next`). */
-  kind?: 'food' | 'sighting' | 'next';
+  kind?: 'food' | 'sighting' | 'next' | 'drift';
   /** The magnetic track's pull on the return (soft blue, no pulse): not a threat. */
   pull?: boolean;
   off: boolean;

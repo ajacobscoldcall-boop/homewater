@@ -43,7 +43,9 @@ describe('the lake: food on screen', () => {
     const steps = guideSteps('fry', null);
     expect(steps.find((s) => /^Feed:/.test(s.text))?.point).toBe('food');
     expect(steps.find((s) => /lake days/.test(s.text))?.point).toBe('food');
-    expect(steps.filter((s) => s.point).length).toBe(2);
+    // ...and in a second summer's lake days (AI first-timer, round three: its own step).
+    expect(steps.find((s) => /second summer/.test(s.text))?.point).toBe('food');
+    expect(steps.filter((s) => s.point).length).toBe(3);
   });
 
   it('the food mark goes on the nearest swarm; by day on the nearest deep one when there is one', () => {
@@ -57,13 +59,14 @@ describe('the lake: food on screen', () => {
     expect(FOOD_MARKS.fryDayDepth).toBeGreaterThan(0);
   });
 
-  it('in the lake, the mark shows only while the guide points, and is labelled food', () => {
+  it('in the lake, the mark shows only while the guide points, and is labelled food (by day, "deep food" for food down in the cold)', () => {
     const { w } = summer(3);
     expect(foodMarks(w, { pointFood: false, day: true, seasonAge: Infinity })).toEqual([]);
     const m = foodMarks(w, { pointFood: true, day: true, seasonAge: Infinity });
     expect(m.length).toBe(1);
     expect(m[0]!.kind).toBe('food');
-    expect(m[0]!.label).toBe('food');
+    expect(m[0]!.label).toBe(-m[0]!.y >= FOOD_MARKS.fryDayDepth ? 'deep food' : 'food');
+    expect(foodMarks(w, { pointFood: true, day: false, seasonAge: Infinity })[0]!.label).toBe('food');
   });
 
   it('"Go down after it" by day: there is food down in the cold water at the start of a lake day', () => {

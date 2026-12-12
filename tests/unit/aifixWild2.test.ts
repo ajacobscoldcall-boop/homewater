@@ -527,7 +527,9 @@ describe('6. smaller things from the playtest', () => {
 // ---------------------------------------------------------------- 7. the second Wild round-two report (wildgamer2b.md)
 
 describe('7. a second Wild round-two report (wildgamer2b.md)', () => {
-  const mark = (x: number, y: number, extra: Partial<ThreatMarker> = {}): ThreatMarker => ({ x, y, label: 'weeds', hot: false, opening: true, off: true, angle: 0, ...extra });
+  // An edge arrow points from the middle of the screen out through where it is pinned (vitals.ts placeOnScreen); the
+  // words follow the way it points (AI Wild playtest 3).
+  const mark = (x: number, y: number, extra: Partial<ThreatMarker> = {}): ThreatMarker => ({ x, y, label: 'weeds', hot: false, opening: true, off: true, angle: Math.atan2(y - 0.5, x - 0.5), ...extra });
 
   it('(a) an edge arrow on a place to go says which way to turn in the player\'s keys, and keeps its side while the fish turns', () => {
     const words = new MarkWords();

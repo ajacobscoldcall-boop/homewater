@@ -87,7 +87,9 @@ export function foodMarks(w: World, o: { pointFood: boolean; day: boolean; seaso
   const fish = w.body.pos;
   if (w.stageId === 'fry' && o.pointFood) {
     const f = nearestFryFood(w.live('plankton'), fish, w.arena.surfaceY, o.day);
-    if (f) out.push({ x: f.pos.x, y: f.pos.y, z: f.pos.z, label: 'food', kind: 'food' });
+    // By day it is the nearest food down in the cold, not always the swarm in view: its label says so (AI first-timer,
+    // round three: the mark pointed away from gold swarms on screen, which were shallow, in a bird's reach).
+    if (f) out.push({ x: f.pos.x, y: f.pos.y, z: f.pos.z, label: o.day && w.arena.surfaceY - f.pos.y >= FOOD_MARKS.fryDayDepth ? 'deep food' : 'food', kind: 'food' });
   }
   if (w.stageId === 'ocean') {
     for (const e of w.entities) {

@@ -107,6 +107,12 @@ export class World {
   events: SimEvent[] = [];
   status: WorldStatus = 'playing';
   deathCause: DeathCause | null = null;
+  /**
+   * A caption id saying why this fish died more exactly than its cause's line, when the stage knows (AI Wild playtest
+   * 3: a male whose female spawned with another was told "the season ended"). Not saved; the death screen falls back
+   * to the cause's line.
+   */
+  deathLine: string | null = null;
   siblingsLeft: number;
   checkpoint: Checkpoint;
   spawnResult: SpawnResult | null = null;
@@ -179,6 +185,7 @@ export class World {
     this.entities = [];
     this.status = 'playing';
     this.deathCause = null;
+    this.deathLine = null;
     this.body = { pos: v3(), vel: v3(), yaw: 0, pitch: 0, energy: 1, scale: 1, burst: false, thrust: 0 };
     const def = this.stageDef;
     this.arena = def.arena(this);
@@ -230,10 +237,11 @@ export class World {
     return this.entities.filter((e) => e.alive && e.kind === kind);
   }
 
-  die(cause: DeathCause): void {
+  die(cause: DeathCause, line?: string): void {
     if (this.status !== 'playing') return;
     this.status = 'dead';
     this.deathCause = cause;
+    this.deathLine = line ?? null;
     this.emit('death', `death.${cause}`);
   }
 

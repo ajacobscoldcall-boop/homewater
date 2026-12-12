@@ -97,14 +97,62 @@ export function buildEnvironment(w: World, opts: EnvOptions): EnvScene {
 }
 
 /**
+ * Whether the dome may be drawn last behind a polygon offset (see depthDome). It relies on fragment depth being clamped
+ * to [0, 1] after the offset, which the GLES spec requires and which Direct3D (Windows' ANGLE) and software GL were
+ * seen or are specified to do; on other back ends (ANGLE's Metal on Apple silicon stores depth as 32-bit float; native
+ * Android drivers) it was not checked, and a driver that did not clamp would leave open water a flat fog colour
+ * (review 12). There the dome keeps its old way: first, with the depth test off. Tests set it with setLateDome.
+ */
+let lateDome: boolean | null = null;
+export function setLateDome(on: boolean | null): void {
+  lateDome = on;
+}
+function useLateDome(): boolean {
+  if (lateDome !== null) return lateDome;
+  lateDome = false;
+  try {
+    if (typeof document === 'undefined') return lateDome;
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return lateDome;
+    let name = String(gl.getParameter(gl.RENDERER));
+    if (/^webkit webgl$|^mozilla$/i.test(name)) {
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      if (info) name = String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+    }
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    lateDome = /direct3d|d3d1[01]|swiftshader|llvmpipe|softpipe/i.test(name) && !/metal|apple/i.test(name);
+  } catch {
+    lateDome = false;
+  }
+  return lateDome;
+}
+
+/** The dome's place in the solid things' draw order: last (see depthDome). */
+export const DOME_ORDER = 1000;
+/** Its polygon offset in depth units: well past the far end of the depth range for 16- and 24-bit and float buffers. */
+export const DOME_OFFSET = 1e7;
+
+/**
  * The water around the camera: brighter toward the surface, darker below, the
  * fog colour at the horizon so distant scenery fades into it seamlessly.
+ *
+ * Drawn last among the solid things with the depth test on, pushed to the far end of the depth range by a polygon
+ * offset (depth values are clamped to [0, 1] after the offset), so it is shaded only where nothing solid was drawn
+ * (after the third weekend, docs/performance.md). Drawn first with the depth test off, as it was, it shaded every pixel
+ * it covered and the scenery then drew over most of them: 1-3 ms a frame on the Low preset under software GL. The
+ * picture is the same: it writes no depth either way, every solid material writes depth, the see-through ones (the
+ * surface, nets, shafts, particles) are drawn after it as before, and the sphere is still clipped at the far plane
+ * where it was (Low and Medium pull the far plane in to where the fog is opaque, often inside the sphere: there the
+ * clear colour shows, as before; moving the sphere to the far plane in the vertex shader instead would lose that).
  */
 function depthDome(fog: THREE.FogExp2, down: number): THREE.Mesh {
+  const late = useLateDome();
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
-    depthTest: false,
     depthWrite: false,
+    // Late: pushed back to the far end of the depth range (clamped there), so with the depth test on it draws only where
+    // nothing solid was drawn; its own place still clips it at the far plane as before. Otherwise as it always was.
+    ...(late ? { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: DOME_OFFSET } : { depthTest: false }),
     uniforms: { uFog: { value: fog.color }, uDown: { value: down }, uUp: { value: 1.35 } },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -124,7 +172,8 @@ function depthDome(fog: THREE.FogExp2, down: number): THREE.Mesh {
       }`,
   });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(60, 24, 16), mat);
-  dome.renderOrder = -100;
+  // After every other solid thing (they all write depth), before the see-through ones (a separate, later list).
+  dome.renderOrder = late ? DOME_ORDER : -100;
   dome.frustumCulled = false;
   dome.name = 'depthDome';
   return dome;

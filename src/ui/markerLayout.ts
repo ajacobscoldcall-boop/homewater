@@ -170,9 +170,14 @@ export function layoutMarkers<T extends Placed>(ms: T[], keepOut: readonly Box[]
         const b = bounds(rs);
         const step = sideEdge ? b.b - b.t + G.gap : b.r - b.l + G.gap;
         const [x0, y0] = [m.x, m.y];
-        for (const k of [1, -1, 2, -2, 3, -3]) {
-          const x = sideEdge ? x0 : x0 + (k * step) / vw;
-          const y = sideEdge ? y0 + (k * step) / vh : y0;
+        // Along its edge first; where that is full (the top edge between the Field guide's box and the objective's:
+        // AI Wild playtest 3, "thick food" written over "seal passing"), inward from the edge.
+        const inward = sideEdge ? b.r - b.l + G.gap : b.b - b.t + G.gap;
+        const inX = sideEdge ? (m.x < 0.5 ? 1 : -1) : 0;
+        const inY = sideEdge ? 0 : m.y < 0.5 ? 1 : -1;
+        const trials: [number, number][] = [1, -1, 2, -2, 3, -3].map((k) => (sideEdge ? [x0, y0 + (k * step) / vh] : [x0 + (k * step) / vw, y0]));
+        for (const k of [1, 2]) trials.push([x0 + (inX * k * inward) / vw, y0 + (inY * k * inward) / vh]);
+        for (const [x, y] of trials) {
           const trial = markerRects({ ...m, x, y }, vw, vh);
           if (inScreen(trial) && !clashes(trial) && !anyHit(trial, boxes, pad)) {
             m.x = x;
@@ -246,9 +251,10 @@ const asBox = (b: EdgeBox): Box => ({ x0: b.left, y0: b.top, x1: b.right, y1: b.
  * which the two moves had just cleared). The boxes are passed in already measured (screens/play.ts measures them a few
  * times a second, as on touch). Pure.
  */
-export function layoutOffTouch<T extends Placed>(ms: T[], guide: EdgeBox | null, captions: EdgeBox | null, vw: number, vh: number, prev?: ReadonlyMap<string, { x: number; y: number }>, objective: EdgeBox | null = null): T[] {
-  // The objective's box at the top too (AI Wild playtest 2: a seal's label was drawn across its words).
-  const boxes = [guide, captions, objective].filter((b): b is EdgeBox => !!b).map(asBox);
+export function layoutOffTouch<T extends Placed>(ms: T[], guide: EdgeBox | null, captions: EdgeBox | null, vw: number, vh: number, prev?: ReadonlyMap<string, { x: number; y: number }>, objective: EdgeBox | null = null, others: readonly (EdgeBox | null)[] = []): T[] {
+  // The objective's box at the top too (AI Wild playtest 2: a seal's label was drawn across its words), and others
+  // (AI Wild playtest 3: the H panel's rows, under a lure's edge label).
+  const boxes = [guide, captions, objective, ...others].filter((b): b is EdgeBox => !!b).map(asBox);
   return layoutMarkers(clearOfCaptions(clearOfGuide(ms, guide), captions), boxes, vw, vh, prev);
 }
 

@@ -14,7 +14,7 @@
  *
  * Scent specks are 'scent' entities: value is how strong they look.
  */
-import { imprintLevel, imprintOf, worldClarity } from '../imprint';
+import { scentLevel, worldClarity } from '../imprint';
 import { v3 } from '../vec';
 import type { World } from '../world';
 
@@ -67,7 +67,10 @@ export function stepReturnScent(w: World, lay: ScentLayout, s: ScentState, dt: n
 
   if (fish.x > lay.coast - 22) {
     // A stray adult was born in another river: this one's smell is new to it (imprint.strayAdult).
-    const level = w.strayAdult ? 'stray' : imprintLevel(p, imprintOf(p, w.progress));
+    // Said from the scent's clarity (imprint and the inherited homing trait together), the same measure the specks and
+    // the wrong rivers' lines use, so "clearly" and "a fish with a faint sense of home" are never both said of one fish
+    // (AI first-timer, round three).
+    const level = w.strayAdult ? 'stray' : scentLevel(p, c);
     w.emitOnce('caption', `return.scent.${level}`);
   }
 

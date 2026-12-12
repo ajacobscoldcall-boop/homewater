@@ -24,7 +24,7 @@ import type { Entity, Intent, Vec3 } from '../types';
 import { clamp, distXZ, v3 } from '../vec';
 import { heatStress, stepWater } from './returnWater';
 import type { World } from '../world';
-import { afterSwim, fallsCurrent, fallsFloor, FACE, inFallsZone, LIP_END, initFalls, isLipBear, lipBearHolds, lipBearWarnScale, stepPlayerLeap, type FallsState } from './falls';
+import { afterSwim, fallsCurrent, fallsFloor, FACE, inFallsZone, LIP_END, initFalls, isLipBear, leapPower, lipBearHolds, lipBearWarnScale, stepPlayerLeap, type FallsState } from './falls';
 import type { Box, StageDef } from './index';
 import { stepReturnScent, type ScentLayout } from './returnScent';
 import { bearAim, bearStrike, spawnMigrants, stepMigrants } from './migrants';
@@ -327,6 +327,18 @@ function stepBear(w: World, bear: Entity, dt: number): void {
       const tz = Math.max(lo, Math.min(hi, fish.z + w.body.vel.z * warn));
       // Among other migrants, the bear may go for one of them instead (migrants.ts).
       bear.home = bearAim(w, bear, v3(tx, 0, tz), p.get('return.bearReachDepth'), branchSide, FORK);
+      // Long enough to get out of reach (AI Wild playtest 3: at the bank the swipe came before a person could turn and
+      // swim clear): at least a reaction and the quickest way out of this swipe, up to return.bearWarningMax.
+      // Reckoned from where the fish will be once a person has reacted and its way has run off (it may be swimming
+      // straight on into the swipe, which lands where it is going).
+      const { reach, radius } = bearReachOf(w);
+      const react = p.get('return.bearReact');
+      const coast = Math.hypot(w.body.vel.x, w.body.vel.z) > 1 ? 1 / p.get('swim.drag') : 0;
+      const then = v3(fish.x + w.body.vel.x * (react + coast), fish.y, fish.z + w.body.vel.z * (react + coast));
+      if (Math.min(distXZ(bear.home, fish), distXZ(bear.home, then)) < radius && depthOf(w) < reach) {
+        const out = escapeFrom(w, bear.home, branchSide, then);
+        if (out) bear.timer = Math.max(bear.timer, Math.min(p.get('return.bearWarningMax') * lipBearWarnScale(w, bear), react + coast + out.time));
+      }
       w.emit('warning', 'bear');
       w.emitOnce('caption', 'return.bear');
       if (isLipBear(bear) && s.falls && !s.falls.passed) w.emitOnce('caption', 'return.lipBear');
@@ -343,6 +355,8 @@ function stepBear(w: World, bear: Entity, dt: number): void {
   } else if (bear.state === 'strike' && bear.timer <= 0) {
     bear.state = 'rest';
     bear.timer = w.p.get('return.bearRest');
+    // The lip bear has swiped and missed: the moment to leap (AI Wild playtest 3: nothing said when it was safe to go).
+    if (isLipBear(bear) && s.falls && !s.falls.passed && w.status === 'playing' && leapPower(w) !== null) w.emit('caption', 'return.lipBearSwiped');
   } else if (bear.state === 'rest' && bear.timer <= 0) {
     bear.state = 'idle';
   }
@@ -536,7 +550,9 @@ export const returnStage: StageDef = {
     // or less each, so they shimmer out of step); a place whose glow has gone is lit again (AI first-timer fixes: the
     // old glows, at random 2-16 u ahead for 1.4 s, vanished within a second of swimming).
     s.trackTimer -= dt;
-    if (fish.x < COAST - 2 && s.trackTimer <= 0) {
+    // Not once the fish has been up the home river: the track only leads to the coast, and back out at sea its pull
+    // and "the pull has faded" sent the fish off again beside the home river's mark (AI first-timer, round three).
+    if (fish.x < COAST - 2 && s.trackTimer <= 0 && !((s.upstream ?? 0) > 0)) {
       s.trackTimer = p.get('return.trackTick');
       const { off, sense } = trackSense(w);
       if (sense > 0) {
@@ -570,7 +586,12 @@ export const returnStage: StageDef = {
     }
 
     // Overshooting along the coast, and wrong rivers.
-    if (fish.x > COAST - 15 && fish.x < COAST && Math.abs(fish.z - s.homeMouth) > 13) w.emitOnce('caption', 'return.overshoot');
+    // Once the fish has been up the home river, "this doesn't feel like the right mouth" would contradict "This is the
+    // river" (AI first-timer, round three): back out at the coast it is told the home river is behind it.
+    const outAlongCoast = fish.x > COAST - 15 && fish.x < COAST && Math.abs(fish.z - s.homeMouth) > 13;
+    // (The line's memory is made only once it has been said, so a fish that never leaves home water keeps its scratch.)
+    if ((s.upstream ?? 0) > 0 && (outAlongCoast || (s as { said?: Record<string, unknown> }).said?.['return.leftHome'])) say(w, 'return.leftHome', outAlongCoast, p.get('return.sayAgainGap'));
+    else if (outAlongCoast) w.emitOnce('caption', 'return.overshoot');
     const inRiver = fish.x > COAST + 2 && fish.x < L;
     const inWrongRiver = inRiver && Math.abs(fish.z - s.homeMouth) > RIVER_HALF + 1;
     // Every wrong river says so as the fish enters it, not only the first one (a second dead end was silent).
@@ -656,7 +677,7 @@ export interface TrackView {
 export function trackView(w: World): TrackView | null {
   if (w.stageId !== 'return' || w.challenge || !w.stage || st(w).homeMouth === undefined) return null;
   const fish = w.body.pos;
-  if (fish.x >= COAST - 2) return null;
+  if (fish.x >= COAST - 2 || (st(w).upstream ?? 0) > 0) return null;
   const { off, sense } = trackSense(w);
   const px = Math.min(COAST - 1, fish.x + w.p.get('return.trackPullAhead'));
   const y = Math.max(-6, Math.min(-1, fish.y));
@@ -695,6 +716,20 @@ export function hookView(w: World): HookView | null {
  * enough below its reach, preferring the pool downstream. Pure; the same reach rule as the strike (stepBear).
  */
 export function bearEscape(w: World): Vec3 | null {
+  return bearEscapeView(w)?.at ?? null;
+}
+
+/** Out of a warning bear's reach, and how to get there: swimming (turn and go) or letting the current carry the fish back. */
+export interface BearEscape {
+  at: Vec3;
+  /** Seconds to get there, as escapeFrom reckons it (a turn, then a swim; or the drift). */
+  time: number;
+  /** The way is to let go and drift back with the current (no turn), not to swim. */
+  drift: boolean;
+}
+
+/** bearEscape's spot and how to reach it (null when no river bear warns at a fish in reach). Pure. */
+export function bearEscapeView(w: World): BearEscape | null {
   if (w.stageId !== 'return' || w.challenge || !w.stage || w.status !== 'playing') return null;
   const s = st(w);
   if (s.homeMouth === undefined) return null;
@@ -702,16 +737,47 @@ export function bearEscape(w: World): Vec3 | null {
   const fish = w.body.pos;
   const L = p.get('return.length');
   if (fish.x < COAST || fish.x > L) return null;
+  const { reach, radius } = bearReachOf(w);
+  const margin = p.get('return.escapeMargin');
+  // In reach now, or soon: a fish swimming on toward where the swipe will land (the bear aims where it is going).
+  const soon = v3(fish.x + w.body.vel.x * ESCAPE_LOOK, 0, fish.z + w.body.vel.z * ESCAPE_LOOK);
+  const bear = w.live('bear').find((b) => b.state === 'warn' && b.home && b.pos.x < L && Math.min(distXZ(b.home, fish), distXZ(b.home, soon)) < radius + margin && depthOf(w) < reach + margin);
+  if (!bear?.home) return null;
+  return escapeFrom(w, bear.home, bear.pos.x > FORK ? Math.sign(bear.pos.z - s.homeMouth) : 0);
+}
+
+/** Seconds ahead along its way a fish counts as heading into a swipe (bearEscapeView). */
+const ESCAPE_LOOK = 1;
+
+/** A river bear's reach below the surface and its swipe's radius, for this fish. */
+function bearReachOf(w: World): { reach: number; radius: number } {
+  const p = w.p;
   const reach = p.get('return.bearReachDepth') + p.get('return.bearDepthBodyBonus') * Math.max(0, w.fish.z.bodyDepth) + yearEffects(p, w.fish, w.conditions).bearReach;
   const radius = p.get('return.bearStrikeRadius') * (0.75 + 0.35 * (w.progress.adultSize ?? 1));
+  return { reach, radius };
+}
+
+/**
+ * The quickest spot out of a swipe aimed at `aim` (AI Wild playtest 3: the mark was the nearest such spot, often
+ * behind the fish, and a half turn takes over a second, so reaching it meant turning while the bear struck): each
+ * spot in the river clear of the swipe's radius (or deep enough below its reach) is timed as a turn toward it
+ * (`swim.turnRate`) and a swim (`return.escapeSpeed`), or, when it lies downstream behind the fish, as letting the
+ * current carry the fish back to it; the quickest wins, the pool below a little preferred. Pure.
+ */
+export function escapeFrom(w: World, aim: Vec3, branch: number, from: Vec3 = w.body.pos): BearEscape | null {
+  const s = st(w);
+  const p = w.p;
+  const fish = from;
+  const L = p.get('return.length');
+  const { reach, radius } = bearReachOf(w);
   const margin = p.get('return.escapeMargin');
-  const bear = w.live('bear').find((b) => b.state === 'warn' && b.home && b.pos.x < L && distXZ(b.home, fish) < radius + margin && depthOf(w) < reach + margin);
-  if (!bear?.home) return null;
-  const aim = bear.home;
-  const branch = bear.pos.x > FORK ? Math.sign(bear.pos.z - s.homeMouth) : 0;
-  let best: Vec3 | null = null;
+  const speed = p.get('return.escapeSpeed');
+  const turn = p.get('swim.turnRate');
+  const c = w.arena.current(fish);
+  const drift = Math.max(p.get('return.escapeDriftMin'), -c.x);
+  let best: BearEscape | null = null;
   let bestScore = Infinity;
-  for (let ring = 1; ring <= 4; ring++) {
+  for (let ring = 1; ring <= 5; ring++) {
     const r = ring * 1.6;
     for (let k = 0; k < 16; k++) {
       const a = (k / 16) * Math.PI * 2;
@@ -725,15 +791,20 @@ export function bearEscape(w: World): Vec3 | null {
       const clear = distXZ(aim, v3(x, 0, z)) > radius + margin;
       const deep = water - 0.6 > reach + margin;
       if (!clear && !deep) continue;
-      // Nearest first, and down into the pool below rather than on up the riffle the bear is fishing.
-      const score = r + p.get('return.escapeUpstreamCost') * Math.max(0, x - fish.x);
+      const off = Math.abs(Math.atan2(Math.sin(a - w.body.yaw), Math.cos(a - w.body.yaw)));
+      const swim = off / turn + r / speed;
+      // Behind and downstream, nearly in line: let go and the current takes the fish there with no turn.
+      const back = fish.x - x;
+      // (Not while it is still swimming on upstream: let go, it would coast on toward the swipe first.)
+      const carried = back > 0 && Math.abs(z - fish.z) < back * 0.5 && Math.cos(w.body.yaw) > 0 && w.body.vel.x < p.get('return.escapeDriftMin') ? back / drift : Infinity;
+      const time = Math.min(swim, carried);
+      const score = time + (p.get('return.escapeUpstreamCost') * Math.max(0, x - fish.x)) / speed;
       if (score < bestScore) {
         bestScore = score;
         const y = deep && !clear ? floor + 0.7 : clamp(fish.y, floor + 0.7, w.arena.surfaceY - 0.6);
-        best = v3(x, y, z);
+        best = { at: v3(x, y, z), time, drift: carried < swim };
       }
     }
-    if (best) break;
   }
   return best;
 }

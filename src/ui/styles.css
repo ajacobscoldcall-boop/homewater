@@ -164,7 +164,7 @@ input[type='text'] { font: 500 18px var(--f-body); color: var(--fg); background:
 .threat .pie { display: none; }
 /* An edge arrow's label keeps on screen: it starts at the arrow on the left edge and ends at it on the right, and a long
    one wraps (AI Wild playtest 2: "…burst on lunge · on your left" ran off the left of the screen). */
-.threat.off > span { max-width: 24ch; text-align: center; }
+.threat.off > span { width: max-content; max-width: 24ch; text-align: center; }
 .threat.off.at-left { transform: translate(-19px, -50%); justify-items: start; }
 .threat.off.at-left > span { text-align: left; }
 .threat.off.at-right { transform: translate(calc(-100% + 19px), -50%); justify-items: end; }

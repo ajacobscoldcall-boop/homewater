@@ -172,6 +172,16 @@ export function scentClarity(p: Params, imprint: number, z: Pick<TraitValues, 'h
 /** The world's current scent clarity. */
 export const worldClarity = (w: World): number => scentClarity(w.p, imprintOf(w.p, w.progress), w.fish.z);
 
+/**
+ * How clear the home scent is, in the coast's words: clear at `imprint.clearAt` or above, faint below
+ * `imprint.confusedBelow` (where a wrong river's smell reads as home), fair between.
+ */
+export function scentLevel(p: Params, clarity: number): 'strong' | 'fair' | 'weak' {
+  if (clarity >= p.get('imprint.clearAt')) return 'strong';
+  if (clarity < p.get('imprint.confusedBelow')) return 'weak';
+  return 'fair';
+}
+
 /** Imprint level words for the HUD and captions. */
 export function imprintLevel(p: Params, imprint: number): 'strong' | 'fair' | 'weak' {
   if (imprint >= p.get('imprint.strongAt')) return 'strong';

@@ -50,6 +50,13 @@ export interface GuideSnapshot {
   fryTod?: TimeOfDay | null;
   /** Spring: seconds left to swim out of the weeds after "Staying another year?" (0 when not choosing). */
   fryStaying?: number;
+  /** The fry is warm (near the surface or over the shallows), where its summer's growth burns away (fry.ts warmWater). */
+  fryWarm?: boolean;
+  /**
+   * A sibling taking over in this life: an earlier fish of the same life has already had the lake's controls lessons
+   * (AI first-timer, round three: each fry sibling began again at "Swim and steer").
+   */
+  onboarded?: boolean;
   smoltSection: SmoltSection | null;
   /** School-mates within a few body lengths (smolt run). */
   schoolNear: number;
@@ -139,6 +146,11 @@ const pct = (v: number) => `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`;
  * stage's goal were done). Past a good summer it says so, and that more is still to be had.
  */
 const grownLine = (g: number) => (g < 1 ? `grown ${pct(g)} of a good summer` : g < 1.25 ? "a good summer's growth" : "more than a good summer's growth");
+/**
+ * The growth line, and while the fry is in warm water why it is going down (AI first-timer, round three: "grown 72%"
+ * fell to 68% over a night near the surface with nothing said, and read as progress lost for doing what was asked).
+ */
+const growthLine = (s: GuideSnapshot) => (s.fryWarm ? `${grownLine(s.fryGrowth)} · warm water here burns it: the cold deep costs less` : grownLine(s.fryGrowth));
 const never = () => false;
 const EAT_GOAL = 5;
 const SCHOOL_GOAL = 3;
@@ -158,7 +170,9 @@ const PRACTICE_NEAR = 14;
  * Fresh look 2: an onboarding step nobody did (a burst never pressed) held the guide on it for the whole lake summer,
  * so the lake's own steps never showed. Once the summer's days begin, the controls lessons are passed over.
  */
-const onboardingOver = (s: GuideSnapshot, c: GuideCounts) => n(c, 'fry.summer') > 0 || s.fryPhase === 'winter' || s.fryPhase === 'decide' || s.fryPhase === 'second';
+/** The fry's weed-edge lesson is over: the summer (or a later phase) has begun. */
+const pastLesson = (s: GuideSnapshot) => s.fryPhase === 'summer' || s.fryPhase === 'winter' || s.fryPhase === 'decide' || s.fryPhase === 'second';
+const onboardingOver = (s: GuideSnapshot, c: GuideCounts) => !!s.onboarded || n(c, 'fry.summer') > 0 || s.fryPhase === 'winter' || s.fryPhase === 'decide' || s.fryPhase === 'second';
 /**
  * Fresh look 2: in the gravel nothing on screen says which way is upstream but the drifting flecks, so the steps
  * that ask the alevin to face the flow say whether it does.
@@ -259,14 +273,17 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
         {
           text: 'Keep cover close. If rings spread through the water, dart into the weeds.',
           done: (_s, c) => n(c, 'fry.safeWeeds') > 0,
-          skipIf: (s) => s.fryPhase === 'winter' || s.fryPhase === 'decide' || s.fryPhase === 'second',
-          covers: ['fry.lesson', 'fry.trout'],
+          // The weed-edge lesson's step: passed over once the lesson is over (review 12: a fry that was far out while the
+          // lesson ran never met its char, fry.lessonNear, and this step then stayed up all summer, so "Live the lake
+          // days" never showed).
+          skipIf: pastLesson,
+          covers: ['fry.lesson', 'fry.trout', 'fry.lessonRings'],
         },
         {
-          text: 'Live the lake days. By day, go deep {key:dive} into dark, cold open water; if a Dolly Varden chases there, swim on away into the dark. At dusk and dawn, rise {key:rise} to the gold swarms to feed. A bird on the surface means dive, out over deep water.',
+          text: 'Live the lake days. By day, go deep {key:dive} into dark, cold open water; if a Dolly Varden chases there, swim on away into the dark. At dusk and dawn, rise {key:rise} to the gold swarms to feed. A bird on the surface: swim out over deep water, then dive.',
           done: (s) => s.fryPhase === 'winter' || s.fryPhase === 'decide' || s.fryPhase === 'second',
-          progress: (s) => (s.fryTod ? `${s.fryTod}, ${grownLine(s.fryGrowth)}` : grownLine(s.fryGrowth)),
-          covers: ['fry.day', 'fry.dayAgain', 'fry.dusk', 'fry.dawn', 'fry.night', 'fry.merganser', 'fry.second', 'fry.charDeep', 'fry.charLost', 'fry.controls', 'fry.trout', 'fry.cue.shallow'],
+          progress: (s) => (s.fryTod ? `${s.fryTod}, ${growthLine(s)}` : growthLine(s)),
+          covers: ['fry.day', 'fry.dayAgain', 'fry.dusk', 'fry.dawn', 'fry.night', 'fry.merganser', 'fry.charDeep', 'fry.charLost', 'fry.controls', 'fry.trout', 'fry.cue.shallow', 'fry.warm'],
           keys: ['dive', 'rise'],
           point: 'food',
         },
@@ -278,10 +295,20 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
         },
         {
           text: 'Spring: your choice. To leave, follow the drifting specks to the outlet. To spend a second year here, go back into the weeds and wait there. Do neither, and the current takes you out.',
-          done: never,
+          // Over once a second summer begins (AI first-timer, round three: "Spring: your choice" stayed up all summer).
+          done: (s) => s.fryPhase === 'second',
           // The moment after "Staying another year?" (AI Wild playtest 2): said on the step, which covers its lines.
           progress: (s) => ((s.fryStaying ?? 0) > 0 ? `staying another year: swim out of the weeds in ${Math.ceil(s.fryStaying!)} s to leave instead` : grownLine(s.fryGrowth)),
           covers: ['fry.decide', 'fry.stayChoosing', 'fry.stayUndone'],
+        },
+        {
+          // A second summer is lived like the first (its own step, so the box says what to do now).
+          text: 'A second summer, bigger now. As before: deep {key:dive} by day, up {key:rise} to the gold swarms at dusk and dawn. A bird on the surface: swim out over deep water, then dive.',
+          done: never,
+          progress: (s) => (s.fryTod ? `${s.fryTod}, ${growthLine(s)}` : growthLine(s)),
+          covers: ['fry.second', 'fry.secondSummer', 'fry.controls', 'fry.day', 'fry.dayAgain', 'fry.dusk', 'fry.dawn', 'fry.night', 'fry.merganser', 'fry.charDeep', 'fry.charLost', 'fry.cue.shallow', 'fry.warm'],
+          keys: ['dive', 'rise'],
+          point: 'food',
         },
       ];
     case 'smolt':
@@ -332,12 +359,15 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
         {
           text: 'Feed: swim through the swarm of food.',
           done: (_s, c) => n(c, 'eat') >= EAT_GOAL,
-          skipIf: (_s, c) => n(c, 'warning.seal') + n(c, 'warning.orca') > 0,
+          // Passed over once the first season is over too (AI first-timer, round three: "0 / 5 eaten" stayed up through
+          // a whole year at sea, then the guide jumped to its last step).
+          skipIf: (_s, c) => n(c, 'warning.seal') + n(c, 'warning.orca') + n(c, 'ocean.shelf') > 0,
           progress: (_s, c) => `${Math.min(EAT_GOAL, n(c, 'eat'))} / ${EAT_GOAL} eaten`,
         },
         {
           text: 'Each season has a rich patch of food and a thin one. Hunters come where the food is thickest: feed there to grow, or keep to the thin patch and stay safer.',
-          done: (_s, c) => n(c, 'ocean.shelf') > 0,
+          // Up through the first autumn as well, so a first season without food still shows it.
+          done: (_s, c) => n(c, 'ocean.winter', 'ocean.spring', 'ocean.turnHome') > 0,
           covers: ['ocean.huntZone'],
         },
         {
@@ -368,7 +398,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           text: 'At the coast, choose the river mouth with the scent of home. If one seems wrong, turn back.',
           done: (_s, c) => n(c, 'return.rightRiver') > 0,
           skipIf: (s) => pastCoast(s, HOME_RIVER_PAST_COAST),
-          covers: ['return.pastNets', 'return.wrongRiver'],
+          covers: ['return.pastNets', 'return.wrongRiver', 'return.leftHome'],
         },
         {
           // A practice leap before the falls (optional: past the ledge, the step goes by). Shown only near the ledge,
@@ -619,6 +649,8 @@ export function guideSnapshot(w: World): GuideSnapshot {
     fryPhase: ((v) => (v ? (v.phase === 'skip' ? v.next : v.phase) : null))(fryView(w)),
     fryStaying: fryView(w)?.staying ?? 0,
     fryTod: fryView(w)?.tod ?? null,
+    fryWarm: !!fryView(w)?.warm && fryView(w)?.tod !== null && fryView(w)?.tod !== undefined,
+    onboarded: onboardedBefore(w),
     smoltSection: w.stageId === 'smolt' ? smoltSection(w) : null,
     schoolNear: w.stageId === 'smolt' ? w.live('smolt').filter((s) => dist(s.pos, body.pos) < 6).length : 0,
     salt: ((v) => (v ? { ready: v.ready, done: v.readyDone, over: v.over } : null))(smoltView(w)),
@@ -631,6 +663,20 @@ export function guideSnapshot(w: World): GuideSnapshot {
     spawn: sp ? { dig: sp.dig, spawned: sp.spawned, hiding: sp.owners.includes(0), nearFemale: !!female && dist(female.pos, body.pos) < near, burial: sp.burial, passReady: seasonPassReady(w) } : null,
     flags: guideFlags(w),
   };
+}
+
+/** The first fish of each life (World) to have the lake's controls lessons; a sibling after it skips them. */
+const FRY_LEARNER = new WeakMap<World, string>();
+
+/** True for a sibling whose life has already had the lake's controls lessons (with an earlier fish). */
+export function onboardedBefore(w: World): boolean {
+  const first = FRY_LEARNER.get(w);
+  return first !== undefined && first !== w.fish.id;
+}
+
+/** Note that this fish is having the lake's controls lessons (the first of its life to). */
+export function noteFryLessons(w: World): void {
+  if (w.stageId === 'fry' && !FRY_LEARNER.has(w)) FRY_LEARNER.set(w, w.fish.id);
 }
 
 /** Which optional spawning features are on in this world's params. */
@@ -735,6 +781,7 @@ export class Guide {
       this.hide();
       return;
     }
+    noteFryLessons(w);
     const snap = guideSnapshot(w);
     this.state = advanceGuide(this.state, snap, dt);
     const prompt = guidePrompt(this.state, snap);

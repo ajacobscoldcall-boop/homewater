@@ -271,7 +271,7 @@ describe('the lake: where to go is on the screen', () => {
       expect(fryEscapes(w)).toEqual([]);
       w.spawn('merganser', { x: -24, y: 0, z: w.body.pos.z }, { radius: 0.6, state: 'warn', timer: 2 });
       const mark = fryEscapes(w).find((m) => m.kind === 'deep')!;
-      expect(mark.label).toBe('deep water');
+      expect(mark.label).toBe('deep water · swim out');
       expect(mark.opening).toBe(true);
       expect(mark.marker.x).toBeGreaterThan(fryView(w)!.weedEdge);
       expect(w.arena.surfaceY - w.arena.floor(mark.marker.x, mark.marker.z)).toBeGreaterThan(w.p.get('fry.mergReach') + 1);

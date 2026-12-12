@@ -21,7 +21,7 @@ import { returnLayout } from '../../src/sim/stages/return';
 import { lakeView, siteWater } from '../../src/sim/stages/returnLake';
 import { heatStress, returnWaterView, seeps } from '../../src/sim/stages/returnWater';
 import { smoltView } from '../../src/sim/stages/smolt';
-import { crowdOpening, reddSitesView, seasonPassReady, spawnState } from '../../src/sim/stages/spawn';
+import { crowdOpening, maleMateView, reddSitesView, seasonPassReady, spawnState } from '../../src/sim/stages/spawn';
 import { NO_INTENT, type Entity, type Intent, type Vec3 } from '../../src/sim/types';
 import { clamp, dist, distXZ, norm, wrapAngle } from '../../src/sim/vec';
 import type { World } from '../../src/sim/world';
@@ -1191,8 +1191,11 @@ export class Bot {
       return d > 1.2 ? this.steer(w, site.pos.x, site.pos.z) : intent({ action: true, hold: true });
     }
 
-    const female = w.live('female')[0];
-    if (!female) return intent();
+    const female0 = w.live('female')[0];
+    if (!female0) return intent();
+    // A large male goes to the female he is with (after losing one to another male, a new one: largeMale.ts mateLost).
+    const mate = st.role === 'largeMale' ? maleMateView(w) : null;
+    const female = mate ? { pos: mate.pos } : female0;
     if (st.role === 'largeMale') {
       const rival = w.live('rival').find((r) => r.state === 'approach' && this.notice(w, r));
       if (rival) {

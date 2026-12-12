@@ -7,7 +7,11 @@
  * Software GL (SwiftShader) at 1280×720, like scripts/perf.mjs.
  *
  *   PW_PORT=4230 node scripts/perf-layers.mjs [--dir=dist] [--quality=low] [--stage=ocean] [--top=20]
- *     [--setup=<js run in the page before measuring, with w = the world>] [--repeat=5] [--only=gull]
+ *     [--setup=<js run in the page before measuring, with w = the world>] [--repeat=5] [--only=gull] [--seed=N]
+ * --via=complete reaches the stage as scripts/perf.mjs does (Play, then completeStage through the stages before it)
+ *   instead of a playtest jump, so the frame matches a perf.mjs run with the same --seed.
+ * --deep also times each part of the scenery group (env-*) on its own.
+ * --seed=N seeds Math.random before the lineage is founded (as perf.mjs --seed), so two builds measure one lineage.
  *
  * Prints the parts by how much hiding them saves, largest first.
  */
@@ -28,6 +32,10 @@ const setup = opt('setup', '');
 const repeat = Number(opt('repeat', 1));
 // --only=<substring>: measure only parts whose label contains it (e.g. gull).
 const onlyPart = opt('only', '');
+const seedArg = Number(opt('seed', NaN));
+const via = opt('via', 'jump');
+// --deep: also time each part of the scenery group (env-*) on its own.
+const deep = args.includes('--deep');
 
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(port), '--strictPort', '--outDir', dir], { stdio: 'pipe' });
 for (let i = 0; i < 100; i++) {
@@ -50,15 +58,35 @@ try {
   await page.goto(`http://localhost:${port}/?quality=${quality}`);
   await page.click('#btn-new');
   await page.click('[data-preset="quick"]');
-  await page.click('#btn-setup-next');
-  await page.click('#btn-accept-name');
+  if (Number.isFinite(seedArg)) {
+    // --seed: Math.random seeded afresh in the same task as each click that draws a seed (the lineage's, then the
+    // life's), so no frame's particles draw from it in between and every build founds the same lineage and life.
+    const seeded = (sel, s0) =>
+      page.evaluate(([sel, s0]) => {
+        let seed = (s0 % 2147483646) + 1;
+        Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        document.querySelector(sel).click();
+      }, [sel, s0]);
+    await page.waitForSelector('#btn-setup-next');
+    await seeded('#btn-setup-next', seedArg);
+    await page.waitForSelector('#btn-accept-name');
+    await seeded('#btn-accept-name', seedArg + 7);
+  } else {
+    await page.click('#btn-setup-next');
+    await page.click('#btn-accept-name');
+  }
   const index = STAGES.indexOf(stage);
-  if (index > 0) await page.evaluate((i) => window.__hw.app.debugJump(i), index);
+  if (via === 'complete') {
+    for (let i = 0; i < index; i++) {
+      await page.click('#btn-play');
+      await page.evaluate(() => window.__hw?.completeStage());
+    }
+  } else if (index > 0) await page.evaluate((i) => window.__hw.app.debugJump(i), index);
   await page.click('#btn-play');
   if (setup) await page.evaluate((code) => new Function('w', 'app', code)(window.__hw.app.world, window.__hw.app), setup);
   await page.evaluate(() => window.__hw.step(90));
   await page.waitForTimeout(4000); // shader compiles
-  const res = await page.evaluate(async ({ top, repeat, onlyPart }) => {
+  const res = await page.evaluate(async ({ top, repeat, onlyPart, deep }) => {
     const app = window.__hw.app;
     app.mode = 'paused'; // hold the frame: nothing moves between measurements
     const r = app.renderer;
@@ -84,7 +112,7 @@ try {
       o.children.forEach((c, i) => {
         if (!c.visible) return;
         parts.push({ obj: c, label: name(c, `${path}${i}.`) });
-        if (depth < 1 && c.children.length > 1) visit(c, `${path}${i}.`, depth + 1);
+        if ((depth < 1 || (deep && /^env-/.test(c.name))) && c.children.length > 1) visit(c, `${path}${i}.`, depth + 1);
       });
     };
     visit(r.scene, '', 0);
@@ -111,7 +139,7 @@ try {
     out.sort((a, b) => b.saves - a.saves);
     // The surface and other layers that draw on their own (onBeforeRender passes) show up as scene children too.
     return { all, allCalls, parts: out.slice(0, top), stage: app.world.stageId, level: app.graphics?.describe() };
-  }, { top, repeat, onlyPart });
+  }, { top, repeat, onlyPart, deep });
   console.log(`\n${res.stage} at ${res.level}: ${res.all.toFixed(1)} ms GPU, ${res.allCalls} draw calls\n`);
   console.log('| Part hidden | saves ms | draw calls |');
   console.log('|---|---|---|');

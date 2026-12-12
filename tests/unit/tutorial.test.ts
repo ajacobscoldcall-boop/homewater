@@ -53,8 +53,9 @@ describe('guide steps', () => {
       expect(steps.length, stage).toBeGreaterThanOrEqual(3);
       // The fry stage carries the onboarding (steer, depth, burst) in front of its own steps, and its lake days.
       // The fry's lake days, the egg stage's threats and the return's falls practice need more steps; a female on the
-      // grounds has one more for "let the season pass" (spawn/seasonPass.ts).
-      expect(steps.length, stage).toBeLessThanOrEqual(stage === 'fry' || stage === 'egg' ? 8 : stage === 'return' ? 8 : stage === 'smolt' || stage === 'spawn' ? 6 : 5);
+      // grounds has one more for "let the season pass" (spawn/seasonPass.ts). The fry has a ninth, for a second summer
+      // (AI first-timer, round three: spring's choice stayed up through it).
+      expect(steps.length, stage).toBeLessThanOrEqual(stage === 'fry' ? 9 : stage === 'egg' ? 8 : stage === 'return' ? 8 : stage === 'smolt' || stage === 'spawn' ? 6 : 5);
       const last = steps.at(-1);
       expect(last?.done(snap({ stage, role }), { eat: 99 }, freshGuideState('x').obs)).toBe(false);
     }
@@ -229,11 +230,13 @@ describe('guide progression', () => {
     expect(st.index).toBe(4);
   });
 
-  it('ocean: an early hunter skips the feeding step; the patch lesson ends with the first summer', () => {
+  it('ocean: an early hunter skips the feeding step; the patch lesson lasts through the first autumn', () => {
     const s = snap({ stage: 'ocean' });
     let st = advanceGuide(countGuideEvents(start(s), [ev('eat'), ev('warning', 'seal')]), s, 0.1);
     expect(st.index).toBe(1);
     st = advanceGuide(countGuideEvents(st, [ev('caption', 'ocean.shelf')]), s, 0.1);
+    expect(st.index).toBe(1);
+    st = advanceGuide(countGuideEvents(st, [ev('caption', 'ocean.winter')]), s, 0.1);
     expect(st.index).toBe(2);
     st = advanceGuide(countGuideEvents(st, [ev('caption', 'ocean.orcaGone')]), s, 0.1);
     expect(st.index).toBe(3);

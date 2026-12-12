@@ -114,6 +114,12 @@ const lessonDelay = (w: World): number => {
   return Math.min(w.p.get('fry.lessonDelayFirst'), fed);
 };
 const lessonMax = (w: World): number => (w.lessonGrace ? w.p.get('fry.lessonMaxFirst') : dur(w, 'fry.lessonMax'));
+/**
+ * In a first (or guided) life the teaching char comes only while the fry is near the weed edge (AI first-timer, round
+ * three: a fry trying the controls had swum 30 u out into the lake when the lesson's time ran out, and the char it was
+ * meant to teach about chased it there, far from any weeds, with no line on screen). Later lives as before.
+ */
+const lessonNear = (w: World): boolean => !w.lessonGrace || w.body.pos.x < WEED_EDGE + w.p.get('fry.lessonNear');
 
 /** Add (or remove) growth and keep the progress record in step with it. */
 function addGrowth(w: World, g: number, rich = false): void {
@@ -268,6 +274,9 @@ function stepTrout(w: World, t: Entity, dt: number, speedScale: number, forceWar
       // The teaching char's line is the lesson's own (fry.lesson: dart into the weeds); fry.trout's "swim on away into
       // the dark" doesn't hold for it, which never loses a fry by distance (AI playtests, 11 Dec).
       if (!teaching && t.id !== s.lessonTroutId) w.emitOnce('caption', 'fry.trout');
+      // A first life's lesson line was said long before its char comes (after the controls are tried): its rings get a
+      // line of their own (AI first-timer, round three: the char came mid-onboarding with nothing on screen).
+      else if (teaching && w.lessonGrace) w.emit('caption', 'fry.lessonRings');
       // Deep water by day is darker, not empty.
       if (today(w)?.tod === 'day' && w.arena.surfaceY - fish.y > p.get('fry.warmDepth')) w.emitOnce('caption', 'fry.charDeep');
     }
@@ -731,7 +740,7 @@ export const fryStage: StageDef = {
 
     const speedScale = winter ? p.get('fry.winterPredatorSpeed') : 1;
     for (const t of w.live('trout')) {
-      const force = s.phase === 'lesson' && t.id === s.lessonTroutId && !s.lessonDone && s.phaseTime >= lessonDelay(w);
+      const force = s.phase === 'lesson' && t.id === s.lessonTroutId && !s.lessonDone && s.phaseTime >= lessonDelay(w) && lessonNear(w);
       stepTrout(w, t, dt, speedScale, force);
       if (w.status !== 'playing') return;
     }

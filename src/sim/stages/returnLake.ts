@@ -575,7 +575,8 @@ export function lakeView(w: World): LakeView | null {
  * Where the home water is, for the HUD (AI first-timer round 2: after "Ready: go home" a player saw no specks for
  * 100 s and the home-scent bar had no direction). Once the colours are on and the fish has been off the home plume
  * for `return.lake.pullAfter` seconds, longer for an unclear scent (× 1 + blur × `pullBlurDelay`: a poorly imprinted
- * fish searches longer, but is never left with nothing), `pull` is the nearest point of the plume at the fish's depth:
+ * fish searches longer, but is never left with nothing), `pull` is the plume `return.lake.pullLead` on toward home
+ * from its nearest point, at the fish's depth:
  * back on it, the specks lead home. Pure; draws no random numbers.
  */
 export interface LakeHomeView {
@@ -596,7 +597,9 @@ export function lakeHomeView(w: World): LakeHomeView | null {
   const fish = w.body.pos;
   const home = s.layout.sites[s.layout.home]!;
   const near = nearestOnPlume(s.layout, home, fish.x, fish.z);
-  const at = plumeAt(s.layout, home, near.t);
+  // Led along the plume toward home by return.lake.pullLead (AI Wild playtest 3: the nearest point lay right beside,
+  // above or behind a fish near the plume, and its mark flipped from one screen edge to the other as the fish turned).
+  const at = plumeAt(s.layout, home, Math.min(1, near.t + p.get('return.lake.pullLead') / Math.max(1, plumeLen(s.layout, home))));
   const blur = scentBlur(w, worldClarity(w));
   const after = p.get('return.lake.pullAfter') * (1 + blur * p.get('return.lake.pullBlurDelay'));
   const ready = s.ripe >= 1;

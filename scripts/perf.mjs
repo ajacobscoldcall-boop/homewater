@@ -20,6 +20,9 @@
  * --habitat=creek|river|beach sets the home habitat before the spawning grounds are filled (the look test is tuned on the creek).
  *
  * --dir serves another build folder (e.g. a build of an older commit, to compare).
+ * --seed=N seeds Math.random just before the new lineage is founded, so two builds found the same lineage (name,
+ *   habitat, year, run size, net lines), as perf-rounds.mjs --seeds does per round; the stages still differ wherever
+ *   the builds' simulations differ.
  *
  * Presets default to: low medium high auto. Prints a Markdown table.
  */
@@ -47,6 +50,7 @@ const oceanMarker = Number(args.find((a) => a.startsWith('--ocean='))?.split('='
 const dir = args.find((a) => a.startsWith('--dir='))?.split('=')[1] ?? 'dist';
 const lookArg = args.find((a) => a.startsWith('--look='))?.split('=')[1];
 const habitat = args.find((a) => a.startsWith('--habitat='))?.split('=')[1];
+const seedArg = Number(args.find((a) => a.startsWith('--seed='))?.split('=')[1] ?? NaN);
 const presets = args.filter((a) => !a.startsWith('--'));
 if (presets.length === 0) presets.push('low', 'medium', 'high', 'auto');
 const STAGES = ['egg', 'fry', 'smolt', 'ocean', 'return', 'spawn'];
@@ -91,8 +95,23 @@ try {
     await page.reload();
     await page.click('#btn-new');
     await page.click('[data-preset="quick"]');
-    await page.click('#btn-setup-next');
-    await page.click('#btn-accept-name');
+    if (Number.isFinite(seedArg)) {
+      // --seed: Math.random seeded afresh in the same task as each click that draws a seed (the lineage's, then the
+      // life's), so no frame's particles draw from it in between and every build founds the same lineage and life.
+      const seeded = (sel, s0) =>
+        page.evaluate(([sel, s0]) => {
+          let seed = (s0 % 2147483646) + 1;
+          Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+          document.querySelector(sel).click();
+        }, [sel, s0]);
+      await page.waitForSelector('#btn-setup-next');
+      await seeded('#btn-setup-next', seedArg);
+      await page.waitForSelector('#btn-accept-name');
+      await seeded('#btn-accept-name', seedArg + 7);
+    } else {
+      await page.click('#btn-setup-next');
+      await page.click('#btn-accept-name');
+    }
     const row = { preset, cells: {} };
     for (const stage of STAGES) {
       if (stage === 'spawn' && (Number.isFinite(runSize) || habitat)) {

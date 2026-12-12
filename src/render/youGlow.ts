@@ -80,7 +80,7 @@ export class YouGlow {
       this.sprite.visible = this.shade.visible = false;
       return;
     }
-    const steady = w.stageId === 'egg' ? (w.live('brood').some((b) => b.state !== 'smothered') ? YOU_GLOW.steady.egg : 0) : w.stageId === 'smolt' ? YOU_GLOW.steady.smolt : w.stageId === 'spawn' ? YOU_GLOW.steady.spawn : 0;
+    const steady = w.stageId === 'egg' ? (w.live('brood').some((b) => b.state !== 'smothered') ? YOU_GLOW.steady.egg : 0) : w.stageId === 'smolt' ? YOU_GLOW.steady.smolt : w.stageId === 'spawn' ? YOU_GLOW.steady.spawn : migrantsNear(w) ? YOU_GLOW.steady.migrants : 0;
     // The start pulse only where other fish of the same look are about: not at sea or on the open approach home.
     const alike = YOU_GLOW.pulseStages.includes(w.stageId) || w.live('migrant').length > 0;
     const level = alike ? YouGlow.level(w.stageTime, steady) : steady;
@@ -101,4 +101,11 @@ export class YouGlow {
     this.shadeMaterial.opacity = YOU_GLOW.ring.opacity * level;
     this.shade.visible = true;
   }
+}
+
+/** Fellow migrants about the fish on the return (YOU_GLOW.migrantNear). */
+export function migrantsNear(w: World): boolean {
+  const f = w.body.pos;
+  const r = YOU_GLOW.migrantNear;
+  return w.live('migrant').some((m) => Math.abs(m.pos.x - f.x) < r && Math.hypot(m.pos.x - f.x, m.pos.z - f.z) < r);
 }

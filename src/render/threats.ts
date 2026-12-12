@@ -11,10 +11,10 @@
 import type { World } from '../sim/world';
 import type { Entity } from '../sim/types';
 import { dist } from '../sim/vec';
-import { crowdOpening, femaleReddView, reddSitesView } from '../sim/stages/spawn';
+import { crowdOpening, femaleReddView, maleMateView, reddSitesView } from '../sim/stages/spawn';
 import { INTAKE_X0, INTAKE_X1 } from '../sim/challenges/dryRun';
 import { fryView } from '../sim/stages/fry';
-import { smoltView } from '../sim/stages/smolt';
+import { smoltBirdCover, smoltView } from '../sim/stages/smolt';
 
 /** "Running dry": the intake is marked while it warns or pumps and the fish is within this many units of its screen. */
 export const INTAKE_MARKER_RANGE = 16;
@@ -30,6 +30,9 @@ export const LURE_MARKER_RANGE = 9;
 /** The redd-site choice's marker labels, and how far above the bed they sit (a little over the gravel). */
 export const SITE_LABELS = { busy: 'best gravel · busy', quiet: 'fine gravel · quiet' } as const;
 const SITE_MARKER_LIFT = 0.8;
+/** A large male's female: her mark's words, and how far above her it sits. */
+export const MATE_LABELS = { away: 'her · get beside her', ready: 'her · ready: beside her now', beside: 'her' } as const;
+const MATE_MARKER_LIFT = 0.6;
 /** A sculpin probing this close to the fish is marked hot (egg stage units). */
 const SCULPIN_NEAR = 0.6;
 /**
@@ -63,8 +66,9 @@ export interface ActiveThreat {
 /** Seconds of warning a full clock stands for: a warning longer than this shows full until it is this close. */
 export const WARN_CLOCK_FULL = 2.5;
 /** Hunters whose warning timer counts down to their strike, by stage. */
-const CLOCK_STAGES = new Set(['fry', 'smolt', 'ocean']);
-const CLOCK_KINDS = new Set(['trout', 'merganser', 'seal', 'birdShadow', 'orca', 'shark']);
+const CLOCK_STAGES = new Set(['fry', 'smolt', 'ocean', 'return']);
+// River bears too (AI Wild playtest 3: from the bear's mark to the swipe could not be timed).
+const CLOCK_KINDS = new Set(['trout', 'merganser', 'seal', 'birdShadow', 'orca', 'shark', 'bear']);
 
 /**
  * What to do, on the marker itself, where one answer fits every warning of that kind (AI playtests, 11 Dec: the
@@ -76,6 +80,31 @@ const ACTION: Partial<Record<string, Partial<Record<string, string>>>> = {
   // AI first-timer round 2: the HOOKED ring said nothing to do.
   return: { lure: 'burst' },
 };
+
+/**
+ * What a hunter's mark says to do, where one answer depends on where the fish is (AI first-timer, round three):
+ * - a merganser over the lake's weed shelf, or a bird over the smolt run's shallow edge, where diving only noses the fish
+ *   into the bed: out to deep water first (the deep water mark), then dive;
+ * - a seal while it lunges (its pie has run out; from 24-30 u off in the estuary the lunge itself is out of sight):
+ *   now is the moment to burst;
+ * - a gull in the estuary: dive for a moment, then back up into the brackish water (AI Wild playtest 2b).
+ */
+export function actionFor(w: World, e: Entity): string | undefined {
+  if (w.stageId === 'smolt' && e.kind === 'birdShadow' && smoltView(w)?.section === 'estuary') return 'dive, then up';
+  if (w.stageId === 'smolt' && e.kind === 'seal' && e.state === 'lunge') return 'lunging: burst';
+  if (e.state === 'warn' && w.stageId === 'fry' && e.kind === 'merganser' && tooShallowToDive(w)) return 'out to deep water';
+  if (e.state === 'warn' && w.stageId === 'smolt' && e.kind === 'birdShadow' && tooShallowToDive(w)) return 'burst to deep water';
+  return ACTION[w.stageId]?.[e.kind];
+}
+
+/** The fish can't get below the bird's reach where it is: the bed is within it (and, on the smolt run, no cover overhead). */
+export function tooShallowToDive(w: World): boolean {
+  const fish = w.body.pos;
+  const surf = w.arena.surfaceY;
+  if (w.stageId === 'fry') return surf - fish.y < w.p.get('fry.mergReach') && surf - w.arena.floor(fish.x, fish.z) < w.p.get('fry.mergReach') + FRY_ESCAPE.deepMargin;
+  if (w.stageId === 'smolt') return !smoltBirdCover(w, fish) && surf - fish.y < w.p.get('smolt.birdReachDepth') && surf - w.arena.floor(fish.x, fish.z) < w.p.get('smolt.birdReachDepth') + SMOLT_ESCAPE.deepMargin;
+  return false;
+}
 
 /** The labels on markers, by entity kind. */
 export function labelFor(w: World, kind: string): string | undefined {
@@ -126,7 +155,7 @@ export function activeThreats(w: World): ActiveThreat[] {
     // A sculpin is marked at the spot it is probing; it is an attack in progress while it probes within reach of the fish.
     const sculpinHot = e.kind === 'sculpin' && (e.state === 'strike' || (e.state === 'probe' && !!e.home && Math.hypot(e.home.x - fish.x, e.home.z - fish.z) < SCULPIN_NEAR));
     // In the estuary a gull's dive is for a moment, back up into the brackish water after (AI Wild playtest 2b).
-    const act = w.stageId === 'smolt' && e.kind === 'birdShadow' && smoltView(w)?.section === 'estuary' ? 'dive, then up' : ACTION[w.stageId]?.[e.kind];
+    const act = actionFor(w, e);
     const clock = e.state === 'warn' && CLOCK_KINDS.has(e.kind) && CLOCK_STAGES.has(w.stageId) ? Math.max(0, Math.min(1, e.timer / WARN_CLOCK_FULL)) : undefined;
     out.push({ id: e.id, kind: e.kind, marker: { x: target.x, y, z: target.z }, at: { ...e.pos }, label: act ? `${label} · ${act}` : label, hot: HOT.has(e.state) || sculpinHot, ...(clock !== undefined ? { left: clock } : {}) });
   }
@@ -135,7 +164,16 @@ export function activeThreats(w: World): ActiveThreat[] {
   const female = w.live('female')[0];
   if (crowdOpen) out.push({ id: -1, kind: 'opening', marker: { ...crowdOpen.pos }, at: { ...crowdOpen.pos }, label: 'now', hot: true, opening: true });
   else if (female && w.stageId === 'spawn' && w.live('rival').some((r) => r.state === 'fight')) out.push({ id: -1, kind: 'opening', marker: { ...female.pos }, at: { ...female.pos }, label: 'now', hot: true, opening: true });
+  // A large male's female (AI Wild playtest 3: "She is ready to spawn. Get beside her, now." with nothing on screen
+  // saying which fish was her, among a crowd). While she waits for him, her ring empties as her wait runs out.
+  const mate = maleMateView(w);
+  if (mate) {
+    const at = { x: mate.pos.x, y: mate.pos.y + MATE_MARKER_LIFT, z: mate.pos.z };
+    const label = mate.near ? MATE_LABELS.beside : mate.ready ? MATE_LABELS.ready : MATE_LABELS.away;
+    out.push({ id: -11, kind: 'mate', marker: at, at, label, hot: mate.ready && !mate.near, opening: true, ...(mate.left !== undefined ? { left: mate.left } : {}) });
+  }
   out.push(...fryEscapes(w));
+  out.push(...smoltEscapes(w));
   out.push(...channelMarks(w));
   // A female's two marked redd sites, named until she begins her redd (src/sim/stages/spawn/reddChoice.ts).
   const sites = w.stageId === 'spawn' ? reddSitesView(w) : null;
@@ -182,6 +220,31 @@ export const FRY_ESCAPE = {
   deepMargin: 1.5,
   /** The weeds are marked while a Dolly Varden comes for a fry within this many units of the weed edge. */
   weedsNear: 9,
+  /** The weeds mark sits this far inside the weed edge (u), so it reads as "in there", not on a fry at the edge. */
+  weedsInto: 4,
+  /** ...and between these heights above the bed (u): among the weeds. */
+  weedsAbove: 0.6,
+  weedsTop: 2.2,
+  /** ...where the water over the weeds is at least this deep (u). */
+  weedsDepth: 1.6,
+};
+
+/** The z nearest `z` (toward the middle) where the water at x is at least `depth` deep. */
+export function swimmableZ(w: World, x: number, z: number, depth: number): number {
+  const a = w.arena;
+  for (let d = 0; d <= Math.abs(z) + 0.01; d += 0.5) {
+    const zz = z - Math.sign(z) * d;
+    if (a.surfaceY - a.floor(x, zz) >= depth) return zz;
+  }
+  return 0;
+}
+
+/** The smolt run's escape cues (smoltEscapes). */
+export const SMOLT_ESCAPE = {
+  /** Bed this much deeper than a bird's reach counts as deep water (u). */
+  deepMargin: 0.6,
+  /** The mark sits this far down the river from the fish (u), in its middle. */
+  ahead: 1.5,
 };
 
 /**
@@ -216,17 +279,47 @@ export function fryEscapes(w: World): ActiveThreat[] {
   if (merg && surf - fish.y < reach && surf - w.arena.floor(fish.x, fish.z) < reach + FRY_ESCAPE.deepMargin) {
     const spot = nearestDeep(w, reach + FRY_ESCAPE.deepMargin);
     if (spot) {
-      const at = { x: spot.x, y: surf - reach - 1, z: spot.z };
-      out.push({ id: -4, kind: 'deep', marker: at, at, label: 'deep water', hot: false, opening: true });
+      // At the fry's own depth, not down in the deep (AI first-timer, round three: a mark below said "dive", and diving on
+      // the shelf drove the fry into the slope). It shows only while the fry is over the shelf; out over the deep it
+      // goes, and the chip says dive.
+      const at = { x: spot.x, y: Math.min(surf - 0.4, fish.y), z: spot.z };
+      out.push({ id: -4, kind: 'deep', marker: at, at, label: 'deep water · swim out', hot: false, opening: true });
     }
   }
   const char = w.live('trout').some((t) => t.state === 'warn' || t.state === 'chase');
   // In the weed-edge lesson always (its char never loses a fry by distance: the weeds are the way out), else near them.
   if (char && !v.inWeeds && (v.phase === 'lesson' || fish.x < v.weedEdge + FRY_ESCAPE.weedsNear)) {
-    const at = { x: v.weedEdge - 1.5, y: fish.y, z: fish.z };
+    // Well inside the weed bed (AI first-timer, round three: 1.5 u in, the ring sat on a fry at the edge and could not
+    // say where the weeds were), down among the weeds where the fry is above them, never above the water.
+    // Across from the fry, but where the weed bed is deep enough to swim into: toward the lake's corners the shelf
+    // runs up onto the shore, and a fry fleeing along the edge was sent at dry ground (the screen player of round three
+    // died there, pinned at the weed edge).
+    const x = v.weedEdge - FRY_ESCAPE.weedsInto;
+    const z = swimmableZ(w, x, fish.z, FRY_ESCAPE.weedsDepth);
+    const bed = w.arena.floor(x, z);
+    const y = Math.max(bed + FRY_ESCAPE.weedsAbove, Math.min(fish.y, surf - 0.5, bed + FRY_ESCAPE.weedsTop));
+    const at = { x, y, z };
     out.push({ id: -5, kind: 'weeds', marker: at, at, label: 'weeds', hot: false, opening: true });
   }
   return out;
+}
+
+/**
+ * The smolt run's way out from a bird (AI first-timer, round three: over the main channel's shallow edge "dive" only
+ * pressed the smolt into the bed, and the bird took it): while a bird's shadow warns and the fish is where it can't get
+ * below the bird's reach, a "deep water" mark on the channel's deep middle, at the fish's depth (diving there is the
+ * next move, which the chip then says).
+ */
+export function smoltEscapes(w: World): ActiveThreat[] {
+  if (w.stageId !== 'smolt' || !w.live('birdShadow').some((b) => b.state === 'warn') || !tooShallowToDive(w)) return [];
+  const fish = w.body.pos;
+  // Straight across to the river's deep middle: turning across the current also takes the fish off the line the bird
+  // aimed along (it leads its target), and in mid-river a dive gets below its reach. With the probe's player (round
+  // three), a mark a little ahead just inside the deep water was worse: a small turn kept the fish on the bird's line.
+  const x = fish.x + SMOLT_ESCAPE.ahead;
+  const at = { x, y: Math.min(w.arena.surfaceY - 0.4, fish.y), z: 0 };
+  // A burst across (the probe's literal player on Wild: 48 of 72 at the edge lived swimming there, 72 of 72 bursting).
+  return [{ id: -11, kind: 'deep', marker: at, at, label: 'deep water · burst across', hot: false, opening: true }];
 }
 
 /**

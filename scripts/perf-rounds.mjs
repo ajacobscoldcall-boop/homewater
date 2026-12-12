@@ -8,7 +8,8 @@
  * Cases: base (every stage), silt (--egg=silt), ocean2/ocean4 (--ocean=2/4), lake (--lake), coast (--coast: the return by the set nets), nets (--nets: before the first gillnet line, gillnet.ts),
  * smoltmain/smoltside (--smolt=main|side: the smolt run's split, smoltChannels.ts),
  * stage:<name> (that stage alone), bigrun (--run=2.4), rain (--weather=rain on fry, return, spawn), frynight (--fry=night).
- * Every perf.mjs run founds a new random lineage, so read the medians, not single runs.
+ * Every perf.mjs run founds a new random lineage, so read the medians, not single runs; --seeds=1,2,3 instead gives
+ * round r the seed seeds[r % n] on every build (perf.mjs --seed), so each round compares the builds on one lineage.
  */
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, writeFileSync } from 'node:fs';
@@ -22,6 +23,7 @@ const builds = opt('builds', 'after:dist').split(',').map((b) => {
 const rounds = Number(opt('rounds', 3));
 const presets = opt('presets', 'low,medium').split(',');
 const log = opt('log', '');
+const seeds = opt('seeds', '').split(',').filter(Boolean);
 const CASES = {
   base: [],
   silt: ['--stages=egg', '--egg=silt'],
@@ -47,7 +49,7 @@ const line = /^(\w+) (\w+) \((\w+), (\w+)\): ([\d.]+) fps, ([\d.]+) ms\/frame GP
 for (let r = 0; r < rounds; r++) {
   for (const c of cases) {
     for (const b of builds) {
-      const run = spawnSync(process.execPath, ['scripts/perf.mjs', ...presets, `--dir=${b.dir}`, ...CASES[c]], {
+      const run = spawnSync(process.execPath, ['scripts/perf.mjs', ...presets, `--dir=${b.dir}`, ...CASES[c], ...(seeds.length ? [`--seed=${seeds[r % seeds.length]}`] : [])], {
         encoding: 'utf8',
         env: process.env,
         timeout: 20 * 60_000,

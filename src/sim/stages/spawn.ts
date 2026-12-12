@@ -44,7 +44,7 @@ import type { Intent } from '../types';
 export { roleOf, senescenceRate, type MalePhase, type SpawnRole } from './spawn/shared';
 export { bearWeight } from './spawn/bears';
 export { eggSurvival, femaleReddView, rivalFemaleInterval, type FemaleReddView } from './spawn/female';
-export { fightWinChance } from './spawn/largeMale';
+export { fightWinChance, maleMateView, type MaleMateView } from './spawn/largeMale';
 export { jackFrequencyFactor, jackSneakShare, largeMaleSneakLoss, rivalJackCount } from './spawn/jack';
 export { crowdCount, crowdCounts, crowdDensity, crowdOpening, crowdRole, crowdVigour, patchContest, CROWD_FISH, type CrowdState } from './spawn/crowd';
 export { gullReach } from './spawn/eggThieves';

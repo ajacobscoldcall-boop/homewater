@@ -11,7 +11,9 @@ export const YOU_GLOW = {
   /** The pulse at a stage's start: lasts `length` s, with a slow throb at `speed` rad/s. */
   pulse: { length: 5, speed: 4 },
   /** The steady glow among look-alikes, as a share of the peak: brood-mates (egg), the school (smolt), the crowd (spawn). */
-  steady: { egg: 0.45, smolt: 0.3, spawn: 0.3 },
+  steady: { egg: 0.45, smolt: 0.3, spawn: 0.3, migrants: 0.3 },
+  /** Fellow migrants on the return within this many units make the glow steady too (AI Wild playtest 3: below the falls the player's fish could not be told from them). */
+  migrantNear: 14,
   /**
    * Fresh look 2: in lit water (the gravel by day, the spawning grounds) the additive glow hardly shows, so a soft
    * ring circles the fish under it: a pale inner band with a dark outer edge, so one side or the other stands out

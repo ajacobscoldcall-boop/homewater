@@ -75,6 +75,9 @@ export interface SpawnState {
   stayed: number;
   near2: number;
   wait: number;
+  /** Large male: females he lost to another male and was given another (largeMale.ts mateLost), and when the one he is with arrived. */
+  retries?: number;
+  mateFrom?: number;
   /** Jack: hiding spots under the bank and who holds each (0 = the player, -1 = empty, else an entity id). */
   spots: Vec3[];
   owners: number[];

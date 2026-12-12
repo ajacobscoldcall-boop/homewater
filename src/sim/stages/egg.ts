@@ -54,6 +54,8 @@ interface AlevinState {
   /** Seconds to the flood flow's next swing, and which side it swung to last. */
   gustLeft: number;
   gustSide: number;
+  /** Seconds since the flood's flow last swung (the swing's grace, alevin.floodSwingGrace). */
+  sinceSwing?: number;
   broodTotal: number;
   broodLost: number;
   /** Brood-mates the flood and the surges took (the flood's own count, for its caption). */
@@ -173,7 +175,9 @@ function stepFlood(w: World, s: AlevinState, dt: number, held: boolean): void {
     const into = dur - s.floodLeft;
     // The flood's flow wavers. Now and then it swings suddenly to one side of its direction, then the other: watch the flecks.
     s.gustLeft -= dt;
+    s.sinceSwing = (s.sinceSwing ?? 0) + dt;
     if (s.gustLeft <= 0) {
+      s.sinceSwing = 0;
       s.gustSide = s.gustSide > 0 ? -1 : 1;
       s.targetAngle = wrapAngle(s.floodAngle + s.gustSide * p.get('alevin.floodWobble') * w.rng.range(0.4, 1));
       s.gustLeft = p.get('alevin.floodWobblePeriod') * w.rng.range(0.5, 1.5);
@@ -361,7 +365,11 @@ export const eggStage: StageDef = {
     const loose = Math.max(0, misalign - tol) / (Math.PI - tol);
     stepAlevinImprint(w, misalign <= tol, dt);
     const shelter = 0.5 + 0.5 * s.height;
-    let rate = loose > 0 && strength > 0.5 ? p.get('alevin.driftRate') * strength * loose * shelter : 0;
+    // Just after one of the flood's sudden swings, facing the old way loosens the alevin only gradually over
+    // alevin.floodSwingGrace (AI Wild playtest 3: an alevin was washed out 0.2 s after the turn cue appeared). 0: none.
+    const grace = p.get('alevin.floodSwingGrace');
+    const swingEase = s.flood === 'flood' && grace > 0 && s.sinceSwing !== undefined ? Math.min(1, s.sinceSwing / grace) : 1;
+    let rate = loose > 0 && strength > 0.5 ? p.get('alevin.driftRate') * strength * loose * shelter * swingEase : 0;
     // In the flood the top of the gravel itself is scoured: only deep down is safe, however well you face.
     if (s.flood === 'flood') {
       const safe = p.get('alevin.floodSafeHeight');

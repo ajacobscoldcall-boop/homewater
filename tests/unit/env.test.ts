@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { returnLayout } from '../../src/sim/stages/return';
 import type { Habitat } from '../../src/sim/types';
 import type { World } from '../../src/sim/world';
-import { buildEnvironment } from '../../src/render/env';
+import { buildEnvironment, DOME_OFFSET, DOME_ORDER, setLateDome } from '../../src/render/env';
 import { newWorld } from './helpers';
 
 /** Procedural places: built without a GPU, they must match the simulation's geometry. */
@@ -87,5 +87,59 @@ describe('procedural environment', () => {
     expect(buildEnvironment(fry, { detail: 0, fog: fog() }).handles.has('weed')).toBe(true);
     const spawn = newWorld({ startStage: 5 }).w;
     expect(buildEnvironment(spawn, { detail: 0, fog: fog() }).handles.has('cover')).toBe(true);
+  });
+
+  // After the third weekend (docs/performance.md): the depth dome is drawn last among the solid things, depth-tested and
+  // pushed to the far end of the depth range, so it is shaded only where nothing solid was drawn. The picture stays the
+  // same only while every solid scenery material writes depth and comes before it; the see-through ones are drawn after
+  // it in any case. Its vertices stay where they were, so the far plane clips it as before.
+  it('keeps the old dome (first, no depth test) where the GPU is not known to clamp depth (review 12)', () => {
+    setLateDome(false);
+    try {
+      const { w } = newWorld({ startStage: 2 });
+      const env = buildEnvironment(w, { detail: 1, fog: new THREE.FogExp2(0x1a4048, 0.02) });
+      const dome = env.group.getObjectByName('depthDome') as THREE.Mesh;
+      const m = dome.material as THREE.ShaderMaterial;
+      expect(m.depthTest).toBe(false);
+      expect(m.polygonOffset).toBe(false);
+      expect(dome.renderOrder).toBe(-100);
+    } finally {
+      setLateDome(null);
+    }
+  });
+
+  it('draws the depth dome last among solid things, behind everything, only where nothing solid is drawn', () => {
+    setLateDome(true);
+    for (const [stage, habitat] of [...cases, [4, 'beach'] as [number, Habitat]]) {
+      const { w } = newWorld({ startStage: stage, habitat });
+      for (const detail of [0, 2] as const) {
+        const env = buildEnvironment(w, { detail, fog: fog() });
+        const dome = env.group.getObjectByName('depthDome') as THREE.Mesh | undefined;
+        if (w.arena.kind === 'gravel') {
+          expect(dome).toBeUndefined();
+          continue;
+        }
+        expect(dome, `stage ${stage}`).toBeDefined();
+        const m = dome!.material as THREE.ShaderMaterial;
+        expect(m.depthTest).toBe(true);
+        expect(m.depthWrite).toBe(false);
+        expect(m.transparent).toBe(false);
+        expect(dome!.renderOrder).toBe(DOME_ORDER);
+        expect(m.polygonOffset).toBe(true);
+        expect(m.polygonOffsetUnits).toBe(DOME_OFFSET);
+        expect(DOME_OFFSET).toBeGreaterThanOrEqual(1e6);
+        expect(m.vertexShader).not.toContain('gl_Position.z');
+        env.group.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (o === dome || !(mesh.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine)) return;
+          for (const mat of ([] as THREE.Material[]).concat(mesh.material)) {
+            if (mat.transparent) continue;
+            expect(mat.depthWrite, `${o.name || o.type} in stage ${stage}`).toBe(true);
+            expect(o.renderOrder, `${o.name || o.type} in stage ${stage}`).toBeLessThan(DOME_ORDER);
+          }
+        });
+      }
+    }
+    setLateDome(null);
   });
 });

@@ -19,6 +19,12 @@ export const VITALS = {
    * above `hideAbove` (so they don't flicker); oxygen is amber below `low` (red below alevin.o2Low).
    */
   oxygen: { showBelow: 0.97, hideAbove: 0.995, low: 0.7 },
+  /**
+   * The alevin's hold on the gravel (1 - the sim's drift, egg.ts): shown once the current has worked it this far loose,
+   * gone again below `hideBelow`; amber from `low`, red from `critical` (AI Wild playtest 3: an alevin worked loose
+   * through the flood showed nothing until it was washed out).
+   */
+  hold: { showAbove: 0.12, hideBelow: 0.04, low: 0.3, critical: 0.6 },
   /** The falls' leap ring stays (at its last value) this long after the reading stops, e.g. while the fish is in the air (s). */
   leap: { linger: 1.5 },
   /** The water chip shows from this many °C below the heat-stress temperature, or with any heat stress or low oxygen. */

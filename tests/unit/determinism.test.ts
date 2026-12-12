@@ -121,7 +121,10 @@ const EXPECTED: Record<string, string[]> = {
   // event is over and the yolk is within alevin.tooEarlyQuiet of ready. With both params at 0 (OFF below) every case,
   // the egg included, hashes exactly as before; with them on only the egg case's third quarter moved (the fish dies
   // and its sibling restarts the nest before the fourth).
-  egg: ['382b45b3', '31cd5d90', 'b92fb571', '5f0fd2c5'],
+  // Re-recorded for the third Wild playtest (12 Dec, docs/aiplay/fixes-wild3.md): after each sudden swing of the
+  // flood's flow, facing the old way loosens the alevin only gradually over alevin.floodSwingGrace (stage scratch
+  // `sinceSwing`). The last quarter moved (the flood comes there); with WILD3_OFF it hashes as before (BEFORE_WILD3).
+  egg: ['382b45b3', '31cd5d90', 'b92fb571', '27bd670d'],
   // Earlier: fry.lessonDelay 3 -> 6 s (the teaching char comes later; coordinator, 28 Nov).
   // Re-recorded for the AI playtests' predator fixes (11 Dec): the weed-edge lesson's teaching char no longer sends the
   // fry.trout line (its "swim on away into the dark" doesn't hold for a char that never loses a fry by distance; the
@@ -148,7 +151,10 @@ const EXPECTED: Record<string, string[]> = {
   // `said`). The first two quarters are as before (the outlet); with both params at 0 it hashes exactly as before
   // (BEFORE_PREDATOR_FIX below). No other case starts in this stage, and fry.troutWarning 1.2 -> 1.6 moved no hash (the
   // fry case's scripted fry meets no char after its lesson within the run).
-  smolt: ['d5b015bc', 'a16e415d', '2ff3d3ae', '1ddaf56b'],
+  // Re-recorded for the AI first-timer's third playtest (12 Dec, docs/aiplay/fixes-firsttimer3.md): a smolt pushing into a
+  // bank that runs at a slant slides along it instead of being put back where it was each step (src/sim/bankSlide.ts,
+  // smolt.bankSlide). The scripted fish meets such a bank in the last quarter; with smolt.bankSlide 0 it hashes as before.
+  smolt: ['d5b015bc', 'a16e415d', '2ff3d3ae', '39db18bc'],
   // Pacing stream: the season's hunter shows itself once at the edge of sight before it hunts (its hunt waits for the
   // pass) and passing schools of other sockeye cross between encounters (oceanLife.ts). Both draw nothing from World.rng,
   // but they are entities (ids shift, so hunters' personalities change) and the hunt starts later. Only the ocean case
@@ -182,9 +188,12 @@ const EXPECTED: Record<string, string[]> = {
   // as before (BEFORE_WILD2).
   'spawn female': ['f299d3ac', 'eb9554ee', '9a89624b', '5764bcab'],
   'spawn female, choice and pass off': ['48c8f611', '05657f42', '4dfe09cb', '4182bdca'],
-  'spawn male': ['fd784ef5', '1ff13861', '03bb63e0', '4916c095'],
+  // Re-recorded for the third Wild playtest (12 Dec): a male whose female spawned with another male while he was away
+  // is given another female (largeMale.ts mateLost, spawn.mateRetry.*) instead of dying at once; the scripted male here
+  // and in the Wild case below loses his first in the last quarter. With WILD3_OFF both hash as before (BEFORE_WILD3).
+  'spawn male': ['fd784ef5', '1ff13861', '03bb63e0', '9104e57c'],
   'spawn jack': ['b8bb7282', 'cb68a57a', 'b83222f4', '88a7b9a6'],
-  'spawn wild': ['edbb3179', 'c02b5bc3', 'fe844a59', '51d6c967'],
+  'spawn wild': ['edbb3179', 'c02b5bc3', 'fe844a59', 'a448b01f'],
 };
 
 /**
@@ -206,6 +215,8 @@ const BEFORE_CHANNEL: Record<string, string[]> = {
  * no "get back over your redd" line, no "go down to the bed" line, and spring's stay in the weeds at once. With these
  * every case hashes as before them (BEFORE_WILD2 below; the others as EXPECTED).
  */
+/** The third Wild playtest's switches (WILD3_OFF below), needed here for OFF. */
+const WILD3_OFF_EARLY = { 'alevin.floodSwingGrace': 0, 'spawn.mateRetry.count': 0, 'return.bearWarningMax': 0 };
 const WILD2_OFF = { 'ocean.sealArc': Math.PI, 'return.lostTrackGrace': 0, 'spawn.overRadius': 1.5, 'spawn.settleRadius': 2.2, 'spawn.settleDraw': 0, 'spawn.matingLines': 0, 'spawn.tooFastAfter': 0, 'spawn.overHintAfter': 0, 'spawn.highAboveBed': 1e9, 'fry.stayStill': 1e9, 'fry.stayConfirm': 0 };
 const BEFORE_WILD2: Record<string, string[]> = {
   ocean: ['11c89b5c', '357eea40', 'e1d833a5', '7b4d6703'],
@@ -215,7 +226,19 @@ const BEFORE_WILD2: Record<string, string[]> = {
 };
 // The AI first-timer fixes' quiet spell between egg events and near-ready "Not yet" (11 Dec) are switched off here too.
 // So are the AI playtests' one-warning-at-a-time and repeated warning lines on the smolt run (smolt.warnGap, smolt.sayAgainGap).
-const OFF = { ...WILD2_OFF, 'smolt.channelChoice.enabled': 0, 'alevin.siblingShortNest.fieldGuide': 0, 'alevin.siblingShortNest.wild': 0, 'alevin.eventGap': 0, 'alevin.tooEarlyQuiet': 0, 'smolt.warnGap': 0, 'smolt.sayAgainGap': 0 };
+const OFF = { ...WILD2_OFF, ...WILD3_OFF_EARLY, 'smolt.bankSlide': 0, 'smolt.channelChoice.enabled': 0, 'alevin.siblingShortNest.fieldGuide': 0, 'alevin.siblingShortNest.wild': 0, 'alevin.eventGap': 0, 'alevin.tooEarlyQuiet': 0, 'smolt.warnGap': 0, 'smolt.sayAgainGap': 0 };
+/**
+ * The third Wild playtest's rule changes (12 Dec, docs/aiplay/fixes-wild3.md), switched off: no grace after the flood's
+ * swings, no second female for a male whose female spawned with another, and river bears' warnings not lengthened for
+ * a fish far from safety. With these every case hashes as EXPECTED did before them (BEFORE_WILD3).
+ */
+const WILD3_OFF = WILD3_OFF_EARLY;
+/** The cases the third Wild playtest's changes moved, as they hashed before them. */
+const BEFORE_WILD3: Record<string, string[]> = {
+  egg: ['382b45b3', '31cd5d90', 'b92fb571', '5f0fd2c5'],
+  'spawn male': ['fd784ef5', '1ff13861', '03bb63e0', '4916c095'],
+  'spawn wild': ['edbb3179', 'c02b5bc3', 'fe844a59', '51d6c967'],
+};
 /** The smolt run before the AI playtests' predator fixes (11 Dec): with smolt.warnGap and smolt.sayAgainGap at 0 it hashes as this. */
 const BEFORE_PREDATOR_FIX = ['d5b015bc', 'a16e415d', 'a79dc74d', '92a54f75'];
 
@@ -249,20 +272,32 @@ describe('simulation determinism', () => {
   it('with the choice of channel and the Wild sibling\'s shorter nest switched off, every case hashes as before them', () => {
     for (const c of CASES) {
       const { hashes } = hashCase(c, OFF);
-      expect(hashes, c.name).toEqual(BEFORE_CHANNEL[c.name] ?? BEFORE_WILD2[c.name] ?? EXPECTED[c.name]);
+      expect(hashes, c.name).toEqual(BEFORE_CHANNEL[c.name] ?? BEFORE_WILD2[c.name] ?? BEFORE_WILD3[c.name] ?? EXPECTED[c.name]);
     }
   });
 
   it('with the second Wild playtest\'s rule changes switched back, every case hashes as before them', () => {
     for (const c of CASES) {
-      const { hashes } = hashCase(c, WILD2_OFF);
-      expect(hashes, c.name).toEqual(BEFORE_WILD2[c.name] ?? EXPECTED[c.name]);
+      const { hashes } = hashCase(c, { ...WILD2_OFF, ...WILD3_OFF });
+      expect(hashes, c.name).toEqual(BEFORE_WILD2[c.name] ?? BEFORE_WILD3[c.name] ?? EXPECTED[c.name]);
+    }
+  });
+
+  it('with the third Wild playtest\'s rule changes switched off, every case hashes as before them', () => {
+    for (const c of CASES) {
+      const { hashes } = hashCase(c, WILD3_OFF);
+      expect(hashes, c.name).toEqual(BEFORE_WILD3[c.name] ?? EXPECTED[c.name]);
     }
   });
 
   it('with smolt.warnGap and smolt.sayAgainGap at 0 the smolt run hashes as before the AI playtests\' predator fixes', () => {
     const c = CASES.find((k) => k.name === 'smolt')!;
-    expect(hashCase(c, { 'smolt.warnGap': 0, 'smolt.sayAgainGap': 0 }).hashes).toEqual(BEFORE_PREDATOR_FIX);
+    expect(hashCase(c, { 'smolt.warnGap': 0, 'smolt.sayAgainGap': 0, 'smolt.bankSlide': 0 }).hashes).toEqual(BEFORE_PREDATOR_FIX);
+  });
+
+  it('with smolt.bankSlide at 0 the smolt run hashes as before the bank slide (AI first-timer, round three)', () => {
+    const c = CASES.find((k) => k.name === 'smolt')!;
+    expect(hashCase(c, { 'smolt.bankSlide': 0 }).hashes).toEqual(['d5b015bc', 'a16e415d', '2ff3d3ae', '1ddaf56b']);
   });
 
   it('a Wild egg case with a sibling restarting the nest hashes as before with the shorter nest switched off', () => {

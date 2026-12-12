@@ -18,7 +18,7 @@ import { h } from './dom';
 import { alevinView, type AlevinView } from '../sim/stages/egg';
 import { wrapAngle } from '../sim/vec';
 import { caption } from './text';
-import { fallsView } from '../sim/stages/falls';
+import { fallsView, isLipBear } from '../sim/stages/falls';
 import { lakeView } from '../sim/stages/returnLake';
 import { returnWaterView } from '../sim/stages/returnWater';
 import type { TrackView } from '../sim/stages/return';
@@ -29,7 +29,7 @@ import { spawnState } from '../sim/stages/spawn';
 import { EDGE_SHADOW, MARK_WORDS, MARKER_CAP, MARKER_EDGE, NET_GAP, RETURN_HINTS, VITALS } from './hudConfig';
 
 // Where-to-go chips (AI first-timer round 2): hooked, and the egg's silt.
-import { hookChip, siltChipId } from './wayCues';
+import { StuckWatch, hookChip, siltChipId } from './wayCues';
 type Project = (x: number, y: number, z: number) => { x: number; y: number; behind: boolean };
 
 export type FatLevel = 'ok' | 'low' | 'critical';
@@ -277,6 +277,8 @@ export interface VitalsShow {
   guideSays?: (id: string) => boolean;
   /** World to screen (0..1), for the egg's flow arrow; without it no arrow is drawn. */
   project?: Project;
+  /** A chip from the river's way cues (riverWay.ts: the bird's reach on the smolt run, the weeds, a bank), if any. */
+  wayChip?: { id: string; calm: boolean } | null;
 }
 
 /**
@@ -301,13 +303,19 @@ export function flowArrow(
   return { x: p0.x + (dx / len) * (A.away / view.w), y: p0.y + (dy / len) * (A.away / view.h), angle: Math.atan2(dy, dx) };
 }
 
+/** The leap ring's name while the bear on the falls' lip reaches in. */
+export const LIP_WAIT = 'wait: bear';
+
 export class Vitals {
   private fat = new FatWatch();
   private stageKey = '';
   private o2Shown = false;
+  private holdShown = false;
   private leapLast: number | null = null;
   private leapAge = 0;
   private flow = new FlowCueWatch();
+  /** Swimming on the spot, or heading down the home river (wayCues.ts): the chip here, the upstream mark in play.ts. */
+  readonly stuck = new StuckWatch();
   /** The flow cue's caption while it says turn ('' otherwise), for the spoken direction (screens/play.ts). */
   flowTurnId = '';
 
@@ -317,6 +325,7 @@ export class Vitals {
       this.stageKey = key;
       this.fat.reset();
       this.o2Shown = false;
+      this.holdShown = false;
       this.leapLast = null;
       this.flow.reset();
     }
@@ -331,6 +340,10 @@ export class Vitals {
         rings.push({ name: 'oxygen', value: alevin.o2, level: alevin.o2 < w.p.get('alevin.o2Low') ? 'critical' : alevin.o2 < VITALS.oxygen.low ? 'low' : 'ok' });
         rings.push({ name: 'strength', value: alevin.vigour, level: energyLevel(alevin.vigour) });
       }
+      // How firmly it still holds in the gravel while the current works it loose (the flood and surges).
+      const H = VITALS.hold;
+      this.holdShown = this.holdShown ? alevin.drift > H.hideBelow : alevin.drift > H.showAbove;
+      if (this.holdShown) rings.push({ name: 'hold', value: 1 - alevin.drift, level: alevin.drift > H.critical ? 'critical' : alevin.drift > H.low ? 'low' : 'ok' });
     }
     else rings.push({ name: 'energy', value: w.body.energy, level: energyLevel(w.body.energy) });
     if (w.stageId === 'return') {
@@ -349,7 +362,10 @@ export class Vitals {
         this.leapAge = 0;
       } else if (this.leapLast !== null && (this.leapAge += playing ? dt : 0) < VITALS.leap.linger) power = this.leapLast;
       else this.leapLast = null;
-      if (power !== null) rings.push({ name: 'leap', value: power, level: power >= 1 ? 'ready' : 'ok' });
+      // Not "ready" while the bear on the lip is reaching in (AI Wild playtest 3: the ring read "100% (ready)" under the
+      // line to drop back, the fish leapt and was taken in the air): the ring says wait until it has swiped.
+      const lipBear = power !== null && w.live('bear').some((b) => isLipBear(b) && (b.state === 'warn' || b.state === 'strike'));
+      if (power !== null) rings.push(lipBear ? { name: LIP_WAIT, value: power, level: 'critical' } : { name: 'leap', value: power, level: power >= 1 ? 'ready' : 'ok' });
     }
     // The smolt run's last stretch: readiness for salt water, from the river mouth on.
     const sv = smoltView(w);
@@ -384,13 +400,16 @@ export class Vitals {
     const arrow = alevin && cue && show.project && !show.documentary ? flowArrow(w.body.pos, alevin.currentAngle + Math.PI, show.project) : null;
     hud.flowArrow('flow-arrow', arrow ? { ...arrow, turn: cue === 'turn' } : null);
     // In the lake, while a merganser is about: whether the fry is deep enough (off in Documentary view).
-    const bird = playing && !show.documentary ? fryBirdChip(w) : null;
+    const bird = playing && !show.documentary ? (fryBirdChip(w) ?? show.wayChip ?? null) : null;
     // Hooked: how many more bursts tear the hook free (AI first-timer round 2: the HOOKED ring said nothing to do).
     const hook = playing ? hookChip(w) : null;
-    const chip = hook ? (caption(hook.id, hook.vars) ?? '') : bird ? (caption(bird.id) ?? '') : waterChip(w);
+    // Swimming on the spot (AI Wild playtest 3: 70 s nose into a bank with nothing on screen while the fat ran down).
+    this.stuck.step(w, dt, playing);
+    const stuck = playing && this.stuck.stuck && !show.documentary;
+    const chip = hook ? (caption(hook.id, hook.vars) ?? '') : stuck ? (caption('return.cue.stuck') ?? '') : bird ? (caption(bird.id) ?? '') : waterChip(w);
     hud.text('hud-water', chip);
     hud.toggle('hud-water', 'calm', !hook && !!bird?.calm);
-    hud.toggle('hud-water', 'hooked', !!hook);
+    hud.toggle('hud-water', 'hooked', !!hook || (stuck && !hook));
     hud.hidden('hud-water', chip === '');
   }
 }
@@ -453,9 +472,12 @@ export class MarkWords {
       const goal = !!m.opening || m.kind === 'food' || !!m.pull;
       const words: string[] = [];
       const key = keys[i]!;
-      if (m.off) {
+      // A drift back with the current needs no turn: its mark says so itself (wayCues.ts escapeMark).
+      if (m.off && m.kind !== 'drift') {
         seen.add(key);
-        const dx = m.x - 0.5;
+        // The side the arrow points to, not where it is pinned (AI Wild playtest 3: "BEAR · ON YOUR RIGHT" with its
+        // arrow pointing left, an arrow the layout had stepped along the top edge to keep its label clear).
+        const dx = Math.cos(m.angle) * MARK_WORDS.hold * 2;
         const prev = this.sides.get(key);
         let side = dx < 0 ? -1 : 1;
         if (prev !== undefined && side !== prev && Math.abs(dx) < MARK_WORDS.hold) side = prev;

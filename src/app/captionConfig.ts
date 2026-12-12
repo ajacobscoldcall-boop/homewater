@@ -21,6 +21,7 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'egg.sculpin',
   'egg.sculpinNear',
   'fry.trout',
+  'fry.lessonRings',
   'fry.starving',
   'fry.merganser',
   'smolt.char',
@@ -61,6 +62,7 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'return.wrongBranch',
   'return.wrongRiver',
   'return.overshoot',
+  'return.leftHome',
   'return.lake.bear',
   'return.lake.notReady',
   'return.lake.wrongInflow',
@@ -269,12 +271,13 @@ export const LEADS: Readonly<Record<string, readonly string[]>> = {
   'egg.pocket': ['egg.floodOver', 'egg.sculpinGone'],
   'egg.floodComing': ['egg.sculpinGone', 'egg.breathing', 'egg.siltOver'],
   'return.rightRiver': SCENT_LINES,
+  'return.rightRiver.stray': SCENT_LINES,
   // A stray adult's opening line (it strayed in, this river is new to it) is said before the track's do-line comes
   // with it at the start of the return; it had waited behind it and gone to the journal unseen (stray adult playtest).
   'return.track': ['return.introStray'],
   // Bug hunt 8: "Cool water below the warm top layer" (a do-line) showed before "The river opens into the lake" (a
   // science line said a moment earlier and waiting behind a bear's warning): the lake is named before its water.
-  'return.lake.coolDeep': ['return.lake.enter', 'return.lake.enterBeach', 'return.lake.warm'],
+  'return.lake.coolDeep': ['return.lake.enter', 'return.lake.enterBeach', 'return.lake.enter.stray', 'return.lake.enterBeach.stray', 'return.lake.warm'],
   // AI first-timer round 2: "The bear took the guarding male" came with no male seen; the line that he came goes first.
   'spawn.bearTookGuard': ['spawn.maleArrives'],
 };
@@ -288,7 +291,7 @@ export const REDUNDANT: Readonly<Record<string, readonly string[]>> = {
   'imprint.fry': ['imprint.fryHint'],
   'imprint.fryHint': ['imprint.fry'],
   // "Fresh water ahead" after "This is the river" reads backwards (a sibling resumed at the river mouth).
-  ...Object.fromEntries(SCENT_LINES.map((id) => [id, ['return.rightRiver']])),
+  ...Object.fromEntries(SCENT_LINES.map((id) => [id, ['return.rightRiver', 'return.rightRiver.stray']])),
 };
 
 /**
@@ -361,6 +364,7 @@ export const SHORT_CAPTIONS: Readonly<Record<string, string>> = Object.fromEntri
     'return.lake.coolDeep',
     'return.lake.bear',
     'spawn.female',
+    'spawn.mateTaken',
     'spawn.largeMale',
     'spawn.jack',
     'spawn.jackBeach',
@@ -447,4 +451,18 @@ export const LOW_FAT_BEAR = 0.5;
 const BEAR_DASH_LINES = new Set(['return.bear', 'return.bearAgain']);
 export function fatAwareLine(id: string, stage: string | null, fat: number): string {
   return stage === 'return' && fat < LOW_FAT_BEAR && BEAR_DASH_LINES.has(id) ? 'return.bearLowFat' : id;
+}
+
+/**
+ * A stray adult's own words for lines that say this river is its home (AI Wild playtest 3: "the lake where this fish
+ * grew up" and "The smell of home", said to a fish whose card says it was born in another river). Applied where the
+ * shell shows a sim line, like fatAwareLine; the sim, the journal and the guide keep the plain ids. Pure.
+ */
+export const STRAY_LINES: Readonly<Record<string, string>> = {
+  'return.rightRiver': 'return.rightRiver.stray',
+  'return.lake.enter': 'return.lake.enter.stray',
+  'return.lake.enterBeach': 'return.lake.enterBeach.stray',
+};
+export function strayLine(id: string, strayAdult: boolean): string {
+  return strayAdult ? (STRAY_LINES[id] ?? id) : id;
 }

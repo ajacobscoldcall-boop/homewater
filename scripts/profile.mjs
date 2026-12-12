@@ -4,7 +4,7 @@
  *
  *   npx vite build --minify false --outDir /tmp/hw-prof      # readable function names
  *   PW_PORT=4183 node scripts/profile.mjs --dir=/tmp/hw-prof [--quality=low] [--seconds=10]
- *        [--stages=spawn] [--sex=F|M] [--top=15] [--trace] [--out=profiles/]
+ *        [--stages=spawn] [--sex=F|M] [--top=15] [--trace] [--out=profiles/] [--seed=N]
  *
  * For each stage it starts a quick-start life, jumps there, lets shaders compile,
  * then records a V8 CPU profile for the given seconds while the stage plays
@@ -31,6 +31,7 @@ const sex = opt('sex', 'F');
 const out = opt('out', '');
 const trace = args.includes('--trace');
 const swim = args.includes('--swim');
+const seedArg = Number(opt('seed', NaN));
 const only = opt('stages', '')?.split(',').filter(Boolean);
 const STAGES = ['egg', 'fry', 'smolt', 'ocean', 'return', 'spawn'];
 
@@ -95,8 +96,23 @@ try {
   await page.click('#btn-new');
   await page.click('[data-preset="quick"]');
   if (sex === 'M') await page.click('[data-sex="M"]').catch(() => {});
-  await page.click('#btn-setup-next');
-  await page.click('#btn-accept-name');
+  if (Number.isFinite(seedArg)) {
+    // --seed: Math.random seeded afresh in the same task as each click that draws a seed (the lineage's, then the
+    // life's), so no frame's particles draw from it in between and every build founds the same lineage and life.
+    const seeded = (sel, s0) =>
+      page.evaluate(([sel, s0]) => {
+        let seed = (s0 % 2147483646) + 1;
+        Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        document.querySelector(sel).click();
+      }, [sel, s0]);
+    await page.waitForSelector('#btn-setup-next');
+    await seeded('#btn-setup-next', seedArg);
+    await page.waitForSelector('#btn-accept-name');
+    await seeded('#btn-accept-name', seedArg + 7);
+  } else {
+    await page.click('#btn-setup-next');
+    await page.click('#btn-accept-name');
+  }
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Profiler.enable');
   await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
