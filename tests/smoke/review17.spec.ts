@@ -12,6 +12,18 @@ test("a Wild line's last fish taken by a bear after spawning: not extinct, and a
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
     Element.prototype.requestPointerLock = () => Promise.resolve();
+    // Every end card as it appears: in tests the post-spawn cards run in fast mode, so on a slow browser a card can come
+    // and go between two looks at the page.
+    const w = window as unknown as { __cards: string[] };
+    w.__cards = [];
+    new MutationObserver((records) => {
+      for (const r of records) for (const n of r.addedNodes) {
+        if (!(n instanceof Element)) continue;
+        for (const p of [n, ...n.querySelectorAll('[data-caption-id]')]) {
+          if (p.closest('.end-card') && p.getAttribute('data-caption-id')) w.__cards.push(p.getAttribute('data-caption-id')!);
+        }
+      }
+    }).observe(document, { childList: true, subtree: true });
   });
   await page.goto('./?quality=low');
   await page.click('#btn-new');
@@ -39,7 +51,7 @@ test("a Wild line's last fish taken by a bear after spawning: not extinct, and a
   });
   await expect.poll(() => page.evaluate(() => window.__hw!.app.world!.status), { timeout: 20_000 }).toBe('lifeComplete');
   // The bear's card, not the extinction screen or a stray's offer.
-  await expect(page.locator('.end-card [data-caption-id="end.bearFemale"]').first()).toBeAttached({ timeout: 45_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __cards: string[] }).__cards), { timeout: 45_000 }).toContain('end.bearFemale');
   await expect(page.locator('#screen')).not.toContainText('died out');
   await expect(page.locator('#screen')).not.toContainText('stray');
   const saved = await page.evaluate(() => ({ records: window.__hw!.app.lineage!.records.length, spawned: window.__hw!.app.lineage!.records.at(-1)!.spawned }));

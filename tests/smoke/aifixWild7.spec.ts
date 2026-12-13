@@ -11,6 +11,18 @@ test('a female taken by a bear after spawning: the bear card, then the recap, no
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
     Element.prototype.requestPointerLock = () => Promise.resolve();
+    // Every end card as it appears: in tests the post-spawn cards run in fast mode, so on a slow browser a card can come
+    // and go between two looks at the page.
+    const w = window as unknown as { __cards: string[] };
+    w.__cards = [];
+    new MutationObserver((records) => {
+      for (const r of records) for (const n of r.addedNodes) {
+        if (!(n instanceof Element)) continue;
+        for (const p of [n, ...n.querySelectorAll('[data-caption-id]')]) {
+          if (p.closest('.end-card') && p.getAttribute('data-caption-id')) w.__cards.push(p.getAttribute('data-caption-id')!);
+        }
+      }
+    }).observe(document, { childList: true, subtree: true });
   });
   await page.goto('./?quality=low');
   await page.click('#btn-new');
@@ -47,7 +59,7 @@ test('a female taken by a bear after spawning: the bear card, then the recap, no
   expect(after.spawned).toBe(true);
   expect(after.detail).toContain('taken by a bear after spawning');
   // The post-spawn sequence's first card names the bear, over her eggs.
-  await expect(page.locator('.end-card [data-caption-id="end.bearFemale"]').first()).toBeAttached({ timeout: 45_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __cards: string[] }).__cards), { timeout: 45_000 }).toContain('end.bearFemale');
   // Then the recap, which says she spawned; no death screen at any point.
   await expect(page.locator('#recap-outcome')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('#recap-outcome')).toContainText('eggs laid');
