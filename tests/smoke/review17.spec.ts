@@ -109,7 +109,9 @@ test('the grounds bear line shows with its warning at her and goes once she is o
   });
   const line = page.locator('#hud-captions .caption[data-caption-id="spawn.bearAtYou"]:not(.fade)');
   await expect(line).toBeVisible({ timeout: 10_000 });
-  const shownAt = Date.now();
+  // Measured in game time: a slow runner draws few frames a second, so wall time says nothing about the caption clock.
+  const gameTime = () => page.evaluate(() => window.__hw!.app.world!.time);
+  const shownAt = await gameTime();
   await expect(line).toContainText('Burst');
   // She is carried well out of its reach (as a burst away would take her).
   await page.evaluate(() => {
@@ -118,9 +120,9 @@ test('the grounds bear line shows with its warning at her and goes once she is o
     const home = bear.home ?? bear.pos;
     w.body.pos.x = home.x + (w.body.pos.x >= home.x ? 12 : -12);
   });
-  await expect(line).toHaveCount(0, { timeout: 6_000 });
+  await expect(line).toHaveCount(0, { timeout: 30_000 });
   // Left alone it would stay its full time (about 5.3 s for its length); withdrawn, it goes after its least 2.2 s.
-  expect(Date.now() - shownAt).toBeLessThan(4300);
+  expect((await gameTime()) - shownAt).toBeLessThan(4.3);
   expect(await page.evaluate(() => window.__hw!.app.world!.status)).toBe('playing');
   expect(errors).toEqual([]);
 });

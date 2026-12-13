@@ -47,7 +47,7 @@ test('a female taken by a bear after spawning: the bear card, then the recap, no
   expect(after.spawned).toBe(true);
   expect(after.detail).toContain('taken by a bear after spawning');
   // The post-spawn sequence's first card names the bear, over her eggs.
-  await expect(page.locator('.end-card [data-caption-id="end.bearFemale"]').first()).toBeAttached({ timeout: 10_000 });
+  await expect(page.locator('.end-card [data-caption-id="end.bearFemale"]').first()).toBeAttached({ timeout: 45_000 });
   // Then the recap, which says she spawned; no death screen at any point.
   await expect(page.locator('#recap-outcome')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('#recap-outcome')).toContainText('eggs laid');
