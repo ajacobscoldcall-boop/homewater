@@ -241,7 +241,8 @@ describe('fellow migrants', () => {
         else m.alive = false;
       }
       const lost = () => migrantView(w)!.lost;
-      run(w, 3 * SEC, () => intent({ hold: true }));
+      // (4 s: a river bear's warning may last up to return.bearWarningMax, 3.2 s since AI Wild playtest 6.)
+      run(w, 4 * SEC, () => intent({ hold: true }));
       return { dead: w.status === 'dead', lost: lost() };
     };
     const seeds = Array.from({ length: 30 }, (_, i) => i + 1);

@@ -37,23 +37,69 @@ interface Rect {
 }
 
 const G = MARKER_LAYOUT;
-/** An edge arrow's label wraps at this many characters (styles.css `.threat.off > span`, 24ch). */
-const MARK_WRAP = 24;
 /** How far an edge arrow's label starts outward of its centre at a side edge (styles.css `at-left`/`at-right`, 19px). */
 const EDGE_INSET = 19;
 
+/**
+ * How labels are set (styles.css `.threat > span`): a label wraps at word breaks within its max-width, `ch` (24ch, or
+ * 30ch on a short touch screen, touch.css), at `scale` times the 12 px size (the caption size setting,
+ * `--caption-scale`). `wrap` is how many upper-case, letter-spaced characters a line holds (21, or 27); food and
+ * sighting labels, in lower case with less spacing, hold a few more (`wrapOf`).
+ */
+export interface MarkFont {
+  ch: number;
+  wrap: number;
+  scale: number;
+}
+const fontOf = (ch: number): MarkFont => ({ ch, wrap: Math.floor((ch * G.chPx) / G.charWidth + 1e-6), scale: 1 });
+export const MARK_FONT: MarkFont = fontOf(G.labelCh);
+/** A short touch screen's labels (touch.css): wider, so a label takes one or two lines (AI phone playtest 6). */
+export const MARK_FONT_SHORT: MarkFont = fontOf(G.labelChShort);
+/** Labels in lower case with less letter-spacing (styles.css `.threat.food`, `.threat.sighting`). */
+const plainKind = (kind: string | undefined) => kind === 'food' || kind === 'sighting';
+/** Characters a line of this marker's label holds, and the width of each (px, before `scale`). */
+export function wrapOf(font: MarkFont, kind?: string): { wrap: number; charPx: number } {
+  const charPx = plainKind(kind) ? G.charWidthPlain : G.charWidth;
+  return { wrap: Math.floor((font.ch * G.chPx) / charPx + 1e-6), charPx };
+}
+
+/**
+ * A label's lines as the browser breaks them: greedy, at spaces, each line at most `wrap` characters unless one word
+ * is longer (AI phone playtest 6: "WEEDS · BEHIND · TURN RIGHT (STICK RIGHT) · DIVE" was counted as two lines of 24 and
+ * drawn as three, so it ran onto Rise). Pure.
+ */
+export function wrapLabel(label: string, wrap: number): string[] {
+  const words = label.split(' ').filter(Boolean);
+  const lines: string[] = [];
+  let line = '';
+  for (const w of words) {
+    if (!line) line = w;
+    else if (line.length + 1 + w.length <= wrap) line += ` ${w}`;
+    else {
+      lines.push(line);
+      line = w;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
 /** A marker's icon and label as pixel rectangles round its centre (styles.css `.threat`: icon above its label). */
-export function markerRects(m: Placed, vw: number, vh: number): Rect[] {
+export function markerRects(m: Placed, vw: number, vh: number, font: MarkFont = MARK_FONT): Rect[] {
+  return rectsOf(m, vw, vh, font);
+}
+
+function rectsOf(m: Placed, vw: number, vh: number, font: MarkFont): Rect[] {
   const small = m.kind === 'food' || m.kind === 'sighting';
   const iw = m.off ? (small ? G.arrowSmall : G.arrow) : small ? G.ringSmall : G.ring;
   const ih = iw;
-  // An edge arrow's label wraps at about 24 characters and sits inward from the arrow at a side edge (styles.css
-  // `.threat.off`, `at-left`, `at-right`: AI Wild playtest 2).
-  const wrapAt = m.off ? MARK_WRAP : Infinity;
-  const chars = m.label ? Math.min(m.label.length, wrapAt) : 0;
-  const lines = m.label ? (m.off ? Math.ceil(m.label.length / wrapAt) : 1) : 0;
-  const lw = m.label ? chars * G.charWidth + G.labelPad : 0;
-  const lh = m.label ? G.labelHeight * lines : 0;
+  // Every label wraps at word breaks within its max-width (styles.css `.threat > span`); an edge arrow's sits inward
+  // from the arrow at a side edge (`at-left`, `at-right`: AI Wild playtest 2).
+  const { wrap, charPx } = wrapOf(font, m.kind);
+  const lines = m.label ? wrapLabel(m.label, wrap) : [];
+  const chars = lines.reduce((n, l) => Math.max(n, l.length), 0);
+  const lw = m.label ? chars * charPx * font.scale + G.labelPad : 0;
+  const lh = m.label ? G.labelHeight * font.scale * lines.length : 0;
   // An edge arrow with a warning clock draws its pie between the arrow and the label (styles.css `.threat.clock.off
   // .pie`; AI phone playtest 4: two gull labels were stacked because the pie's 22 px were left out of the label's place).
   const pie = m.off && m.left !== undefined ? G.pie + G.labelGap : 0;
@@ -84,8 +130,9 @@ const toPx = (b: Box, vw: number, vh: number): Rect => ({ l: b.x0 * vw, t: b.y0 
  * Lay markers out (in place; returns the same list). `keepOut`: boxes markers must stay off (empty off touch). The
  * order of the list is the order of importance: earlier markers keep their places, later ones move.
  */
-export function layoutMarkers<T extends Placed>(ms: T[], keepOut: readonly Box[], vw: number, vh: number, prev?: ReadonlyMap<string, { x: number; y: number }>): T[] {
+export function layoutMarkers<T extends Placed>(ms: T[], keepOut: readonly Box[], vw: number, vh: number, prev?: ReadonlyMap<string, { x: number; y: number }>, font: MarkFont = MARK_FONT): T[] {
   if (vw <= 0 || vh <= 0) return ms;
+  const markerRects = (m: Placed, w: number, h: number) => rectsOf(m, w, h, font);
   const keys = markerKeys(ms);
   const boxes = keepOut.map((b) => toPx(b, vw, vh));
   const pad = G.pad;
@@ -136,7 +183,7 @@ export function layoutMarkers<T extends Placed>(ms: T[], keepOut: readonly Box[]
         // into a marker costs less than into a box: step 2 below moves it clear of markers, and a spot that brushed
         // another marker's label one frame and missed it the next had sent it across the screen and back.
         const onBox = anyHit(mr, boxes, pad);
-        const onMarker = placedRects().some((p) => anyHit(mr, p));
+        const onMarker = placedRects().some((p) => anyHit(mr, p, G.markGap));
         const score = Math.hypot(x - cx, y - cy) + cost + (onBox ? G.blockedPenalty : onMarker ? G.markerPenalty : 0);
         if (score < bestScore) {
           bestScore = score;
@@ -163,7 +210,7 @@ export function layoutMarkers<T extends Placed>(ms: T[], keepOut: readonly Box[]
       const near = Math.hypot(last.x * vw - tx, last.y * vh - ty) <= Math.hypot(m.x * vw - tx, m.y * vh - ty) + G.stickBonus;
       // Only a jump is held back: a marker following its target a little each frame moves as placed.
       const jump = Math.hypot(m.x * vw - last.x * vw, m.y * vh - last.y * vh) > G.stickPx;
-      if (near && jump && inScreen(kr) && !anyHit(kr, boxes, pad) && !placedRects().some((p) => anyHit(kr, p))) {
+      if (near && jump && inScreen(kr) && !anyHit(kr, boxes, pad) && !placedRects().some((p) => anyHit(kr, p, G.markGap))) {
         if (!target.off) m.angle = Math.atan2(ty - last.y * vh, tx - last.x * vw);
         m.off = true;
         m.x = last.x;
@@ -171,7 +218,8 @@ export function layoutMarkers<T extends Placed>(ms: T[], keepOut: readonly Box[]
       }
     }
     // 2. Clear of the markers already placed.
-    const clashes = (rs: Rect[]) => placedRects().some((p) => anyHit(rs, p));
+    // Labels keep a gap between them (AI phone playtest 6: "FIRST: INTO" ran on into "MERGANSER", read as one word).
+    const clashes = (rs: Rect[]) => placedRects().some((p) => anyHit(rs, p, G.markGap));
     let rs = markerRects(m, vw, vh);
     if (clashes(rs)) {
       if (m.off) {
@@ -197,14 +245,14 @@ export function layoutMarkers<T extends Placed>(ms: T[], keepOut: readonly Box[]
       } else if (m.label) {
         // A ring stays on its target. Its label goes above it; or the label of a ring already placed that it runs
         // into goes above that one; or both; else, if only the label is in the way, it is left out.
-        const others = done.filter((d) => !d.m.off && d.m.label && anyHit(rs, d.rs));
+        const others = done.filter((d) => !d.m.off && d.m.label && anyHit(rs, d.rs, G.markGap));
         const flip = (up: boolean) => {
           for (const d of others) {
             d.m.labelUp = up;
             d.rs = markerRects(d.m, vw, vh);
           }
         };
-        const free = () => !clashes(markerRects(m, vw, vh)) && others.every((d) => !done.some((e) => e !== d && anyHit(d.rs, e.rs)));
+        const free = () => !clashes(markerRects(m, vw, vh)) && others.every((d) => !done.some((e) => e !== d && anyHit(d.rs, e.rs, G.markGap)));
         let ok = false;
         for (const [mine, theirs] of [[true, false], [false, true], [true, true]] as const) {
           m.labelUp = mine;
@@ -245,6 +293,34 @@ export function layoutMarkers<T extends Placed>(ms: T[], keepOut: readonly Box[]
       }
       rs = markerRects(m, vw, vh);
     }
+    // 3. Still on a control or HUD box, or still on another marker (every spot tried above ran into something): the
+    // nearest clear spot on a grid over the screen, as an arrow pointing back (AI phone playtest 6: "OUT OF REACH" on
+    // Rise, a label over the stick, "FIRST: INTO" running on into "MERGANSER"). Where there is none at all, the label
+    // goes and the arrow is kept.
+    if (anyHit(rs, boxes, pad) || clashes(rs)) {
+      const cx = m.x * vw;
+      const cy = m.y * vh;
+      let best: [number, number] | null = null;
+      let bestD = Infinity;
+      const step = Math.max(G.gridStep, Math.min(vw, vh) / 20);
+      for (let y = step / 2; y < vh; y += step) {
+        for (let x = step / 2; x < vw; x += step) {
+          const d = Math.hypot(x - cx, y - cy);
+          if (d >= bestD) continue;
+          const trial = markerRects({ ...m, x: x / vw, y: y / vh, off: true }, vw, vh);
+          if (!inScreen(trial) || anyHit(trial, boxes, pad) || clashes(trial)) continue;
+          bestD = d;
+          best = [x, y];
+        }
+      }
+      if (best) {
+        if (!target.off || !m.off) m.angle = Math.atan2(cy - best[1], cx - best[0]);
+        m.off = true;
+        m.x = best[0] / vw;
+        m.y = best[1] / vh;
+      } else m.label = '';
+      rs = markerRects(m, vw, vh);
+    }
     done.push({ m, rs });
   }
   return ms;
@@ -283,11 +359,11 @@ const asBox = (b: EdgeBox): Box => ({ x0: b.left, y0: b.top, x1: b.right, y1: b.
  * which the two moves had just cleared). The boxes are passed in already measured (screens/play.ts measures them a few
  * times a second, as on touch). Pure.
  */
-export function layoutOffTouch<T extends Placed>(ms: T[], guide: EdgeBox | null, captions: EdgeBox | null, vw: number, vh: number, prev?: ReadonlyMap<string, { x: number; y: number }>, objective: EdgeBox | null = null, others: readonly (EdgeBox | null)[] = []): T[] {
+export function layoutOffTouch<T extends Placed>(ms: T[], guide: EdgeBox | null, captions: EdgeBox | null, vw: number, vh: number, prev?: ReadonlyMap<string, { x: number; y: number }>, objective: EdgeBox | null = null, others: readonly (EdgeBox | null)[] = [], font: MarkFont = MARK_FONT): T[] {
   // The objective's box at the top too (AI Wild playtest 2: a seal's label was drawn across its words), and others
   // (AI Wild playtest 3: the H panel's rows, under a lure's edge label).
   const boxes = [guide, captions, objective, ...others].filter((b): b is EdgeBox => !!b).map(asBox);
-  return layoutMarkers(clearOfCaptions(clearOfGuide(ms, guide), captions), boxes, vw, vh, prev);
+  return layoutMarkers(clearOfCaptions(clearOfGuide(ms, guide), captions), boxes, vw, vh, prev, font);
 }
 
 /** Selectors of the touch HUD that markers keep off (each counted only while it is shown and has a size). */
@@ -325,6 +401,33 @@ export function touchKeepOut(doc: Document = document): Box[] {
       out.push({ x0: r.left / W, y0: r.top / H, x1: r.right / W, y1: r.bottom / H });
     }
   }
+  return out;
+}
+
+/**
+ * Where the thumbs rest on a touch screen, for markers only (AI phone playtest 6: "OUT OF REACH" over Rise, a label
+ * over the stick): the stick's whole zone (the stick floats to wherever the thumb lands in it) and one box round the
+ * right-hand buttons shown, gaps between them included. The fish's framing (fishFrame.ts) keeps to touchKeepOut's
+ * boxes, not these: the fish may swim over the empty zone.
+ */
+export function touchThumbBoxes(doc: Document = document): Box[] {
+  const W = Math.max(1, window.innerWidth);
+  const H = Math.max(1, window.innerHeight);
+  const out: Box[] = [];
+  const shown = (el: HTMLElement) => !el.closest('[hidden]') && !el.hidden && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none';
+  const zone = doc.querySelector<HTMLElement>('#touch .t-zone');
+  if (zone && shown(zone)) {
+    const r = zone.getBoundingClientRect();
+    if (r.width >= 1 && r.height >= 1) out.push({ x0: r.left / W, y0: r.top / H, x1: r.right / W, y1: r.bottom / H });
+  }
+  let u: { l: number; t: number; r: number; b: number } | null = null;
+  for (const el of doc.querySelectorAll<HTMLElement>('#touch .t-right .t-btn')) {
+    if (!shown(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) continue;
+    u = u ? { l: Math.min(u.l, r.left), t: Math.min(u.t, r.top), r: Math.max(u.r, r.right), b: Math.max(u.b, r.bottom) } : { l: r.left, t: r.top, r: r.right, b: r.bottom };
+  }
+  if (u) out.push({ x0: u.l / W, y0: u.t / H, x1: u.r / W, y1: u.b / H });
   return out;
 }
 

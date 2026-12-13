@@ -10,8 +10,14 @@ import { h } from '../../ui/dom';
 import type { App } from '../App';
 import { openJournal } from './journal';
 import { showScreen } from './screen';
-import { showSettings } from './settings';
 import { showTitle } from './title';
+import { settingsScreen, showScreenUnavailable, withScreenFrom } from '../lazyScreens';
+
+/**
+ * Whether the pause menu is the screen up (its Resume is only there): Settings, loaded when first wanted, opens only
+ * then (review 16: chosen and then Resume pressed while it loaded, it came up over play seconds later).
+ */
+const onPause = (): boolean => !!document.getElementById('btn-resume')?.isConnected;
 
 export function showPauseMenu(app: App): void {
   const again = () => showPauseMenu(app);
@@ -28,7 +34,7 @@ export function showPauseMenu(app: App): void {
         'nav',
         { class: 'menu', 'aria-label': 'Pause menu' },
         resume,
-        item('btn-pause-settings', 'Settings', null, () => showSettings(app, again)),
+        item('btn-pause-settings', 'Settings', null, () => withScreenFrom(onPause, settingsScreen, (m) => m.showSettings(app, again), () => showScreenUnavailable(again))),
         item('btn-pause-journal', 'Field journal', k('journal'), () => openJournal(app, again)),
         item('btn-photo', 'Photo mode', k('photo'), () => app.openPhoto()),
         app.world?.challenge

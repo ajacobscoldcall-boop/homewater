@@ -27,8 +27,7 @@ function bestLine(r: ChallengeResult | undefined): string {
 
 /** The intro card, from the title. `back` returns to the title. */
 
-/** Each challenge's own Field journal entry: the only one it can unlock. */
-export const CHALLENGE_ENTRY: Record<ChallengeId, string> = { dryRun: 'dry.runningDry' };
+export { CHALLENGE_ENTRY } from '../challengeEntry';
 
 export function showDryIntro(app: App, back: () => void, chosen: Difficulty = 'fieldGuide'): void {
   let difficulty = chosen;

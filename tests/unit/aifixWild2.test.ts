@@ -156,7 +156,8 @@ describe('1. estuary seals: a clock on every mark, and a line that can be follow
     expect(CAPTIONS['smolt.seal.short']).toMatch(/as it lunges/);
     const { w } = newWorld({ startStage: 2, seed: 4 });
     w.spawn('seal', { x: w.body.pos.x + 10, y: -4, z: 0 }, { state: 'warn', timer: 1 });
-    expect(activeThreats(w).find((t) => t.kind === 'seal')!.label).toBe('seal · still, burst on lunge');
+    // Ahead of a fish facing downstream: a turn to be side-on first (AI phone playtest 6).
+    expect(activeThreats(w).find((t) => t.kind === 'seal')!.label).toMatch(/^seal · turn (left|right), side-on, still$/);
   });
 });
 

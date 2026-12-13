@@ -292,10 +292,12 @@ export function renderSummary(parsed: ParsedLogs, sources: string[] = []): strin
     `- **Gore:** ${count((a) => a.settings.gore)}`,
     `- **Cinematics:** ${count((a) => (a.settings.cinematics ? 'on' : 'off'))}`,
     `- **Reduced motion:** ${count((a) => (a.settings.reducedMotion ? 'on' : 'off'))}`,
+    // Older logs did not keep it (AI Documentary playtest 6).
+    `- **Documentary view:** ${count((a) => (a.settings.documentaryView === undefined ? 'not recorded' : a.settings.documentaryView ? 'on' : 'off'))}`,
     `- **Habitats:** ${Object.entries(lives.reduce<Record<string, number>>((c, l) => ((c[l.habitat] = (c[l.habitat] ?? 0) + 1), c), {})).map(([k, n]) => `${k} (${n})`).join(', ')}`,
     `- **Roles (last known):** ${Object.entries(lives.reduce<Record<string, number>>((c, l) => ((c[l.role] = (c[l.role] ?? 0) + 1), c), {})).map(([k, n]) => `${k} (${n})`).join(', ')}`,
     '',
-    'Counts are of stage attempts (graphics to reduced motion) or lives (habitats, roles).',
+    'Counts are of stage attempts (graphics to Documentary view) or lives (habitats, roles).',
     '',
   );
   return out.join('\n');

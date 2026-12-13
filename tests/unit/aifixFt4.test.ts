@@ -106,7 +106,8 @@ describe('1. a home-river bear: waiting out of reach until it swipes, then going
   it.each(['fieldGuide', 'wild'] as const)('following the lines at a screen reaction, the fish gets past (%s)', async (difficulty) => {
     const after = tally(difficulty, 'now');
     await breathe();
-    const before = tally(difficulty, 'markGone', { 'return.bearRestMax': 0 });
+    // (Before also without the sixth Wild playtest's longer warnings and out-of-reach rules, which this round predates.)
+    const before = tally(difficulty, 'markGone', { 'return.bearRestMax': 0, 'return.bearReact': 0.9, 'return.bearWarningMax': 2.6, 'return.escapePath': 0 });
     if (process.env.HW_PRINT) console.log(`${difficulty} wait, then go: before ${JSON.stringify(before)}, after ${JSON.stringify(after)}`);
     expect(after.n).toBeGreaterThan(30);
     // Before: the bear fished again before a fish that had waited and then swam on was past it.

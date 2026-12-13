@@ -27,6 +27,7 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'fry.lessonRings',
   'fry.starving',
   'fry.merganser',
+  'fry.charFirst',
   'smolt.char',
   'smolt.bird',
   'smolt.merganser',
@@ -44,6 +45,7 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'return.bearGo',
   'return.bearLowFat',
   'return.lipBear',
+  'return.lipBearAbove',
   'return.leapMiss.slow',
   'return.leapMiss.deep',
   'return.leapMiss.close',
@@ -55,6 +57,7 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'return.noLeap.tired',
   'return.noLeap.burst',
   'return.lowFat',
+  'return.lowFat.rapids',
   'return.heatStress',
   'return.heatTollHigh',
   'return.hooked',
@@ -212,6 +215,8 @@ export const SUPERSEDES: Readonly<Record<string, readonly string[]>> = {
   'return.leftHome': ['return.leavingHome'],
   // Lost among the river mouths (AI Wild playtest 5): the way is marked now, not back toward the shimmer.
   'return.mouthsLost': ['return.lostTrack'],
+  // A Dolly Varden first, then the bird (AI phone playtest 6): the bird's line is not the move now.
+  'fry.charFirst': ['fry.merganser'],
   'dry.stranded': ['dry.freed'],
   'dry.strandedAgain': ['dry.freed'],
   'dry.easing': ['dry.closed'],
@@ -251,6 +256,7 @@ export const SUPERSEDES: Readonly<Record<string, readonly string[]>> = {
   'fry.stay': ['fry.stayChoosing', 'fry.decide', 'fry.decideGrown', 'fry.decideSmall'],
 };
 
+
 // AI first-timer round 2 (docs/aiplay/fixes-firsttimer2.md): a hooked fish's line ends "give it a wide berth", and
 // tearing free ends the hooked line; covering the eggs ends the egg thieves' lines (the char's stayed up after).
 Object.assign(SUPERSEDES as Record<string, readonly string[]>, {
@@ -274,6 +280,22 @@ Object.assign(SUPERSEDES as Record<string, readonly string[]>, {
   // AI Wild playtest 5: "A low ledge by the bank… Try a hop" stayed on screen through the whole falls and the leap.
   'return.falls': PRACTICE_LINES,
   ...Object.fromEntries(LEAP_MISSES.map((id) => [id, PRACTICE_LINES])),
+});
+
+// AI Wild playtest 6: "Reserves are running low" stayed on screen through the leap and the next bear, over the newer
+// lines. Any newer warning on the return replaces it (it has been said); and one bear's two lines at the falls replace
+// each other rather than queueing.
+for (const id of WARNING_CAPTIONS) {
+  if (!id.startsWith('return.') || id === 'return.lowFat' || id === 'return.lowFat.rapids') continue;
+  const t = SUPERSEDES as Record<string, readonly string[]>;
+  t[id] = [...(t[id] ?? []), 'return.lowFat', 'return.lowFat.rapids'];
+}
+Object.assign(SUPERSEDES as Record<string, readonly string[]>, {
+  'return.lipBear': [...(SUPERSEDES['return.lipBear'] ?? []), 'return.bearAgain', 'return.bear', 'return.bearLowFat', 'return.lowFat', 'return.lowFat.rapids'],
+  'return.bearAgain': [...(SUPERSEDES['return.bearAgain'] ?? []), 'return.lipBear', 'return.lipBearAbove'],
+  'return.lipBearAbove': [...(SUPERSEDES['return.lipBearAbove'] ?? []), 'return.lipBear', 'return.bearAgain', 'return.bear', 'return.bearLowFat'],
+  // Once it has swiped, "drop deep … until it has swiped" is past: "Leap now" replaces it at once.
+  'return.lipBearSwiped': [...(SUPERSEDES['return.lipBearSwiped'] ?? []), 'return.lipBear', 'return.bearAgain', 'return.bear', 'return.bearLowFat'],
 });
 
 /**
@@ -335,6 +357,8 @@ export const SHORT_CAPTIONS: Readonly<Record<string, string>> = Object.fromEntri
     'egg.hatch',
     'return.forkLeft',
     'return.forkRight',
+    'return.forkFaint',
+    'return.lowFat.rapids',
     'return.lake.restLowFat',
     'fry.stayChoosing',
     'smolt.seal',
@@ -469,11 +493,38 @@ export const BEAR_LINES: readonly string[] = ['return.bear', 'return.lake.bear',
  * with no caption, because the sim's bear line is said once a stage): on the return, a bear warning that came without
  * one of the bear lines gets `return.bearAgain`. Pure.
  */
-export function addedWarningLines(events: readonly { type: string; key?: string }[], stage: string | null): string[] {
+export function addedWarningLines(events: readonly { type: string; key?: string }[], stage: string | null, lip: 'pool' | 'above' | null = null, fryLesson = false, twoHunters: { agree: boolean } | null = null): string[] {
+  // The lake too (AI Documentary playtest 6: a sibling's char struck with no line on screen; the sim says its char line
+  // once a fish, and a sibling's teaching char none): a char's warning with no char line gets `fry.trout`, or in the
+  // weed-edge lesson (whose char never loses a fry by distance) `fry.lessonRings`.
+  if (stage === 'fry') {
+    const charWarned = events.some((ev) => ev.type === 'warning' && ev.key === 'trout');
+    const charSaid = events.some((ev) => ev.type === 'caption' && !!ev.key && CHAR_LINES.includes(ev.key));
+    // Not with a merganser hunting too near the weeds (review 16: the phone round gives that case one order, the first
+    // hunter's, with its own line `fry.charFirst` when the char is first; "Dart into the weeds" cut in over the bird's
+    // "out past the weeds" when the bird was first). Out in open water (`agree`) the char line's "swim on away" holds.
+    if (twoHunters && !twoHunters.agree) return [];
+    return charWarned && !charSaid ? [fryLesson ? 'fry.lessonRings' : 'fry.trout'] : [];
+  }
   if (stage !== 'return') return [];
   const warned = events.some((ev) => ev.type === 'warning' && ev.key === 'bear');
   const said = events.some((ev) => ev.type === 'caption' && !!ev.key && BEAR_LINES.includes(ev.key));
-  return warned && !said ? ['return.bearAgain'] : [];
+  // The bear on the falls' lip has its own line (AI Wild playtest 6: at the falls "A bear again. Drop back into the pool
+  // below…" came seconds after the lip bear's "drop deep into the pool", two lines for one bear saying different things).
+  // Just over the lip, "drop back into the pool below" would be back over the falls: its own line (marked way out).
+  return warned && !said ? [lip === 'pool' ? 'return.lipBear' : lip === 'above' ? 'return.lipBearAbove' : 'return.bearAgain'] : [];
+}
+
+/**
+ * A line said where it would be untrue (AI Wild and phone playtests 6): low on fat in the rapids, "Don't burst now: swim on
+ * steadily" argued against the only way through them (steady swimming held a fish in place 30-40 s; three one-second
+ * bursts got through at once), so there the low-fat line says what works. Pure.
+ */
+export function placeLine(id: string, inRapids: boolean, falls: 'pool' | 'above' | null = null): string {
+  if (id === 'return.lowFat' && inRapids) return 'return.lowFat.rapids';
+  // Just over the falls' lip the bear lines' "wait in the pool below" is back over the falls (AI Wild playtest 6).
+  if (falls === 'above' && (id === 'return.bear' || id === 'return.bearLowFat' || id === 'return.bearAgain')) return 'return.lipBearAbove';
+  return id;
 }
 
 /**
@@ -482,6 +533,8 @@ export function addedWarningLines(events: readonly { type: string; key?: string 
  * only the wait out of reach. Pure.
  */
 export const LOW_FAT_BEAR = 0.5;
+/** The lake's char lines (addedWarningLines). */
+const CHAR_LINES: readonly string[] = ['fry.trout', 'fry.lessonRings'];
 const BEAR_DASH_LINES = new Set(['return.bear', 'return.bearAgain']);
 export function fatAwareLine(id: string, stage: string | null, fat: number): string {
   return stage === 'return' && fat < LOW_FAT_BEAR && BEAR_DASH_LINES.has(id) ? 'return.bearLowFat' : id;

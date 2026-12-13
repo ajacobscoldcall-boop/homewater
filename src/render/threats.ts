@@ -65,6 +65,24 @@ export interface ActiveThreat {
 
 /** Seconds of warning a full clock stands for: a warning longer than this shows full until it is this close. */
 export const WARN_CLOCK_FULL = 2.5;
+/** The timer each warning began with, kept per entity (a new warning starts with a higher timer). */
+const warnBegan = new WeakMap<Entity, number>();
+
+/**
+ * What a full clock stands for. A bear on the return: its own warning, so the pie starts full however long the warning
+ * is (AI phone and Wild playtests 6: a 1.95 s Wild bear warning against a 2.5 s full clock showed a quarter of the pie
+ * gone on the first frame, and a slow reader saw three quarters gone). Others: WARN_CLOCK_FULL.
+ */
+export function clockFull(w: World, e: Entity): number {
+  if (e.kind !== 'bear' || w.stageId !== 'return') return WARN_CLOCK_FULL;
+  const began = warnBegan.get(e);
+  if (began === undefined || e.timer > began + 1e-6) {
+    warnBegan.set(e, e.timer);
+    return Math.max(e.timer, 1e-3);
+  }
+  return Math.max(began, 1e-3);
+}
+
 /** Hunters whose warning timer counts down to their strike, by stage. */
 const CLOCK_STAGES = new Set(['fry', 'smolt', 'ocean', 'return']);
 // River bears too (AI Wild playtest 3: from the bear's mark to the swipe could not be timed).
@@ -75,7 +93,7 @@ const CLOCK_KINDS = new Set(['trout', 'merganser', 'seal', 'birdShadow', 'orca',
  * smolt run's bird and merganser came with two markers and one line, and the right move for each was not on screen).
  */
 const ACTION: Partial<Record<string, Partial<Record<string, string>>>> = {
-  smolt: { birdShadow: 'dive', merganser: 'burst past', seal: 'still, burst on lunge', trout: 'burst on' },
+  smolt: { birdShadow: 'dive', merganser: 'burst past', trout: 'burst on' },
   fry: { merganser: 'dive deep' },
   // AI first-timer round 2: the HOOKED ring said nothing to do.
   return: { lure: 'burst' },
@@ -91,10 +109,19 @@ const ACTION: Partial<Record<string, Partial<Record<string, string>>>> = {
  */
 export function actionFor(w: World, e: Entity): string | undefined {
   if (w.stageId === 'smolt' && e.kind === 'birdShadow' && smoltView(w)?.section === 'estuary') return 'dive, then up';
-  if (w.stageId === 'smolt' && e.kind === 'seal' && e.state === 'lunge') return 'lunging: burst';
+  // A seal: which way to turn to have it beside you, then still (the smolt run) or on (at sea), and burst ahead, across
+  // its path, as it lunges (AI phone playtest 6: "side-on and burst" never said which way, and the player burst
+  // straight at it; at sea the literal player turning away from the lunge was taken 11 times in 60, turning to have it
+  // beside first 0 times).
+  if ((w.stageId === 'smolt' || w.stageId === 'ocean') && e.kind === 'seal') return sealWords(w, e);
   if (e.state === 'warn' && w.stageId === 'fry' && e.kind === 'merganser' && tooShallowToDive(w)) return 'out to deep water';
   // A Dolly Varden hunting the fry (AI first-timer round 4: in the deep by day an unlabelled mark turned red and the
   // fry was taken): near the weeds, into them (the weeds mark shows); out in open water, swim on away from it.
+  // A Dolly Varden and a merganser at once (AI phone playtest 6: "into the weeds" on the char's mark and "out past the
+  // weeds… dive" on the bird's line, and the player swam into the char): fryTwoHunters.
+  const two = w.stageId === 'fry' && (e.kind === 'trout' || e.kind === 'merganser') ? fryTwoHunters(w) : null;
+  if (two && e.kind === 'trout' && (e.state === 'warn' || e.state === 'chase')) return two.agree ? TWO_HUNTERS.charAway : two.first === 'char' ? TWO_HUNTERS.charFirst : TWO_HUNTERS.next;
+  if (two && !two.agree && e.kind === 'merganser' && two.first === 'char') return TWO_HUNTERS.next;
   if (w.stageId === 'fry' && e.kind === 'trout' && (e.state === 'warn' || e.state === 'chase')) return fryCharWay(w) === 'weeds' ? 'into the weeds' : 'swim on away';
   if (e.state === 'warn' && w.stageId === 'smolt' && e.kind === 'birdShadow' && tooShallowToDive(w)) return 'burst to deep water';
   // At sea an orca or a salmon shark charges in a straight line at where the fish is when its warning ends (ocean.ts
@@ -103,6 +130,32 @@ export function actionFor(w: World, e: Entity): string | undefined {
   if (w.stageId === 'ocean' && (e.kind === 'shark' || e.kind === 'orca') && e.state === 'warn') return acrossWords(w, e);
   return ACTION[w.stageId]?.[e.kind];
 }
+
+/** The words on the two hunters' marks in the lake (fryTwoHunters). */
+/** Off for before-and-after probes (tests only): the lake's marks as they were with both hunters about. */
+export const TWO_HUNTERS_ON = { on: true };
+export const TWO_HUNTERS = { charFirst: 'first: into the weeds', charAway: 'swim on away, deep', next: 'next' } as const;
+
+/**
+ * A Dolly Varden and a merganser hunting the fry at once (AI phone playtest 6). Out in open water one order is true for
+ * both (`agree`): swim on away from the char and deep, into the dark where it loses sight and below the bird's reach.
+ * Near the weeds the two ways out are opposite (the weed bed hides a fry from a char, but the bird reaches the whole
+ * shelf), so the one that strikes first (`first`: the less time left before its chase or dive) gets the marks and the
+ * words, and the other's mark says "next". Null unless both hunt. Pure.
+ */
+export function fryTwoHunters(w: World): { first: 'char' | 'merganser'; agree: boolean } | null {
+  if (w.stageId !== 'fry' || !TWO_HUNTERS_ON.on) return null;
+  const chars = w.live('trout').filter((t) => t.state === 'warn' || t.state === 'chase');
+  const birds = w.live('merganser').filter((m) => m.state === 'warn' || m.state === 'dive' || m.state === 'chase');
+  if (!chars.length || !birds.length) return null;
+  const way = fryCharWay(w);
+  if (!way) return null;
+  const tc = Math.min(...chars.map((t) => (t.state === 'chase' ? 0 : Math.max(0, t.timer))));
+  // A merganser's warning ends in a dive before its chase (fry.ts: 0.5 s).
+  const tm = Math.min(...birds.map((m) => (m.state === 'warn' ? Math.max(0, m.timer) + FRY_DIVE_TIME : 0)));
+  return { first: tc <= tm ? 'char' : 'merganser', agree: way === 'away' };
+}
+const FRY_DIVE_TIME = 0.5;
 
 /** The sea's chargers: a turn this small (rad) or less counts as already across its path. */
 export const ACROSS = {
@@ -131,7 +184,42 @@ export function acrossTurn(w: World, e: Entity): -1 | 0 | 1 {
 }
 
 /** The words for acrossTurn. */
-export const ACROSS_WORDS = { left: 'turn left till it is beside you, swim', right: 'turn right till it is beside you, swim', on: 'beside you: swim on across' } as const;
+export const ACROSS_WORDS = { left: 'turn left: put it beside you', right: 'turn right: put it beside you', on: 'beside you: swim on across' } as const;
+
+/** A seal's words (sealWords), on the smolt run (hold still side-on) and at sea (keep swimming with it beside you). */
+export const SEAL_WORDS = {
+  smolt: { left: 'turn left, side-on, still', right: 'turn right, side-on, still', on: 'side-on: still, burst on lunge' },
+  ocean: { left: 'turn left: put it beside you', right: 'turn right: put it beside you', on: 'beside you: burst on lunge' },
+  lunge: 'lunging: burst ahead',
+} as const;
+
+/**
+ * Which way to turn to be side-on to a seal on the smolt run: square to the line to it, facing the side with more
+ * water (away from the nearer bank: the move the estuary's literal player lived by, aifixWild2.test.ts), or the
+ * smaller turn mid-river. +1 right, -1 left, 0 already side-on (within ACROSS.done). Pure.
+ */
+export function sealSideTurn(w: World, e: Entity): -1 | 0 | 1 {
+  const fish = w.body.pos;
+  const b = Math.atan2(e.pos.z - fish.z, e.pos.x - fish.x);
+  const toRight = wrap(b - Math.PI / 2 - w.body.yaw);
+  const toLeft = wrap(b + Math.PI / 2 - w.body.yaw);
+  // The heading's sideways (z) share: the side-on heading that points away from the nearer bank (toward z 0).
+  const open = (h: number) => -Math.sin(w.body.yaw + h) * Math.sign(fish.z);
+  const pick = Math.abs(fish.z) > SEAL_SIDE.mid ? (open(toRight) >= open(toLeft) ? toRight : toLeft) : Math.abs(toRight) <= Math.abs(toLeft) ? toRight : toLeft;
+  if (Math.abs(pick) <= ACROSS.done) return 0;
+  return pick > 0 ? 1 : -1;
+}
+
+/** Within this of the river's middle (u) either side-on heading has water enough: the smaller turn. */
+export const SEAL_SIDE = { mid: 1 } as const;
+
+function sealWords(w: World, e: Entity): string | undefined {
+  if (e.state === 'lunge') return SEAL_WORDS.lunge;
+  if (e.state !== 'warn') return undefined;
+  const words = w.stageId === 'smolt' ? SEAL_WORDS.smolt : SEAL_WORDS.ocean;
+  const t = w.stageId === 'smolt' ? sealSideTurn(w, e) : acrossTurn(w, e);
+  return t < 0 ? words.left : t > 0 ? words.right : words.on;
+}
 
 function acrossWords(w: World, e: Entity): string {
   const t = acrossTurn(w, e);
@@ -199,7 +287,7 @@ export function activeThreats(w: World): ActiveThreat[] {
     const sculpinHot = e.kind === 'sculpin' && (e.state === 'strike' || (e.state === 'probe' && !!e.home && Math.hypot(e.home.x - fish.x, e.home.z - fish.z) < SCULPIN_NEAR));
     // In the estuary a gull's dive is for a moment, back up into the brackish water after (AI Wild playtest 2b).
     const act = actionFor(w, e);
-    const clock = e.state === 'warn' && CLOCK_KINDS.has(e.kind) && CLOCK_STAGES.has(w.stageId) ? Math.max(0, Math.min(1, e.timer / WARN_CLOCK_FULL)) : undefined;
+    const clock = e.state === 'warn' && CLOCK_KINDS.has(e.kind) && CLOCK_STAGES.has(w.stageId) ? Math.max(0, Math.min(1, e.timer / clockFull(w, e))) : undefined;
     out.push({ id: e.id, kind: e.kind, marker: { x: target.x, y, z: target.z }, at: { ...e.pos }, label: act ? `${label} · ${act}` : label, hot: HOT.has(e.state) || sculpinHot, ...(clock !== undefined ? { left: clock } : {}) });
   }
   // The jack's opening: beside a crowd pair whose males are fighting, else beside the player's own female.
@@ -319,7 +407,10 @@ export function fryEscapes(w: World): ActiveThreat[] {
   const surf = w.arena.surfaceY;
   const reach = w.p.get('fry.mergReach');
   const merg = w.live('merganser').some((m) => m.state === 'warn' || m.state === 'dive' || m.state === 'chase');
-  if (merg && surf - fish.y < reach && surf - w.arena.floor(fish.x, fish.z) < reach + FRY_ESCAPE.deepMargin) {
+  // With a Dolly Varden and a merganser at once near the weeds, only the first one's way out is marked (fryTwoHunters).
+  const two = fryTwoHunters(w);
+  const deepFirst = !two || two.agree || two.first === 'merganser';
+  if (merg && deepFirst && surf - fish.y < reach && surf - w.arena.floor(fish.x, fish.z) < reach + FRY_ESCAPE.deepMargin) {
     const spot = nearestDeep(w, reach + FRY_ESCAPE.deepMargin);
     if (spot) {
       // At the fry's own depth, not down in the deep (AI first-timer, round three: a mark below said "dive", and diving on
@@ -329,7 +420,7 @@ export function fryEscapes(w: World): ActiveThreat[] {
       out.push({ id: -4, kind: 'deep', marker: at, at, label: 'deep water · swim out', hot: false, opening: true });
     }
   }
-  if (fryCharWay(w) === 'weeds') {
+  if (fryCharWay(w) === 'weeds' && (!two || two.first === 'char')) {
     // Well inside the weed bed (AI first-timer, round three: 1.5 u in, the ring sat on a fry at the edge and could not
     // say where the weeds were), down among the weeds where the fry is above them, never above the water.
     // Across from the fry, but where the weed bed is deep enough to swim into: toward the lake's corners the shelf

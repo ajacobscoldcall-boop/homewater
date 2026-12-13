@@ -820,6 +820,8 @@ and one `step()` a frame; the first-draw pass (`draw: true`) clears the canvas, 
 picture is drawn over the canvas in the same frame or nothing is on it yet. Review scripts that wait for the
 title backdrop should wait for `backdrop.draws > 0`, not `backdrop.active` (it is built before its first draw).
 
+**13 Dec (Documentary view fixes):** the title's JavaScript had grown to 496.0 KB gzipped, past the 495 KB the smoke test allows (493.9 before that round). Settings (with its Audio, Graphics and Play log panels) now loads when first opened, through `src/app/lazyScreens.ts` (`settingsScreen`, prefetched with the other screens 3 s after the title): 493.6 KB.
+
 ## After the third weekend (12 Dec)
 
 A speed comparison between last weekend's build (`36a1f2d`, "before") and today's head ("after"), 3 rounds on Low

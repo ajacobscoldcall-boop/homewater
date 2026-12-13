@@ -65,7 +65,7 @@ export const CAMERA = {
    * `maxLook` times the boom's length so the fish itself always stays well inside the frame.
    * Off with reduced motion and while a cinematic shot plays.
    */
-  threat: { swingShare: 0.5, maxSwing: 1.0, lookShare: 0.3, maxLook: 0.4, follow: 1.8, range: 30 },
+  threat: { swingShare: 0.5, maxSwing: 1.0, lookShare: 0.3, maxLook: 0.4, follow: 1.8, range: 30, lineCone: 0.45, lineSwing: 0.8 },
   /** The weight of the same soft look toward a hunter making its pass at sea (AI first-timer playtest). */
   passLook: 0.7,
   /**

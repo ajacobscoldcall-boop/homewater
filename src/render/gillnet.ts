@@ -20,6 +20,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Entity } from '../sim/types';
 import type { World } from '../sim/world';
 import { NET_ENDS, NET_LOOK } from './netConfig';
+import { quality } from './quality';
 import { MODEL_SCALE } from './scaleConfig';
 import { plantView } from './env/kit';
 
@@ -122,7 +123,12 @@ export function buildGillnet(w: World, net: Entity): THREE.Object3D[] {
   }
   if (ends.length) {
     const N = NET_ENDS;
-    const buoys = new THREE.InstancedMesh(new THREE.SphereGeometry(MODEL_SCALE.netFloat * N.buoy, 10, 8), new THREE.MeshStandardMaterial({ color: N.buoyColour, roughness: 0.6 }), ends.length);
+    const low = quality.envDetail === 0;
+    const buoys = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(MODEL_SCALE.netFloat * N.buoy * (low ? N.lowBuoy : 1), 10, 8),
+      new THREE.MeshStandardMaterial({ color: N.buoyColour, roughness: 0.6, emissive: N.buoyColour, emissiveIntensity: low ? N.lowGlow : N.glow }),
+      ends.length,
+    );
     const rope: number[] = [];
     ends.forEach((ez, i) => {
       buoys.setMatrixAt(i, tmpM.makeTranslation(x, -0.04, ez));

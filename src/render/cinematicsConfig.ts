@@ -36,6 +36,13 @@ export const CINEMATICS = {
    * estuary's shot of a fish near the bed came in right against it).
    */
   raiseSteps: [-0.3, 0, 0.4, 0.9] as readonly number[],
+  /**
+   * Other fish near the shot's camera (AI Documentary playtest 6: "This is the river" framed the inside of a fellow
+   * migrant's open mouth for 2 s): the camera keeps this far (× that fish's size, in fish lengths ≈ world units at
+   * size 1) from each of these kinds, pushed straight away from it.
+   */
+  fishClear: 1.5,
+  fishClearKinds: ['migrant', 'smolt', 'sockeye', 'brood', 'pink', 'crowdFemale', 'crowdMale', 'crowdJack', 'rivalMale', 'rivalFemale', 'female', 'guardMale', 'jack'] as readonly string[],
   /** Keep the camera this far outside banks and walls. */
   wallClear: 0.4,
   /** In the egg stage the camera sits down among the cobbles. */

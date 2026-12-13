@@ -297,10 +297,11 @@ describe('the smolt run: the bank, the way downstream and the bird at the edge',
     const { w } = newWorld({ startStage: 2, seed: 3 });
     w.body.pos = { x: 290, y: -2.5, z: 0 };
     const sl = w.spawn('seal', { x: 316, y: -5.5, z: 3 }, { radius: 1.2, state: 'warn', timer: 1 });
-    expect(activeThreats(w).find((t) => t.kind === 'seal')!.label).toBe('seal · still, burst on lunge');
+    // Which way to turn to be side-on to it (AI phone playtest 6), then the burst as it lunges.
+    expect(activeThreats(w).find((t) => t.kind === 'seal')!.label).toMatch(/^seal · turn (left|right), side-on, still$/);
     sl.state = 'lunge';
     const t = activeThreats(w).find((x) => x.kind === 'seal')!;
-    expect(t.label).toBe('seal · lunging: burst');
+    expect(t.label).toBe('seal · lunging: burst ahead');
     expect(t.hot).toBe(true);
   });
 });

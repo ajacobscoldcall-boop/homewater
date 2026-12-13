@@ -61,6 +61,12 @@ export interface CameraAim {
   threatWeight?: number;
   /** How far the boom may swing toward the threat (rad); `CAMERA.threat.maxSwing` when absent. */
   threatSwing?: number;
+  /**
+   * The threat charges in a straight line (an orca, a salmon shark): coming down the camera's line of sight it can't be
+   * judged until it fills the screen (AI Documentary playtest 6), so the boom swings at least `CAMERA.threat.lineSwing`
+   * aside while it lies within `lineCone` of that line, ahead or behind, and its path is seen across the frame.
+   */
+  threatCharge?: boolean;
   /** Hunters' drawn bodies near the fish (hunterLens.ts): the camera keeps clear of them. */
   hunters?: readonly Capsule[];
   /** 0..1: how far to bring the chase view in behind the fish, off its side (a gillnet line ahead on the return: the
@@ -238,6 +244,10 @@ export class CameraRig {
         const delta = wrap(bearing - (this.yaw + this.sideSign * v.side));
         const maxSwing = aim.threatSwing ?? c.threat.maxSwing;
         swingWant = Math.max(-maxSwing, Math.min(maxSwing, delta * c.threat.swingShare)) * wgt;
+        if (aim.threatCharge && (Math.abs(delta) < c.threat.lineCone || Math.abs(delta) > Math.PI - c.threat.lineCone)) {
+          const sign = Math.abs(this.swing) > 0.05 ? Math.sign(this.swing) : this.sideSign;
+          if (Math.abs(swingWant) < c.threat.lineSwing * wgt) swingWant = sign * c.threat.lineSwing * wgt;
+        }
         lookWant = wgt;
         this.lastThreat.x = t.x;
         this.lastThreat.y = t.y;

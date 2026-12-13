@@ -224,7 +224,9 @@ export function buildCoast(w: World, detail: Detail): EnvParts {
     m.setPosition(px + 3, floor(px, hm + zc) + 0.2, hm + zc);
     addLog(tb, rand, m, range(rand, 5, 7), 0.3, bark.clone().multiplyScalar(0.8), 3);
   }
-  const rootMesh = new THREE.Mesh(tb.build(), envMaterial({ sway: { amp: 0.05, freq: 1.5, flowX: -0.08 }, caustics: 0.5, roughness: 1, surface: 'bark' }));
+  // The logs and roots dither out between the camera and the fish like the rocks (AI Wild playtest 6: a sunken trunk by
+  // a pool hid the fish and its out-of-reach ring as the bear took it).
+  const rootMesh = new THREE.Mesh(tb.build(), envMaterial({ sway: { amp: 0.05, freq: 1.5, flowX: -0.08 }, caustics: 0.5, roughness: 1, surface: 'bark', seeThrough: true }));
   group.add(rootMesh);
 
   // Grass trailing from the bank lips.

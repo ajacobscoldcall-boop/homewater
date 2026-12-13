@@ -19,7 +19,7 @@ import type { JournalEntry } from '../ui/journal';
 import { $, h } from '../ui/dom';
 import { narrate } from '../ui/narration';
 import { speech } from '../ui/speech';
-import { caption, narrationText } from '../ui/text';
+import { caption, docId, narrationText } from '../ui/text';
 import { Guide, type GuidePrompt } from '../ui/tutorial';
 import { SPEECH } from '../ui/speechConfig';
 import { k } from '../input/bindings';
@@ -42,6 +42,8 @@ export function flashDuration(kind: FlashKind): number {
 
 /** The ID shown on screen for a caption: its short version if it has one (and the short text exists). */
 export function screenId(id: string): string {
+  // Documentary view's line (text.ts docId) is short already: shown whole, with no "more".
+  if (docId(id) !== id) return id;
   const short = SHORT_CAPTIONS[id];
   return short && caption(short) ? short : id;
 }

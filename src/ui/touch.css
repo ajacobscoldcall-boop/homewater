@@ -78,6 +78,8 @@ body.paused #journal-chip { visibility: hidden; }
   :root[data-touch='on'] #guide .controls-picture { display: none; }
   :root[data-touch='on'] #journal-chip { top: 64px; }
   :root[data-touch='on'] #hud-objective { font-size: 12px; }
+  /* Marks: wider labels, one or two lines (AI phone playtest 6; markerLayout.ts MARK_FONT_SHORT). */
+  :root[data-touch='on'] .threat > span { max-width: 30ch; }
   /* Details (i) on a phone (AI phone playtest 4: its rows drew under the Field guide's box, and the objective ran as
      bare text into the i button). While Details is open its rows take the guide's place (the guide comes back when it
      closes), on a dark panel; the objective is boxed, clear of Details and Pause. */

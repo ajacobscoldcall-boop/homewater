@@ -1,5 +1,7 @@
 /** Presentation tuning for the falls and rapids scenery (render only; the rules are in params.json). */
 export const FALLS_FX = {
+  /** The camera keeps this far (u) outside each rapids boulder's drawn reach (sceneryProbe.ts keep-out cylinders). */
+  cameraKeepOut: 1.0,
   /** White-water particles per part, at full scenery detail. */
   sheet: 420,
   curtain: 320,

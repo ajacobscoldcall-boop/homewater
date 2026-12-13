@@ -18,8 +18,8 @@
  *   lies in still water (eggThreats.ts gravelFlow), saying whether the stream is higher or lower.
  */
 import { alevinView } from '../sim/stages/egg';
-import { fallsView } from '../sim/stages/falls';
-import { bearEscapeView, bearGoView, forkWay, hookView, returnLayout } from '../sim/stages/return';
+import { fallsView, RAPIDS_START } from '../sim/stages/falls';
+import { bearEscapeView, bearGoView, escapeStillGood, forkWay, hookView, returnLayout, type BearEscape } from '../sim/stages/return';
 import { lakeHomeView } from '../sim/stages/returnLake';
 import { bankTurnSide } from './riverWay';
 import { FALLS_WAY, fallsWayPoint } from './fallsWay';
@@ -94,6 +94,32 @@ export function escapeMark(w: World, project: Project, e: ReturnType<typeof bear
   return { ...placeOnScreen(project(at.x, at.y, at.z)), label: e.drift ? ESCAPE_LABELS.drift : ESCAPE_LABELS.swim, hot: false, opening: true, ...(e.drift ? { kind: 'drift' as const } : {}) };
 }
 
+/**
+ * The out-of-reach spot, kept (AI Wild playtest 6: chosen afresh each frame from where the fish was and which way it
+ * faced, the ring swapped sides within a second while the player steered at it, and two fish were taken chasing it).
+ * Once shown for a bear's warning, the spot stays put while that warning lasts and the spot is still out of the swipe's
+ * reach and reachable in a straight line (return.ts escapeStillGood); it is chosen again only if it stops being so, or
+ * for a new warning. Null whenever bearEscapeView is (the fish is out of reach, or no bear warns).
+ */
+export class EscapeHold {
+  private key = '';
+  private held: BearEscape | null = null;
+
+  view(w: World): BearEscape | null {
+    const e = bearEscapeView(w);
+    if (!e || e.bear === undefined || !e.aim) {
+      this.key = '';
+      this.held = null;
+      return e;
+    }
+    const key = `${w.fish.id}|${w.stageIndex}|${e.bear}|${e.aim.x.toFixed(2)},${e.aim.z.toFixed(2)}`;
+    if (key === this.key && this.held && escapeStillGood(w, this.held.at, e.aim)) return this.held;
+    this.key = key;
+    this.held = e;
+    return e;
+  }
+}
+
 /** The go mark while a river bear rests after a swipe that missed (null otherwise). */
 export function goMark(w: World, project: Project): ThreatMarker | null {
   const g = bearGoView(w);
@@ -102,7 +128,9 @@ export function goMark(w: World, project: Project): ThreatMarker | null {
 }
 
 /** The go mark's words. */
-export const GO_LABEL = 'go now · past the bear';
+// A short burst gets past (AI Wild and phone playtests 6: swimming steadily at it, a tired fish never got past before
+// the bear fished again; a burst of about a second always did, and costs less fat than five seconds of swimming).
+export const GO_LABEL = 'go now · burst past the bear';
 
 /** The out-of-reach mark's words. */
 // The drift names what to do with the keys (AI Wild playtest 5: "let go" was read as "hold S", which holds the fish
@@ -173,23 +201,29 @@ export function siltChipId(w: World): string {
  * The fork's branch already tried (AI first-timer round 2b: "This branch is not home" came twice for the same branch,
  * which looks just like the other from inside): once the fish has been up the other branch, a pale "wrong branch ·
  * tried" mark at its mouth while the fish is near the fork (AI Wild playtest 4: "tried · not home" read as a target
- * named home). Remembered per fish; once tried, the home mark shows the other branch whatever the scent.
+ * named home). Remembered for the life, across siblings (AI Wild playtest 6: a sibling went up the branch its brood-mate
+ * had already tried, 10-15% fat lost again; brood-mates share a home, World.homeWater): once tried, the home mark shows
+ * the other branch whatever the scent. Kept by side of the river, so a home rolled afresh (return.siblingSameHome off,
+ * or a reload) is never shown the wrong way.
  */
 export class BranchMemory {
-  private fish = '';
-  private tried = false;
+  private world: World | null = null;
+  /** The side of the river (z sign from the home mouth) of a branch found not to be home, or 0. */
+  private triedSide = 0;
+  private mouth = NaN;
 
   /** Note this frame; returns whether the wrong branch has been tried. */
   note(w: World): boolean {
     const lay = returnLayout(w);
-    if (w.fish.id !== this.fish) {
-      this.fish = w.fish.id;
-      this.tried = false;
+    if (w !== this.world || (lay && lay.homeMouth !== this.mouth)) {
+      this.world = w;
+      this.triedSide = 0;
+      this.mouth = lay?.homeMouth ?? NaN;
     }
-    if (!lay) return this.tried;
+    if (!lay) return false;
     const f = w.body.pos;
-    if (f.x > lay.fork + WAY_CUES.branchIn && f.x < lay.riverEnd && Math.sign(f.z - lay.homeMouth) === -lay.homeSide) this.tried = true;
-    return this.tried;
+    if (f.x > lay.fork + WAY_CUES.branchIn && f.x < lay.riverEnd && Math.sign(f.z - lay.homeMouth) === -lay.homeSide) this.triedSide = -lay.homeSide;
+    return this.triedSide !== 0 && this.triedSide === -lay.homeSide;
   }
 
   /** The mark, while near the fork after the wrong branch was tried. */
@@ -239,6 +273,10 @@ export const STUCK = {
   ahead: 1.5,
   /** ...water shallower than this (u, × the fish's size). */
   bankWater: 0.9,
+  /** Documentary view: facing downstream this long (s), or pushing on this long (s) while moving up the river slower than docHeadway (u/s), shows the upstream light. */
+  docTurned: 0.6,
+  docNoWay: 1.5,
+  docHeadway: 0.4,
   /** The upstream mark lies this far (u) up the river from the fish. */
   lead: 9,
   /**
@@ -253,6 +291,14 @@ export const STUCK = {
   forkClear: 12,
   /** Heading down the home river within `mouthWarn` u of its mouth, after having been further up: a line says so. */
   mouthWarn: 18,
+  /**
+   * No headway (AI Wild and phone playtests 6: in the rapids, swimming steadily held a fish in place 30-40 s with no mark,
+   * chip or line, while short bursts got through at once): swimming upstream (facing within `upCos`) and pushing, but
+   * gaining less than `headwayGain` u in `headwayAfter` s, shows the upstream mark (in the rapids saying to burst rock to
+   * rock) and, in the rapids, a chip.
+   */
+  headwayAfter: 3,
+  headwayGain: 1.5,
 } as const;
 
 /**
@@ -272,6 +318,8 @@ export class StuckWatch {
   private lostWay = false;
   private furthest = -Infinity;
   private turnedT = 0;
+  /** Seconds pushing on without getting up the river (Documentary view). */
+  private noWayT = 0;
   private leaveSaid = false;
   /** stuckT when the chip's side was last chosen. */
   private sideAt = 0;
@@ -283,6 +331,10 @@ export class StuckWatch {
   side: 1 | -1 = 1;
   /** Heading back out of the home river's mouth: true for one frame, when its line should be said. */
   leaving = false;
+  /** Swimming upstream and pushing but getting nowhere (STUCK.headwayAfter s). */
+  noHeadway = false;
+  private hwX = -Infinity;
+  private hwT = 0;
 
   /** `known`: the fork's other branch has been tried (BranchMemory), as the home mark is given it. */
   step(w: World, dt: number, playing: boolean, known = false, coast: { x: number; z: number } | null = null): void {
@@ -294,8 +346,12 @@ export class StuckWatch {
       this.stuck = false;
       this.furthest = -Infinity;
       this.turnedT = 0;
+      this.noWayT = 0;
       this.leaveSaid = false;
       this.bearAt = -Infinity;
+      this.noHeadway = false;
+      this.hwT = 0;
+      this.hwX = -Infinity;
     }
     this.leaving = false;
     if (w.stageId !== 'return' || w.challenge || !playing) return;
@@ -350,6 +406,9 @@ export class StuckWatch {
     if (inRiver) this.furthest = Math.max(this.furthest, b.pos.x);
     if (inRiver && !pool && !fleeing && c < STUCK.downCos) this.turnedT += dt;
     else this.turnedT = 0;
+    // Pushing on but not getting up the river (Documentary view's upstream light; docPoint).
+    if (inRiver && !pool && !fleeing && b.thrust >= STUCK.pushing && b.vel.x < STUCK.docHeadway) this.noWayT += dt;
+    else this.noWayT = 0;
     const carried = inRiver && !pool && !fleeing && b.pos.x < this.furthest - STUCK.driftBack && (b.vel.x < -0.3 || c < 0);
     if (this.turnedT >= STUCK.turnedAfter || carried) this.lostWay = true;
     // Heading back out of the home river's mouth after having been further up: say so once (again after turning back up).
@@ -360,6 +419,18 @@ export class StuckWatch {
       this.lostWay = true;
     }
     if (lay && b.pos.x > lay.coast + STUCK.mouthWarn + 4) this.leaveSaid = false;
+    // No headway: facing upstream, pushing, gaining next to nothing (not in the plunge pool, whose marks lead, nor while
+    // a bear is about, when holding back is on purpose).
+    if (inRiver && !inPlungePool(w) && !fleeing && b.thrust >= STUCK.pushing && c > STUCK.upCos) {
+      if (b.pos.x > this.hwX + STUCK.headwayGain || this.hwT === 0) {
+        this.hwX = b.pos.x;
+        this.hwT = dt;
+      } else this.hwT += dt;
+    } else {
+      this.hwT = 0;
+      this.hwX = b.pos.x;
+    }
+    this.noHeadway = this.hwT >= STUCK.headwayAfter;
     if (this.upT >= STUCK.upAfter) {
       this.lostWay = false;
       this.downT = 0;
@@ -377,7 +448,34 @@ export class StuckWatch {
     if (!lay) return null;
     const f = w.body.pos;
     const inRiver = f.x > lay.coast && f.x < lay.riverEnd && Math.abs(f.z - lay.homeMouth) <= lay.riverHalf + 1;
-    if (inRiver && (this.stuck || this.lostWay)) {
+    if (inRiver && (this.stuck || this.lostWay || this.noHeadway)) return this.upstreamAt(w, known);
+    // Back out at the coast the home river's mouth is marked by coastWay.ts (homeMouthMark), one mark for both (review 12:
+    // this watch and coastWay each drew a "home river" ring there).
+    return null;
+  }
+
+  /**
+   * Documentary view's upstream (AI Documentary playtest 6: 7 of 12 deaths in the home river, where nothing on screen
+   * told upstream from down once the fish had turned in a pool or dropped back): with no marks to fall back on, the
+   * light shows as soon as the fish faces downstream (`STUCK.docTurned` s) or pushes on and makes no headway
+   * (`STUCK.docNoWay` s), besides wherever the mark would show. Null where the falls' or the fork's own cue leads.
+   */
+  docPoint(w: World, known = false): { at: { x: number; y: number; z: number }; label: string } | null {
+    const lay = returnLayout(w);
+    if (!lay) return null;
+    const f = w.body.pos;
+    const inRiver = f.x > lay.coast && f.x < lay.riverEnd && Math.abs(f.z - lay.homeMouth) <= lay.riverHalf + 1;
+    if (!inRiver) return null;
+    if (this.stuck || this.lostWay || this.noHeadway || this.turnedT >= STUCK.docTurned || this.noWayT >= STUCK.docNoWay) return this.upstreamAt(w, known);
+    return null;
+  }
+
+  /** Where "upstream" lies from the fish in the home river (the mark's place), or null where another cue leads. */
+  private upstreamAt(w: World, known: boolean): { at: { x: number; y: number; z: number }; label: string } | null {
+    const lay = returnLayout(w);
+    if (!lay) return null;
+    const f = w.body.pos;
+    {
       // One mark per place (merge of the phone, first-timer and Wild fixes of 13 Dec): in the plunge pool the falls'
       // own mark leads (fallsWay.ts), and by the fork its HOME or "back out" mark does (forkWay), so "upstream" never
       // sits on or beside them.
@@ -390,11 +488,9 @@ export class StuckWatch {
       // Below the fork, up to the fork itself, not into a branch: which branch is home is the scent's to say.
       if (f.x <= lay.fork) x = Math.min(x, lay.fork);
       const z = x > lay.fork ? lay.homeMouth + lay.homeSide * lay.riverHalf * 0.5 : lay.homeMouth;
-      return { at: { x, y: Math.min(-0.8, f.y), z }, label: STUCK_LABELS.upstream };
+      const facingUp = Math.cos(w.body.yaw) > STUCK.upCos;
+      return { at: { x, y: Math.min(-0.8, f.y), z }, label: inRapids(w) && (this.noHeadway || (this.stuck && facingUp)) ? STUCK_LABELS.rapids : STUCK_LABELS.upstream };
     }
-    // Back out at the coast the home river's mouth is marked by coastWay.ts (homeMouthMark), one mark for both (review 12:
-    // this watch and coastWay each drew a "home river" ring there).
-    return null;
   }
 
   /** The mark (soft blue, as the track's pull), or null. */
@@ -414,6 +510,26 @@ function inPlungePool(w: World): boolean {
   const f = fallsView(w);
   const x = w.body.pos.x;
   return !!f && !f.passed && x > f.poolStart - FALLS_WAY.below && x < f.lipEnd;
+}
+
+/** In the rapids below the plunge pool, in the home river, not yet over the falls (AI Wild playtest 6). Pure. */
+export function inRapids(w: World): boolean {
+  const f = fallsView(w);
+  const lay = returnLayout(w);
+  const p = w.body.pos;
+  return !!f && !!lay && !f.passed && p.x > RAPIDS_START - 2 && p.x < f.poolStart && Math.abs(p.z - lay.homeMouth) <= lay.riverHalf + 1;
+}
+
+/**
+ * At the falls, where the bear on the lip is the one that warns: below them in the plunge pool ('pool'), or just over the
+ * lip ('above'); else null. Pure.
+ */
+export function atFallsPool(w: World): 'pool' | 'above' | null {
+  const f = fallsView(w);
+  const p = w.body.pos;
+  if (!f) return null;
+  if (p.x > f.poolStart - FALLS_WAY.below && p.x < f.face) return 'pool';
+  return p.x >= f.lipEnd - 0.5 && p.x < f.lipEnd + 4 ? 'above' : null;
 }
 
 /**
@@ -492,4 +608,4 @@ function shallowAhead(w: World): boolean {
 }
 
 /** The stuck and upstream cues' words. */
-export const STUCK_LABELS = { upstream: 'upstream' } as const;
+export const STUCK_LABELS = { upstream: 'upstream', rapids: 'upstream · burst rock to rock' } as const;

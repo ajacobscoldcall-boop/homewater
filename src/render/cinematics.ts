@@ -263,6 +263,14 @@ export class Cinematics {
       P.lerpVectors(fishV, P, lo);
     }
     P.y = Math.min(a.surfaceY - CINEMATICS.surfaceClear, Math.max(a.floor(P.x, P.z) + floorClear, P.y));
+    // Clear of other fish (a shot from inside a fellow migrant's mouth), then in the water again.
+    if (clearOfFish(P, w.entities, s)) {
+      if (blocked(P.x, P.y, P.z)) {
+        P.x = Math.min(a.max.x, Math.max(a.min.x, P.x));
+        P.z = Math.min(a.max.z, Math.max(a.min.z, P.z));
+      }
+      P.y = Math.min(a.surfaceY - CINEMATICS.surfaceClear, Math.max(a.floor(P.x, P.z) + floorClear, P.y));
+    }
   }
 
   /** Letterbox bars, drawn under the HUD. Instant in reduced motion (the weight is 0 or 1 then). */
@@ -292,4 +300,35 @@ export class Cinematics {
 
 function stageKey(w: World): string {
   return `${w.fish.id}:${w.stageIndex}`;
+}
+
+/**
+ * Pushes a shot's camera point straight away from any other fish closer than `CINEMATICS.fishClear` × the player's size
+ * (fish about it are about its size; a few
+ * passes, so two fish side by side both clear). Returns whether it moved. Pure but for the point it moves.
+ */
+export function clearOfFish(P: { x: number; y: number; z: number }, entities: readonly { alive: boolean; kind: string; pos: { x: number; y: number; z: number } }[], size = 1): boolean {
+  let moved = false;
+  for (let pass = 0; pass < 3; pass++) {
+    let any = false;
+    for (const e of entities) {
+      if (!e.alive || !CINEMATICS.fishClearKinds.includes(e.kind)) continue;
+      const need = CINEMATICS.fishClear * size;
+      const dx = P.x - e.pos.x;
+      const dy = P.y - e.pos.y;
+      const dz = P.z - e.pos.z;
+      const d = Math.hypot(dx, dy, dz);
+      if (d >= need) continue;
+      // Straight away from it (straight up if the point is at its very centre).
+      const k = d > 1e-4 ? need / d : 0;
+      if (k) {
+        P.x = e.pos.x + dx * k;
+        P.y = e.pos.y + dy * k;
+        P.z = e.pos.z + dz * k;
+      } else P.y = e.pos.y + need;
+      any = moved = true;
+    }
+    if (!any) break;
+  }
+  return moved;
 }

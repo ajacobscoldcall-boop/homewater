@@ -26,7 +26,7 @@ export function guideText(text: string): string {
   return withKeys(text);
 }
 import { triggersFor } from './journal';
-import { caption, narrationText, spokenWords } from './text';
+import { caption, docWordsOn, narrationText, spokenWords } from './text';
 import { flowCueId, steerSide, type FlowSide } from './vitals';
 
 /** What the guide can see of the world in one frame. Plain data, so tests can build it. */
@@ -70,6 +70,8 @@ export interface GuideSnapshot {
   lake?: { entered: boolean; ready: boolean } | null;
   /** The return's practice ledge: its x range (falls.ts), for showing its step only near it. */
   practiceX?: [number, number] | null;
+  /** Hops tried at the practice ledge (falls.ts). */
+  practiceTries?: number;
   spawn: { dig: number; spawned: boolean; hiding: boolean; nearFemale: boolean; burial: number; passReady?: boolean; male?: boolean | 'coming' | 'fight' } | null;
   /** Which optional spawning features are on (params); absent means both on, as shipped. */
   flags?: GuideFlags;
@@ -109,6 +111,11 @@ export type GuideCounts = Readonly<Record<string, number>>;
 
 export interface GuideStep {
   text: string;
+  /**
+   * Documentary view's words for a step that names a mark this view does not draw (AI Documentary playtest 6): its
+   * cue there is a soft light (src/ui/docCues.ts). Shown and read aloud while the view is on (text.ts docWordsOn).
+   */
+  docText?: string;
   /** The step is done when this holds (for `hold` seconds, if given). */
   done: (s: GuideSnapshot, c: GuideCounts, o: GuideObs) => boolean;
   hold?: number;
@@ -178,6 +185,8 @@ const FLOWING = 0.6;
 const GUIDE_MIN_SHOW = 5;
 /** The return: the practice ledge's step shows within this many units below it. */
 const PRACTICE_NEAR = 14;
+/** The practice ledge's step goes by after this many hops tried (AI phone playtest 6). */
+const PRACTICE_TRIES = 2;
 /**
  * Fresh look 2: an onboarding step nobody did (a burst never pressed) held the guide on it for the whole lake summer,
  * so the lake's own steps never showed. Once the summer's days begin, the controls lessons are passed over.
@@ -254,6 +263,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
         },
         {
           text: 'As silt clouds the water, head {key:forward} for the aqua stream of flecks beside a big stone (marked), and get into it at its height: low {key:dive} by some stones, higher {key:rise} by others.',
+          docText: 'As silt clouds the water, head {key:forward} for the aqua stream of flecks beside a big stone (a soft blue light shows the nearest), and get into it at its height: low {key:dive} by some stones, higher {key:rise} by others.',
           done: (_s, c) => n(c, 'egg.siltOver') > 0,
           when: (_s, c) => n(c, 'warning.silt') > 0,
           // A nest without silt (a later life's, or a Wild sibling's shorter one): passed over once the yolk runs low,
@@ -360,7 +370,10 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           minShow: GUIDE_MIN_SHOW,
         },
         {
-          text: 'The river splits ahead. Keep to the middle for the fast, open main channel, where birds come often: dive {key:dive} from their shadows. Or steer right {key:steer} into the slow side channel under the roots: no birds there, but char wait.',
+          text: 'The river splits ahead. The main channel down the middle is fast and open, where birds come often: dive {key:dive} from their shadows. The side channel (marked) is slow, under the roots: no birds, but char wait. Steer {key:steer} the way its mark says.',
+          // Documentary view draws no channel marks: the side channel is named by its bank (it loops out on the right bank
+          // as the fish swims downstream, smoltChannels.ts).
+          docText: 'The river splits ahead. The main channel down the middle is fast and open, where birds come often: dive {key:dive} from their shadows. The side channel along the right-hand bank is slow, under the roots: no birds, but char wait. Steer {key:steer} into the one you choose.',
           done: (s) => !!s.channel?.chosen,
           when: (s) => !!s.channel?.ahead,
           skipIf: (s) => !s.channel || s.smoltSection === 'mouth' || s.smoltSection === 'estuary' || s.x > s.channel.x1,
@@ -369,11 +382,11 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           keys: ['steer', 'dive'],
           minShow: GUIDE_MIN_SHOW,
         },
-        { text: 'On to the sea. If a seal comes, turn side-on to it and hold still {hold:easeOff}; when it lunges, burst {key:burst}.', done: (s) => s.smoltSection === 'estuary', covers: ['smolt.seal'], keys: ['steer', 'burst'] },
+        { text: 'On to the sea. If a seal comes, turn side-on to it as its mark says and hold still {hold:easeOff}; when it lunges, burst ahead {key:burst}.', docText: 'On to the sea. If a seal comes, turn side-on to it and hold still {hold:easeOff}, then burst ahead {key:burst} the moment it strikes.', done: (s) => s.smoltSection === 'estuary', covers: ['smolt.seal'], keys: ['steer', 'burst'] },
         {
           text: 'The estuary. Ease off {hold:easeOff} in the brackish water, between the fresher water on top and the salt below, until the salt ring fills. Then on to the open sea.',
           done: never,
-          progress: (s) => (!s.salt ? '' : s.salt.ready >= s.salt.done ? (s.salt.birds ? 'ready, but gulls overhead: dive until they strike' : 'ready: swim on to the open sea (marked)') : `ready ${pct(s.salt.ready / s.salt.done)}`),
+          progress: (s) => (!s.salt ? '' : s.salt.ready >= s.salt.done ? (s.salt.birds ? 'ready, but gulls overhead: dive until they strike' : (docWordsOn() ? 'ready: swim on to the open sea, toward the soft blue light' : 'ready: swim on to the open sea (marked)')) : `ready ${pct(s.salt.ready / s.salt.done)}`),
           // Its "until the salt ring fills" is out of date once it has (then "Ready for the sea" says what to do).
           sayWhile: (s) => !s.salt || s.salt.ready < s.salt.done,
           sayNow: (s) => (s.salt && s.salt.ready < s.salt.done ? `Ready ${pct(s.salt.ready / s.salt.done)}.` : ''),
@@ -384,6 +397,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
       return [
         {
           text: 'Feed: chase the bites of food circling in the swarm, at the food mark.',
+          docText: 'Feed: chase the bites of food circling in the swarm. A soft gold light shows the nearest bite.',
           done: (_s, c) => n(c, 'eat') >= EAT_GOAL,
           // Passed over once the first season is over too (AI first-timer, round three: "0 / 5 eaten" stayed up through
           // a whole year at sea, then the guide jumped to its last step).
@@ -400,7 +414,8 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           covers: ['ocean.huntZone'],
         },
         {
-          text: 'When a hunter charges, swim across its path, not away from it. A seal: burst {key:burst} as it lunges, as at the river mouth; out here it aims ahead of you, so keep your distance and turn hard as you burst.',
+          text: 'When a hunter charges, swim across its path, not away from it. A seal aims ahead of you: turn till it is beside you, as its mark says, and as it lunges burst straight ahead {key:burst}.',
+          docText: 'When a hunter charges, swim across its path, not away from it. A seal aims ahead of you: turn till it is beside you, and as it lunges (a pale flash at the edge) burst straight ahead {key:burst}.',
           done: (_s, c) => n(c, 'ocean.orcaGone') + n(c, 'ocean.sharkGone') + n(c, 'ocean.sealGone') > 0,
           covers: ['ocean.orca', 'ocean.shark', 'ocean.seal'],
           keys: ['steer', 'burst'],
@@ -433,10 +448,13 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           // A practice leap before the falls (optional: past the ledge, the step goes by). Shown only near the ledge,
           // which is marked (AI first-timer round 2: shown from the river mouth on, it stayed up for minutes and four
           // fish, and no one could see a ledge).
-          text: 'Practice first: hop the low ledge by the bank (marked). Swim at it fast, high in the water, and burst {key:burst}.',
+          // Optional, and said so (AI phone playtest 6: read as a gate, it cost each fish 15-25% fat circling the ledge
+          // by the angler's pool): it goes by once the fish swims on past the ledge, or after two tries.
+          text: 'If you like, practise a hop over the low ledge by the bank (marked): swim at it fast, high in the water, and burst {key:burst}. Or swim on.',
+          docText: 'If you like, practise a hop over the low ledge by the bank (a soft blue light shows it): swim at it fast, high in the water, and burst {key:burst}. Or swim on.',
           done: (_s, c) => n(c, 'return.practiceLeap') > 0,
           when: (s) => s.x > (s.practiceX?.[0] ?? PRACTICE_X1) - PRACTICE_NEAR,
-          skipIf: (s) => s.coast !== null && s.x > PRACTICE_X1 + 2,
+          skipIf: (s) => s.coast !== null && (s.x > PRACTICE_X1 + 2 || (s.practiceTries ?? 0) >= PRACTICE_TRIES),
           covers: ['return.practice', 'return.practiceMiss'],
           keys: ['forward', 'burst'],
           point: 'ledge',
@@ -444,6 +462,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
         {
           // AI first-timer round 5: the step named neither of the pool's marks, which change as the fish moves (fallsWay.ts).
           text: 'Over the falls: from the "run from here" ring, swim at the "leap here" ring just under the surface, holding burst {key:burst}. A full leap ring means it will clear.',
+          docText: 'Over the falls: a soft blue light shows the foot of the pool to run from, then the spot under the low step to leap at. Swim at it just under the surface, holding burst {key:burst}. A full leap ring means it will clear.',
           done: (_s, c) => n(c, 'return.firstLeap') + n(c, 'return.chuteUp') > 0,
           skipIf: (s) => s.coast !== null && s.x > LIP_END + 1,
           covers: ['return.falls', 'return.noLeap.burst'],
@@ -451,10 +470,12 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
         },
         {
           // AI first-timer round 2: above the falls the guide said only "on past the fork", and nothing said which way.
-          // The fork's own line (which branch, or how to choose) still shows beside it, so it isn't covered.
-          text: 'On to the fork, then up whichever side the home scent specks come down. Where they thin out, turn round (marked) for the other.',
+          // The fork's own line for a clear scent (which branch) still shows beside it, so it isn't covered; the faint
+          // scent's line says what this step says (AI Wild playtest 6: watch which side more specks come down).
+          text: 'On to the fork, then up whichever side more of the home scent specks come down. Where they thin out, turn round (marked) for the other.',
+          docText: 'On to the fork, then up whichever side more of the home scent comes down. Where it thins out, turn round for the other branch: the soft blue light shows it.',
           done: (s) => !!s.lake?.entered,
-          covers: ['return.wrongBranch'],
+          covers: ['return.wrongBranch', 'return.forkFaint'],
         },
         {
           text: 'The lake. Wait out in open water until the colours ring is full: rest deep and still, where it is cool, and the time goes faster.',
@@ -465,6 +486,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           // AI first-timer round 2: after "Ready: go home" no specks were seen for 100 s.
           // AI first-timer round 5: the home mark now shows from the moment the colours are on, and leads into the site.
           text: 'Ready: go home. Follow the blue home mark (or the light at the edge) and the pale specks of home scent across the lake, into home.',
+          docText: 'Ready: go home. Follow the soft blue light (on the water ahead, or at the edge) and the pale shimmer of home scent across the lake, into home.',
           done: never,
           covers: ['return.lake.ready', 'return.lake.lostScent'],
         },
@@ -660,7 +682,8 @@ export function guidePrompt(state: GuideState, snap: GuideSnapshot): GuidePrompt
   const step = steps[state.index];
   if (!step || (step.when && !step.when(snap, state.counts))) return null;
   const now = step.sayNow?.(snap) ?? '';
-  return { text: guideText(step.text), said: now ? `${spokenWords(step.text)} ${now}` : spokenWords(step.text), covers: step.covers ?? [], urgent: !!step.urgent, keys: step.keys ?? [], progress: step.progress?.(snap, state.counts) ?? null, step: state.index + 1, total: steps.length };
+  const words = docWordsOn() && step.docText ? step.docText : step.text;
+  return { text: guideText(words), said: now ? `${spokenWords(words)} ${now}` : spokenWords(words), covers: step.covers ?? [], urgent: !!step.urgent, keys: step.keys ?? [], progress: step.progress?.(snap, state.counts) ?? null, step: state.index + 1, total: steps.length };
 }
 
 /**
@@ -717,6 +740,7 @@ export function guideSnapshot(w: World): GuideSnapshot {
     coast: returnLayout(w)?.coast ?? null,
     lake: ((v) => (v ? { entered: v.entered, ready: v.ripe >= 1 } : null))(lakeView(w)),
     practiceX: fallsView(w)?.practiceX ?? null,
+    practiceTries: fallsView(w)?.practiceTries ?? 0,
     yaw: body.yaw,
     burst: body.burst,
     spawn: sp ? { dig: sp.dig, spawned: sp.spawned, hiding: sp.owners.includes(0), nearFemale: !!female && dist(female.pos, body.pos) < near, burial: sp.burial, passReady: seasonPassReady(w), male: maleAtRedd(w) } : null,

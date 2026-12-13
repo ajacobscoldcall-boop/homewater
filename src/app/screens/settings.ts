@@ -8,9 +8,9 @@ import { hasNarration } from '../../ui/narration';
 import { accessPanel, gameplayPanel } from '../../ui/accessibility';
 import { controlsPanel } from '../../ui/controls';
 import { h } from '../../ui/dom';
-import { playLogPanel } from '../../ui/playLogPanel';
+import { playLogModule, unavailableNote, withScreen } from '../lazyScreens';
 import type { App } from '../App';
-import { saveSettings, type Settings } from '../settings';
+
 import { graphicsControls, lookControls, narrationControls, soundControls } from './options';
 import { showScreen } from './screen';
 import { speechControls } from './speechControls';
@@ -31,31 +31,10 @@ export const SETTINGS_TABS: { tab: SettingsTab; label: string; id: string }[] = 
 /** The tab Settings opens on: the last one used this session. */
 let lastTab: SettingsTab = 'gameplay';
 
-/** The content warning, shared by Settings (Content) and first-run setup (screens/setup.ts). */
-export const CONTENT_WARNING =
-  'this game shows predation, deaths from fishing, wounds and decay. Unflinching shows them plainly, with blood in the water; Documentary cuts away before the worst.';
-
-/** The two gore choices; picking one saves it and calls `changed`. */
-export function goreChoice(app: App, changed: () => void): HTMLElement {
-  const btn = (g: Settings['gore'], label: string, desc: string) =>
-    h(
-      'button',
-      {
-        class: 'choice',
-        'data-gore': g,
-        'aria-pressed': String(app.settings.gore === g),
-        onclick: () => {
-          app.settings.gore = g;
-          app.renderer.gore.mode = g;
-          saveSettings(app.settings);
-          changed();
-        },
-      },
-      label,
-      h('span', {}, desc),
-    );
-  return h('div', { class: 'grid3', role: 'group', 'aria-label': 'Gore' }, btn('unflinching', 'Unflinching', 'Predation and decay shown plainly.'), btn('documentary', 'Documentary', 'Deaths cut away before the worst of it.'));
-}
+// The content warning and the gore choice live in content.ts (first-run setup uses them; Settings is loaded only
+// when opened: lazyScreens.ts).
+export { CONTENT_WARNING, goreChoice } from './content';
+import { CONTENT_WARNING, goreChoice } from './content';
 
 /** A simple tab body with a heading, content and the shared Back button. */
 function page(id: string, title: string, back: () => void, ...content: (HTMLElement | null)[]): HTMLElement {
@@ -129,9 +108,23 @@ export function showSettings(app: App, back: () => void, tab: SettingsTab = last
         h('p', { class: 'muted small' }, 'Deaths caused by people show scales, never blood, in both.'),
       );
       break;
-    case 'playlog':
-      body = playLogPanel(app.playLog, back);
+    case 'playlog': {
+      // Loaded when first wanted (src/app/lazyScreens.ts): the tab's place holds a short line until it is.
+      const slot = h('div', { class: 'panel options', id: 'playlog-loading' }, h('p', { class: 'muted small' }, 'Loading…'));
+      body = slot;
+      withScreen(
+        playLogModule,
+        (m) => {
+          if (slot.isConnected) slot.replaceWith(m.playLogPanel(app.playLog, back));
+        },
+        // Said in the tab's place, only while it is still there (review 16: the whole "could not be loaded" screen came up
+        // over whatever the player had gone on to, even play, and its Back reopened this tab to fail again).
+        () => {
+          if (slot.isConnected) slot.replaceWith(unavailableNote('playlog-unavailable', back));
+        },
+      );
       break;
+    }
   }
   showScreen(
     h(

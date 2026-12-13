@@ -207,20 +207,54 @@ export class HudView {
     el.style.opacity = cue.strength.toFixed(2);
   }
 
+  /** An element's `data-kind` (Documentary view's edge lights and glow take their colour from it). */
+  dataKind(id: string, kind: string): void {
+    if (!this.changed(`kind:${id}`, kind)) return;
+    this.el(id).dataset.kind = kind;
+  }
+
+  /**
+   * Documentary view's soft glow over a place on screen (docCues.ts): a coloured light with no ring or words, or none.
+   * Moved by a transform, so a move is not a repaint.
+   */
+  wayGlow(id: string, g: { x: number; y: number; kind: string; strength: number } | null): void {
+    const value = g ? `${g.x.toFixed(3)}|${g.y.toFixed(3)}|${g.kind}|${g.strength.toFixed(2)}` : '';
+    if (!this.changed(`glow:${id}`, value)) return;
+    const el = this.el(id);
+    if (!g) {
+      el.classList.remove('shown');
+      return;
+    }
+    el.classList.add('shown');
+    el.dataset.kind = g.kind;
+    el.style.transform = `translate(${(g.x * window.innerWidth).toFixed(1)}px, ${(g.y * window.innerHeight).toFixed(1)}px) translate(-50%, -50%)`;
+    el.style.opacity = g.strength.toFixed(2);
+  }
+
   /**
    * The egg's flow arrow (vitals.ts flowArrow): an arrowhead beside the alevin pointing upstream on screen, amber
    * while the alevin should turn, pale while it already faces into the shifting flow; hidden when null.
    */
-  flowArrow(id: string, a: { x: number; y: number; angle: number; turn: boolean } | null): void {
-    const value = a ? `${a.x.toFixed(3)}|${a.y.toFixed(3)}|${a.angle.toFixed(2)}|${a.turn}` : '';
+  flowArrow(id: string, a: { x: number; y: number; angle: number; turn: boolean; label?: string; lx?: number; ly?: number } | null): void {
+    const value = a ? `${a.x.toFixed(3)}|${a.y.toFixed(3)}|${a.angle.toFixed(2)}|${a.turn}|${a.label ?? ''}` : '';
     if (!this.changed(`arrow:${id}`, value)) return;
     const el = this.el(id);
     el.hidden = !a;
+    // Its word ("upstream"), upright, just below it (AI phone playtest 6: the arrow pointing up the screen beside
+    // a chip saying "turn left" read as an order to swim up).
+    const tag = document.getElementById(`${id}-label`);
+    if (tag) tag.hidden = !a || !a.label;
     if (!a) return;
     el.classList.toggle('turn', a.turn);
     el.style.left = `${(a.x * 100).toFixed(2)}%`;
     el.style.top = `${(a.y * 100).toFixed(2)}%`;
     el.style.transform = `translate(-50%, -50%) rotate(${a.angle.toFixed(2)}rad)`;
+    if (tag && a.label) {
+      if (tag.textContent !== a.label) tag.textContent = a.label;
+      tag.classList.toggle('turn', a.turn);
+      tag.style.left = `${((a.lx ?? a.x) * 100).toFixed(2)}%`;
+      tag.style.top = `${((a.ly ?? a.y) * 100).toFixed(2)}%`;
+    }
   }
 
   /** Threat markers, updated in place. */

@@ -14,30 +14,31 @@ import type { World } from '../../sim/world';
 import { hudHint } from '../../ui/controls';
 import { h } from '../../ui/dom';
 import { HudView, type ThreatMarker } from '../../ui/hudView';
-import { caption, narrationText, OBJECTIVES, sexSymbol, STAGE_TITLES } from '../../ui/text';
+import { caption, narrationText, OBJECTIVES, sexSymbol, STAGE_TITLES, useDocWords } from '../../ui/text';
 import { dryView } from '../../sim/challenges/dryRun';
-import { FISH_FRAME, VITALS } from '../../ui/hudConfig';
+import { FISH_FRAME, RETURN_HINTS, VITALS } from '../../ui/hudConfig';
 import { heatTollBar, waterBars } from '../../ui/waterHud';
 import { groundsHeat } from '../../sim/stages/heatToll';
 import type { App } from '../App';
-import { activeThreats, threatFocus, type ActiveThreat } from '../../render/threats';
+import { activeThreats, fryTwoHunters, threatFocus, type ActiveThreat } from '../../render/threats';
 import { whereOnScreen, type DirCue } from '../directionVoice';
 import { SPEECH } from '../../ui/speechConfig';
 import { access } from '../../ui/accessibility';
-import { behindLabels, clearOfGuide, edgeShadow, FLOW_FACING, MarkWords, placeOnScreen, returnMarkers, spreadEdgeMarkers, trackForMarks, threatMarkers, trackEdgeCue, Vitals } from '../../ui/vitals';
+import { behindLabels, clearOfGuide, FLOW_FACING, MarkWords, placeOnScreen, returnMarkers, spreadEdgeMarkers, trackForMarks, threatMarkers, Vitals } from '../../ui/vitals';
 import { foodMarks } from '../../render/foodMarks';
 import { fryView } from '../../sim/stages/fry';
 import { bearEscapeView, bearGoView, fishWay, netAhead, trackView } from '../../sim/stages/return';
-import { layoutMarkers, layoutOffTouch, NetGapPointer, placedMemory, touchKeepOut, type Box, type EdgeBox, type NetLines } from '../../ui/markerLayout';
+import { layoutMarkers, layoutOffTouch, MARK_FONT, MARK_FONT_SHORT, NetGapPointer, placedMemory, touchKeepOut, touchThumbBoxes, type Box, type EdgeBox, type MarkFont, type NetLines } from '../../ui/markerLayout';
 import { touchActive } from '../../input/touchMode';
 import { hideMark } from '../../ui/sculpinWay';
 import { FALLS_LABELS, FallsWay } from '../../ui/fallsWay';
 import { lakeFatChip } from '../../ui/lakeFat';
-import { BranchMemory, escapeMark, goMark, HOME_LABELS, homeEdgeCue, homeMark, homeWay, ledgeMark, siltMark, STUCK_LABELS, upstreamEdgeCue, wayOnEdgeCue } from '../../ui/wayCues';
+import { BranchMemory, EscapeHold, escapeMark, goMark, HOME_LABELS, homeMark, homeWay, ledgeMark, siltMark, STUCK_LABELS } from '../../ui/wayCues';
 import { bankChipId, fryCoverChip, RIVER_WAY_LABELS, smoltBirdChip, SmoltWayWatch } from '../../ui/riverWay';
-import { COAST_LABELS, CoastWay, coastWayEdgeCue, coastWayMark } from '../../ui/coastWay';
+import { COAST_LABELS, CoastWay, coastWayMark } from '../../ui/coastWay';
 import { eggWayMark } from '../../ui/eggWay';
 import { fishFrameShift, framesFish } from '../../ui/fishFrame';
+import { docThreatEdge, docWayCue, fryFoodWay, markPoint, type DocWay } from '../../ui/docCues';
 
 /** How often (ms) the touch HUD's boxes are measured for the markers to keep off (a measure forces a layout). */
 const KEEP_OUT_EVERY = 250;
@@ -81,6 +82,11 @@ export class PlayHud {
   /** The fork's branch already tried (wayCues.ts). */
   private readonly branches = new BranchMemory();
   private readonly fallsWay = new FallsWay();
+  /** The out-of-reach spot, kept while it stays good (AI Wild playtest 6). */
+  private readonly escapeHold = new EscapeHold();
+  /** The camera view last shown and when it changed (performance.now ms). */
+  private viewShown = '';
+  private viewAt = -Infinity;
   /** The smolt run's way: downstream, and the bank (riverWay.ts; AI first-timer, round three). */
   private readonly smoltWay = new SmoltWayWatch();
   /** The coast's way mark: the home river's mouth once left, or once lost among the mouths (coastWay.ts). */
@@ -105,6 +111,7 @@ export class PlayHud {
     this.hud.edgeShadow('edge-shadow', null);
     this.hud.flowArrow('flow-arrow', null);
     this.hud.edgeShadow('edge-pull', null);
+    this.hud.wayGlow('way-glow', null);
   }
 
   /**
@@ -119,7 +126,8 @@ export class PlayHud {
     this.measure(touch);
     // Off touch the ocean map is kept clear too (AI first-timer round 2: "thick food" was drawn over it); on touch it is
     // one of the keep-out boxes already.
-    const out = touch ? layoutMarkers(ms, this.keepOut, vw, vh, this.lastPlaced) : layoutOffTouch(clearOfGuide(ms, this.mapAt), this.guideAt, this.captionAt, vw, vh, this.lastPlaced, this.objectiveAt, [this.barsAt]);
+    const font = this.font;
+    const out = touch ? layoutMarkers(ms, this.markKeepOut, vw, vh, this.lastPlaced, font) : layoutOffTouch(clearOfGuide(ms, this.mapAt), this.guideAt, this.captionAt, vw, vh, this.lastPlaced, this.objectiveAt, [this.barsAt], font);
     this.lastPlaced = placedMemory(out);
     return out;
   }
@@ -133,6 +141,9 @@ export class PlayHud {
       this.keepOutAt = now;
       this.keepOutTouch = touch;
       this.keepOut = touch ? touchKeepOut() : [];
+      // Markers keep off where the thumbs rest too (AI phone playtest 6); the fish's framing keeps to keepOut alone.
+      this.markKeepOut = touch ? [...this.keepOut, ...touchThumbBoxes()] : [];
+      this.font = markFont(touch, window.innerHeight);
       this.guideAt = touch ? null : guideBox();
       this.captionAt = touch ? null : captionBox();
       this.objectiveAt = touch ? null : boxOf(document.getElementById('hud-objective'));
@@ -182,12 +193,55 @@ export class PlayHud {
     // The name line's full-width row is left out: a spot just under the top of the screen is still seen.
     return this.keepOut.some((b) => !(b.x0 === 0 && b.x1 === 1 && b.y0 === 0) && x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1);
   }
+  /** Whether "the Dolly Varden first" was said while the two lake hunters are about. */
+  private charFirstSaid = false;
+  /** keepOut and the thumbs' places: what markers keep off on a touch screen. */
+  private markKeepOut: Box[] = [];
+  /** How labels are set, measured with the boxes. */
+  private font: MarkFont = MARK_FONT;
   /** Where the markers were drawn last frame (the layout's memory: a marker moved off a box doesn't swap places; bug hunt 8). */
   private lastPlaced = new Map<string, { x: number; y: number }>();
+
+  /**
+   * Documentary view's places to cue, first that applies first (docCues.ts): the way out of a danger, then the way on
+   * (the egg's moving water and stone, the falls, the practice ledge, home, the coast, the smolt run's way, upstream),
+   * the magnetic track out of view, and food out of sight.
+   */
+  private docWays(app: App, w: World, threats: readonly ActiveThreat[], marks: readonly { x: number; y: number; z: number; label: string; kind: string }[], track: { lost: boolean; pull: { x: number; y: number; z: number } } | null, known: boolean, coast: { x: number; y: number; z: number } | null, downstream: { x: number; y: number; z: number } | null, tod: string | null): (DocWay | null)[] {
+    const at = (p: { x: number; y: number; z: number } | null | undefined, kind: DocWay['kind'], more: Partial<DocWay> = {}): DocWay | null => (p ? { at: p, kind, ...more } : null);
+    const escape = this.escapeHold.view(w);
+    const go = bearGoView(w);
+    const project = (x: number, y: number, z: number) => app.renderer.project(x, y, z);
+    this.fallsWay.mark(w, project);
+    const falls = this.fallsWay.shown();
+    const food = marks.find((m) => m.kind === 'food' && m.label === 'food') ?? marks.find((m) => m.kind === 'food' && m.label !== 'thin food') ?? null;
+    const calm = !threats.some((t) => !t.opening && !t.tell);
+    return [
+      at(escape?.at, 'safe'),
+      at(go?.at, 'safe'),
+      ...threats.filter((t) => t.opening && DOC_SAFE_OPENINGS.has(t.kind)).map((t) => at(t.marker, 'safe')),
+      // Spring's outlet and weeds to stay in, and a large male's female: places the lines send the fish to.
+      ...threats.filter((t) => t.opening && DOC_WAY_OPENINGS.has(t.kind)).map((t) => at(t.marker, 'way')),
+      at(markPoint((p) => eggWayMark(w, p)), 'way'),
+      at(markPoint((p) => siltMark(w, p)), 'way'),
+      at(markPoint((p) => hideMark(w, p)), 'safe'),
+      at(falls?.at, 'way'),
+      app.messages.guide.pointing() === 'ledge' ? at(markPoint((p) => ledgeMark(w, p)), 'way') : null,
+      at(homeWay(w, known)?.at, 'way'),
+      at(coast, 'way'),
+      at(downstream, 'way'),
+      at(this.vitals.stuck.docPoint(w, known)?.at, 'way'),
+      track ? { at: track.pull, kind: 'way', edgeOnly: true, strength: track.lost ? RETURN_HINTS.edgeLost : RETURN_HINTS.edgeSensed } : null,
+      at(food, 'food', { edgeOnly: w.stageId === 'ocean' && food?.label !== 'food' }),
+      w.stageId === 'fry' && calm && tod !== 'night' && fryView(w)?.phase !== 'skip' ? fryFoodWay(w.live('plankton'), w.body.pos) : null,
+    ];
+  }
 
   update(app: App, w: World, frameDt: number): void {
     // Performance: HudView writes to the DOM only when something shown has changed.
     const hud = this.hud;
+    // Documentary view's words for lines that name a mark it does not draw (text.ts docId).
+    useDocWords(access().documentaryView);
     const f = w.fish;
     const sibs = '◆'.repeat(Math.max(0, w.siblingsLeft));
     const who = w.challenge ? ' · Running dry' : ` · ${sexSymbol(f.sex)} · generation ${f.generation} · ${STAGE_TITLES[w.stageId]}`;
@@ -273,7 +327,7 @@ export class PlayHud {
     // round 5, a HOME ring and a "go now" ring on the same mouth pushed each other's words about).
     const go = doc || !playing ? null : goMark(w, project);
     // (Worked out once a frame: the spoken directions below say it too.)
-    const escape = doc || !playing ? null : bearEscapeView(w);
+    const escape = doc || !playing ? null : this.escapeHold.view(w);
     const way = doc || !playing ? [] : [go ? null : homeMark(w, project, knownBranch), escapeMark(w, project, escape), go, app.messages.guide.pointing() === 'ledge' ? ledgeMark(w, project) : null, siltMark(w, project), hideMark(w, project), this.fallsWay.mark(w, project, (x, y) => this.covered(x, y)), this.branches.mark(w, project), this.vitals.stuck.mark(w, project, knownBranch)].filter((m): m is NonNullable<typeof m> => !!m);
     // The pocket's way out (eggWay.ts): AI phone playtest 4.
     if (!doc && playing) {
@@ -285,6 +339,12 @@ export class PlayHud {
     // The coast: the home river's mouth once left, or once lost among the mouths (AI Wild playtest 5), said once.
     const coastMark = playing ? this.coastWay.step(w, frameDt) : null;
     if (coastMark?.fresh && coastMark.lost) app.messages.caption('return.mouthsLost');
+    // A Dolly Varden and a merganser at once near the weeds, the char first (AI phone playtest 6): said once a time.
+    const two = playing ? fryTwoHunters(w) : null;
+    const charFirst = !!two && !two.agree && two.first === 'char';
+    if (charFirst && !this.charFirstSaid) app.messages.caption('fry.charFirst');
+    if (!two) this.charFirstSaid = false;
+    else if (charFirst) this.charFirstSaid = true;
     if (!doc && playing) {
       if (sway.downstream) way.push(...threatMarkers([sway.downstream], project, w.body.pos));
       const mouth = coastWayMark(coastMark, project);
@@ -292,14 +352,22 @@ export class PlayHud {
     }
     const markers = [...threatMarkers(threats, project, w.body.pos), ...marks.map((m) => ({ ...placeOnScreen(project(m.x, m.y, m.z)), label: m.label, hot: false, kind: m.kind, dy: m.y - w.body.pos.y })), ...coast, ...way];
     // Edge arrows say which way to turn (and a place to go well above or below says rise or dive): AI Wild playtest 2b.
+    // Short words on a short touch screen (AI phone playtest 6: labels of three lines on the thumb buttons).
+    this.markWords.compact = framesFish(touchActive(), window.innerHeight);
     hud.threats('threats', doc || !markers.length ? [] : this.layout(spreadEdgeMarkers(this.markWords.apply(behindLabels(markers)))));
     // The way on, as the marks say to turn toward it: a bank chip that names a turn takes the same one (kv playtest 5).
     const markTurn = doc || !markers.length ? null : this.markWords.turnFor(WAY_ON_LABELS);
-    hud.edgeShadow('edge-shadow', doc ? edgeShadow(threats, w.body.pos, project) : null);
+    // Documentary view (AI Documentary playtest 6; docCues.ts): a bear's rust-red edge toward it, a hunter's lunge as a
+    // pale flash toward it, any other threat off screen the soft shadow.
+    const threatEdge = doc ? docThreatEdge(threats, w.body.pos, project) : null;
+    hud.edgeShadow('edge-shadow', threatEdge);
+    hud.dataKind('edge-shadow', threatEdge?.kind ?? 'shadow');
     this.frameFish(app, w, playing);
-    // The home river's mouth too, once left (review 12: its line says it is marked).
-    // And the smolt run's way on (review 13: "the way marked" in the estuary had nothing to show in Documentary view).
-    hud.edgeShadow('edge-pull', doc ? (trackEdgeCue(track, project) ?? (playing ? (homeEdgeCue(w, project, knownBranch) ?? coastWayEdgeCue(coastMark, project) ?? wayOnEdgeCue(sway.downstream?.marker ?? null, project) ?? upstreamEdgeCue(this.vitals.stuck, w, project, knownBranch)) : null)) : null);
+    // Every place the marks would show, as a soft light: at the edge toward it while off screen, a glow over it while on.
+    const docCue = doc && playing ? docWayCue(this.docWays(app, w, threats, marks, track, knownBranch, coastMark?.at ?? null, sway.downstream?.marker ?? null, tod), project, w.body.pos) : null;
+    hud.edgeShadow('edge-pull', docCue?.edge ?? null);
+    hud.dataKind('edge-pull', docCue?.edge?.kind ?? 'way');
+    hud.wayGlow('way-glow', docCue?.glow ?? null);
     const wayChip = smoltBirdChip(w) ?? fryCoverChip(w) ?? (sway.bank ? { id: bankChipId(markTurn ?? sway.bankSide, false), calm: false } : null) ?? lakeFatChip(w) ?? fedChip;
     this.vitals.update(hud, w, frameDt, playing, { documentary: doc, knownBranch, guideSays: (id) => app.messages.guide.says(id), project, wayChip, wayTurn: markTurn, coastWay: coastMark?.at ?? null });
     // Heading back out of the home river's mouth (AI Wild playtest 4: a fish lost below the falls swam down the whole
@@ -349,6 +417,18 @@ export class PlayHud {
     if (sea && showMap) hud.children('hud-oceanmap', oceanMapKey(sea), () => oceanMapNodes(sea));
     hud.hidden('hud-oceanmap', !showMap);
 
+    // Which view the camera is in (AI Wild playtest 6: two presses of V put a player in first person, the screen one flat
+    // colour, for some 200 reads without knowing it): named for a moment after it changes, and all the while in first
+    // person, with the key that changes it.
+    const view = app.renderer.cameraMode === 'first' ? 'first' : access().cameraView === 'high' ? 'high' : 'chase';
+    if (view !== this.viewShown) {
+      if (this.viewShown !== '') this.viewAt = performance.now();
+      this.viewShown = view;
+    }
+    const viewNote = playing && (view === 'first' || performance.now() - this.viewAt < VIEW_NOTE_MS);
+    hud.text('hud-view', viewNote ? (caption(`hud.view.${view}`) ?? '') : '');
+    hud.toggle('hud-view', 'steady', view === 'first' && performance.now() - this.viewAt >= VIEW_NOTE_MS);
+    hud.hidden('hud-view', !viewNote);
     hud.hidden('hud-bars', !app.hudDetailed);
     if (app.hudDetailed) {
       const rows: [string, number][] = [];
@@ -377,7 +457,10 @@ export class PlayHud {
 /** The marks that show the way on (the smolt run's downstream and open sea, the home river's upstream, the fork's home). */
 // The plunge pool's marks too (review 15: there the stuck chip turned by its own reckoning, which swapped sides as the
 // mark behind the fish wobbled about straight back, while the mark's arrow kept its side).
-export const WAY_ON_LABELS: readonly string[] = [RIVER_WAY_LABELS.downstream, RIVER_WAY_LABELS.sea, STUCK_LABELS.upstream, HOME_LABELS.home, HOME_LABELS.back, COAST_LABELS.home, COAST_LABELS.back, FALLS_LABELS.run, FALLS_LABELS.leap, FALLS_LABELS.unseen];
+/** How long the view's name shows after it changes (ms). */
+const VIEW_NOTE_MS = 3000;
+
+export const WAY_ON_LABELS: readonly string[] = [RIVER_WAY_LABELS.downstream, RIVER_WAY_LABELS.sea, STUCK_LABELS.upstream, STUCK_LABELS.rapids, HOME_LABELS.home, HOME_LABELS.back, COAST_LABELS.home, COAST_LABELS.back, FALLS_LABELS.run, FALLS_LABELS.leap, FALLS_LABELS.unseen];
 
 /** Seconds the sea's "eaten this season" chip stays after a bite. */
 export const FED_CHIP_SECONDS = 3.5;
@@ -434,6 +517,11 @@ function boxById(id: string): { left: number; top: number; right: number; bottom
   const hh = window.innerHeight || 1;
   return r.width > 0 ? { left: r.left / w, top: r.top / hh, right: r.right / w, bottom: r.bottom / hh } : null;
 }
+
+/** Openings that are the way out of a danger (Documentary view's green light): the lake's and the smolt run's. */
+const DOC_SAFE_OPENINGS = new Set(['deep', 'weeds']);
+/** Openings that are a place to go (Documentary view's blue light). */
+const DOC_WAY_OPENINGS = new Set(['outlet', 'stay', 'mate']);
 
 /** A weed this close counts as being in the weeds already (no direction said). */
 const IN_WEEDS = 2.5;
@@ -556,3 +644,13 @@ export function directionCues(
 }
 
 const capitalise = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/**
+ * How the HUD's labels are set on this screen (markerLayout.ts MarkFont): wider on a short touch screen (touch.css), at
+ * the caption size setting's scale (styles.css `.threat { font-size: calc(12px * var(--caption-scale)) }`).
+ */
+export function markFont(touch: boolean, vh: number): MarkFont {
+  const base = framesFish(touch, vh) ? MARK_FONT_SHORT : MARK_FONT;
+  const scale = typeof document === 'undefined' ? 1 : Number(getComputedStyle(document.documentElement).getPropertyValue('--caption-scale')) || 1;
+  return scale === 1 ? base : { ...base, scale };
+}

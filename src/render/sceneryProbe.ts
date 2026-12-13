@@ -45,17 +45,21 @@ export class SceneryProbe {
    * grey round a see-through hole on the fish). Closed meshes only: inside is told by counting faces in and out.
    */
   private passing: Solid[] = [];
+  /** Vertical cylinders the camera's boom may cross but never end inside (`userData.cameraKeepOut`: the rapids' boulders). */
+  private keepOut: { x: number; z: number; r: number }[] = [];
   private near: THREE.Mesh[] = [];
 
   /** Collect the solid meshes of a freshly built scene (its matrices must be up to date). */
   build(group: THREE.Object3D | null): void {
     this.solids = [];
     this.passing = [];
+    this.keepOut = [];
     if (!group) return;
     group.updateMatrixWorld(true);
     group.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh || o.userData.terrain) return;
+      if (Array.isArray(o.userData.cameraKeepOut)) this.keepOut.push(...(o.userData.cameraKeepOut as { x: number; z: number; r: number }[]));
       if (o.userData.cameraPass) {
         if (o.userData.cameraNoRest) {
           const s = solidOf(mesh);
@@ -78,7 +82,32 @@ export class SceneryProbe {
 
   /** Distance from `from` along unit `dir` to the first solid mesh within `max`, or Infinity. */
   rayHit(from: V3, dir: V3, max: number): number {
-    return Math.min(this.solidHit(from, dir, max), this.restInside(from, dir, max));
+    return Math.min(this.solidHit(from, dir, max), this.restInside(from, dir, max), this.keepOutHit(from, dir, max));
+  }
+
+  /**
+   * Where the boom would end inside a keep-out cylinder: the distance at which it enters that one (or `CAMERA.rayNear`
+   * when the boom starts inside it), else Infinity. Crossing one on the way out is fine. Pure geometry in x and z.
+   */
+  keepOutHit(from: V3, dir: V3, max: number): number {
+    if (!this.keepOut.length) return Infinity;
+    const ex = from.x + dir.x * max;
+    const ez = from.z + dir.z * max;
+    const a = dir.x * dir.x + dir.z * dir.z;
+    let best = Infinity;
+    for (const c of this.keepOut) {
+      if ((ex - c.x) ** 2 + (ez - c.z) ** 2 >= c.r * c.r) continue;
+      // The end lies inside: where along the boom it enters (the nearer root of |from + t dir - c| = r in x, z).
+      const fx = from.x - c.x;
+      const fz = from.z - c.z;
+      if (a < 1e-9) return CAMERA.rayNear;
+      const b = 2 * (fx * dir.x + fz * dir.z);
+      const k = fx * fx + fz * fz - c.r * c.r;
+      const disc = b * b - 4 * a * k;
+      const t0 = disc > 0 ? (-b - Math.sqrt(disc)) / (2 * a) : 0;
+      best = Math.min(best, Math.max(CAMERA.rayNear, t0));
+    }
+    return best;
   }
 
   /**

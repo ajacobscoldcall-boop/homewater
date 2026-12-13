@@ -37,7 +37,7 @@ for (const [id, raw] of entries) {
     continue;
   }
   // HUD words (`<stage>.cue.*`, e.g. the flow cue beside the yolk ring, and `hud.mark.*` on marks) sit on screen and are not narrated.
-  if (key === 'cue' || key === 'mark') {
+  if (key === 'cue' || key === 'mark' || (group === 'hud' && key === 'view')) {
     rows.push({ file: '(not recorded: HUD word)', stage, when: 'Beside the rings, while it holds', text: raw });
     continue;
   }

@@ -20,6 +20,11 @@ export interface PlayLogSettings {
   gore: string;
   cinematics: boolean;
   reducedMotion: boolean;
+  /**
+   * Documentary view (subtler cues instead of marks). Optional: logs written before it was kept (AI Documentary
+   * playtest 6) lack it and read as unknown, so `version` stays 1.
+   */
+  documentaryView?: boolean;
 }
 
 export type Role = 'female' | 'male' | 'jack' | 'male (undecided)';

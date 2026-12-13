@@ -58,7 +58,8 @@ export const VITALS = {
      * is shorter than `minPx` on screen (upstream straight along the line of sight).
      */
     round: 0.35,
-    arrow: { away: 58, probe: 0.4, minPx: 6 },
+    /** `tag`: its word ("upstream") sits this far below the arrow's middle, upright (AI phone playtest 6). */
+    arrow: { away: 58, probe: 0.4, minPx: 6, tag: 20 },
     /** Read aloud: seconds the alevin must face the flow after a turn cue before "Facing upstream" is said (kv playtest 5). */
     facingHold: 0.6,
   },
@@ -119,7 +120,7 @@ export const MARKER_LAYOUT = {
   pie: 20,
   labelHeight: 15,
   labelGap: 2,
-  charWidth: 8,
+  charWidth: 7.95,
   labelPad: 4,
   pad: 6,
   gap: 6,
@@ -137,6 +138,19 @@ export const MARKER_LAYOUT = {
    */
   stickPx: 30,
   stickBonus: 60,
+  /**
+   * AI phone playtest 6: labels wrap at word breaks within their max-width, `labelCh` ch (styles.css `.threat > span`),
+   * `labelChShort` on a short touch screen (touch.css), so a label there takes one or two lines; `chPx` is a ch of the
+   * 12 px mono face, `charWidthPlain` a lower-case, lightly spaced character (food and sighting labels).
+   */
+  labelCh: 24,
+  labelChShort: 30,
+  chPx: 7.2,
+  charWidthPlain: 7.44,
+  /** Room kept between two markers' parts (px; AI phone playtest 6: two labels side by side read as one line). */
+  markGap: 5,
+  /** A marker still on a control after the moves above is put at the nearest clear point of a grid this fine (px). */
+  gridStep: 18,
 } as const;
 
 /**
@@ -226,6 +240,13 @@ export const MARK_WORDS = {
   verticalKeep: 0.6,
   /** Frames a mark's "behind" must read the other way before its label changes (keyboard-and-voice playtest 5). */
   behindDwell: 30,
+  /**
+   * AI phone playtest 6 (arrows pointing one way, words saying another): an edge arrow with turn words leans at least
+   * this much (cosine of its angle from straight across) toward the side they name, about 65 degrees from level.
+   */
+  lean: 0.42,
+  /** A thing behind the camera is drawn at its side edge within this share of the edge's half-height from the middle. */
+  behindBand: 0.6,
 } as const;
 
 /**

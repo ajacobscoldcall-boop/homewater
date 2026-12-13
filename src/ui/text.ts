@@ -8,8 +8,27 @@ import type { DeathCause, FishIdentity, Habitat, StageId, TraitValues, YearCondi
 const CAPTIONS = (captionsFile as { captions: Record<string, string> }).captions;
 const SPOKEN_SWAPS = (spokenFile as unknown as { replace: [string, string][] }).replace;
 
+/**
+ * Documentary view's words (AI Documentary playtest 6): a line that points at a mark this view does not draw ("follow
+ * the HOME mark", "(marked)") has a `<id>.doc` caption naming the view's own cue instead (src/ui/docCues.ts: a soft
+ * light). App sets this from the setting each frame; `caption` and `narrationText` read the doc line while it is on.
+ */
+let docWords = false;
+export function useDocWords(on: boolean): void {
+  docWords = on;
+}
+export function docWordsOn(): boolean {
+  return docWords;
+}
+/** The caption ID read for `id`: its Documentary view line while the view is on and the line exists. */
+export function docId(id: string): string {
+  if (!docWords) return id;
+  const d = `${id}.doc`;
+  return CAPTIONS[d] ? d : id;
+}
+
 export function caption(id: string, vars: Record<string, string | number> = {}): string | null {
-  const text = CAPTIONS[id];
+  const text = CAPTIONS[docId(id)];
   if (!text) return null;
   // Key placeholders ({key:burst}) show the player's own keys; see src/input/bindings.ts.
   return withKeys(text).replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
@@ -21,7 +40,7 @@ export function caption(id: string, vars: Record<string, string | number> = {}):
  * recording script, so a spoken line never names a key.
  */
 export function narrationText(id: string, vars: Record<string, string | number> = {}): string | null {
-  const text = CAPTIONS[id];
+  const text = CAPTIONS[docId(id)];
   if (!text) return null;
   return spokenWords(text).replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
 }

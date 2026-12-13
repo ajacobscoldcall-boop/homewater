@@ -295,6 +295,13 @@ describe('simulation determinism', () => {
     }
   });
 
+  // The sixth Wild playtest's river rules (docs/aiplay/fixes-wild6.md) moved no hash: the cases never meet a bear's warning
+  // in reach, a resumed return, the plunge pool's rest or a faint scent at the fork. Switched off they hash the same.
+  it('with the sixth Wild playtest\'s river rules switched off, every case hashes as with them on', () => {
+    const WILD6_OFF = { 'return.escapePath': 0, 'return.bearReact': 0.9, 'return.bearWarningMax': 2.6, 'return.goMarkClear': 0, 'return.goBack': 10, 'return.poolRestHold': 0, 'return.siblingSameHome': 0, 'return.forkMisbranchScale': 1, 'return.forkClearReach': 0 };
+    for (const c of CASES) expect(hashCase(c, WILD6_OFF).hashes, c.name).toEqual(EXPECTED[c.name]);
+  });
+
   it('with smolt.warnGap and smolt.sayAgainGap at 0 the smolt run hashes as before the AI playtests\' predator fixes', () => {
     const c = CASES.find((k) => k.name === 'smolt')!;
     expect(hashCase(c, { 'smolt.warnGap': 0, 'smolt.sayAgainGap': 0, 'smolt.bankSlide': 0 }).hashes).toEqual(BEFORE_PREDATOR_FIX);

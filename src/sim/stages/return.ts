@@ -67,6 +67,8 @@ interface ReturnState {
    */
   resumeHold?: number;
   resumeAt?: Vec3;
+  /** Stage time a sibling took over mid-return (return.resumeBearGrace), or undefined for a fish that swam here. */
+  resumedTime?: number;
   scentTimer: number;
   trackTimer: number;
   /** Seconds the fish has been too far off the track to sense it (return.lostTrackGrace). */
@@ -327,7 +329,7 @@ function goWindow(w: World, bear: Entity, sameBranch: boolean): void {
   const s = st(w);
   // Below the bear, in its stretch of river (the fish it warned at, perhaps dropped well back as its line says).
   const below = bear.pos.x + RIVER_WARN_AHEAD - fish.x;
-  if (below <= 0 || below > RIVER_WARN_REACH + GO_BACK || Math.abs(fish.z - s.homeMouth) > RIVER_HALF + 1) return;
+  if (below <= 0 || below > RIVER_WARN_REACH + p.get('return.goBack') || Math.abs(fish.z - s.homeMouth) > RIVER_HALF + 1) return;
   const way = bear.pos.x + p.get('return.bearGoPast') - fish.x;
   const rest = Math.min(max, Math.max(p.get('return.bearRest'), p.get('return.bearReact') + way / p.get('return.bearGoSpeed')));
   bear.timer = rest;
@@ -335,11 +337,19 @@ function goWindow(w: World, bear: Entity, sameBranch: boolean): void {
   w.emit('caption', 'return.bearGo');
 }
 
+/**
+ * A sibling that has just taken over mid-return (AI Documentary playtest 6: at the river mouth with 60% fat, and above
+ * the falls, siblings met a bear's warning within 4-5 s, before the player had found the fish): no river bear starts a
+ * warning at it for `return.resumeBearGrace` s. 0 switches it off.
+ */
+function resumeGrace(w: World): boolean {
+  const s = st(w);
+  return s.resumedTime !== undefined && w.stageTime - s.resumedTime < w.p.get('return.resumeBearGrace');
+}
+
 /** A river bear warns at a fish within this many u of it along the river, and not more than RIVER_WARN_AHEAD above it. */
 const RIVER_WARN_REACH = 12;
 const RIVER_WARN_AHEAD = 4;
-/** A fish that dropped back this much (u) beyond the bear's warning reach still gets the go time. */
-const GO_BACK = 10;
 
 function stepBear(w: World, bear: Entity, dt: number): void {
   const p = w.p;
@@ -353,7 +363,7 @@ function stepBear(w: World, bear: Entity, dt: number): void {
     // The lip bear holds off on Field guide's first tries at the falls, and warns longer on Wild (falls.ts).
     // Only a fish in the home river: a bear does not warn at a fish up a wrong river across the land (instruction audit).
     const inHome = Math.abs(fish.z - s.homeMouth) <= RIVER_HALF + 1;
-    if (inHome && Math.abs(fish.x - bear.pos.x) < RIVER_WARN_REACH && fish.x < bear.pos.x + RIVER_WARN_AHEAD && sameBranch && !lipBearHolds(w, bear)) {
+    if (inHome && Math.abs(fish.x - bear.pos.x) < RIVER_WARN_REACH && fish.x < bear.pos.x + RIVER_WARN_AHEAD && sameBranch && !lipBearHolds(w, bear) && !resumeGrace(w)) {
       const warn = p.get('return.bearWarning') * lipBearWarnScale(w, bear);
       bear.state = 'warn';
       bear.timer = warn;
@@ -371,7 +381,11 @@ function stepBear(w: World, bear: Entity, dt: number): void {
       const react = p.get('return.bearReact');
       const coast = Math.hypot(w.body.vel.x, w.body.vel.z) > 1 ? 1 / p.get('swim.drag') : 0;
       const then = v3(fish.x + w.body.vel.x * (react + coast), fish.y, fish.z + w.body.vel.z * (react + coast));
-      if (Math.min(distXZ(bear.home, fish), distXZ(bear.home, then)) < radius && depthOf(w) < reach) {
+      // (Not for a fish already bursting on past it: it is acting, and a longer warning only lets the swipe land where it
+      // is going; AI Wild playtest 6, with the longer return.bearReact.)
+      // Nor for one swimming on that will be past its reach by the plain warning's end.
+      const acting = p.get('return.escapePath') > 0 && (w.body.burst || fish.x + w.body.vel.x * warn > bear.pos.x + RIVER_WARN_AHEAD);
+      if (!acting && Math.min(distXZ(bear.home, fish), distXZ(bear.home, then)) < radius && depthOf(w) < reach) {
         const out = escapeFrom(w, bear.home, branchSide, then);
         if (out) bear.timer = Math.max(bear.timer, Math.min(p.get('return.bearWarningMax') * lipBearWarnScale(w, bear), react + coast + out.time));
       }
@@ -435,8 +449,14 @@ export const returnStage: StageDef = {
     const p = w.p;
     resetHeatToll(w);
     const L = p.get('return.length');
-    const homeMouth = w.rng.pick(MOUTHS);
-    const homeSide: 1 | -1 = w.rng.chance(0.5) ? 1 : -1;
+    const rolledMouth = w.rng.pick(MOUTHS);
+    const rolledSide: 1 | -1 = w.rng.chance(0.5) ? 1 : -1;
+    // A sibling's home is its brood-mate's (World.homeWater); the numbers are drawn all the same, so the rest of the
+    // stage draws as before.
+    const same = p.get('return.siblingSameHome') > 0 && !!w.homeWater;
+    const homeMouth = same && w.homeWater ? w.homeWater.mouth : rolledMouth;
+    const homeSide: 1 | -1 = same && w.homeWater ? w.homeWater.side : rolledSide;
+    if (!w.homeWater && !w.challenge) w.homeWater = { mouth: homeMouth, side: homeSide };
     // The track starts away from home, so the fish must sense its way.
     const trackStartZ = w.rng.range(-30, 30);
     const s: ReturnState = { homeMouth, homeSide, prevX: 0, netXs: [], scentTimer: 0, trackTimer: 0, trackStartZ, trackBend: w.rng.range(-10, 10), riverHalf: RIVER_HALF };
@@ -479,6 +499,7 @@ export const returnStage: StageDef = {
     if (marker > 0) {
       s.resumeHold = p.get('return.resumeHold');
       s.resumeAt = { ...w.body.pos };
+      s.resumedTime = w.stageTime;
     }
     if (marker > 0) s.netsBehind = true;
     if (marker > 1) s.upRiver = true;
@@ -763,6 +784,9 @@ export interface BearEscape {
   time: number;
   /** The way is to let go and drift back with the current (no turn), not to swim. */
   drift: boolean;
+  /** The warning river bear's id and where its swipe will land (for the HUD to keep the spot it shows: EscapeHold). */
+  bear?: number;
+  aim?: Vec3;
 }
 
 /** bearEscape's spot and how to reach it (null when no river bear warns at a fish in reach). Pure. */
@@ -782,7 +806,8 @@ export function bearEscapeView(w: World): BearEscape | null {
   const soon = v3(fish.x + w.body.vel.x * ESCAPE_LOOK, 0, fish.z + w.body.vel.z * ESCAPE_LOOK);
   const bear = w.live('bear').find((b) => b.state === 'warn' && b.home && b.pos.x < L && Math.min(distXZ(b.home, fish), distXZ(b.home, soon)) < radius + margin && depthOf(w) < reach + margin);
   if (!bear?.home) return null;
-  return escapeFrom(w, bear.home, bear.pos.x > FORK ? Math.sign(bear.pos.z - s.homeMouth) : 0);
+  const out = escapeFrom(w, bear.home, bear.pos.x > FORK ? Math.sign(bear.pos.z - s.homeMouth) : 0);
+  return out ? { ...out, bear: bear.id, aim: bear.home } : null;
 }
 
 /** The time to swim past a river bear that has swiped and missed (goWindow): where to go and the share of it left. */
@@ -806,15 +831,54 @@ export function bearGoView(w: World): BearGo | null {
   if (!bear || bear.state !== 'rest') return null;
   const fish = w.body.pos;
   if (fish.x > bear.pos.x + RIVER_WARN_AHEAD) return null;
-  // Past the bear; for a bear up a branch and a fish still below the fork, first into that branch, clear of the divider.
-  const past = bear.pos.x + w.p.get('return.bearGoPast') + 1;
-  const x = bear.pos.x > FORK && fish.x < FORK + 1 ? Math.min(past, FORK + 4) : past;
-  const z = x > FORK ? s.homeMouth + s.homeSide * RIVER_HALF * 0.5 : s.homeMouth;
+  // Another bear warning or striking: its marks lead now (AI Wild playtest 6: "go now · past the bear" was still up
+  // when the next bear warned, two hunters' marks on screen at once).
+  if (w.p.get('return.goMarkClear') > 0 && w.live('bear').some((b) => b.id !== bear.id && (b.state === 'warn' || b.state === 'strike'))) return null;
+  // Just past its reach (it warns only at a fish below RIVER_WARN_AHEAD above it): reached, the mark goes (AI Wild and
+  // phone playtests 6: it lay `return.bearGoPast` + 1 u past, so a fish swimming at it was past the bear before it got
+  // there and the mark was never reached). For a bear up a branch and a fish still below the fork, first into that
+  // branch, clear of the divider.
+  const near = w.p.get('return.goMarkClear') > 0;
+  const past = bear.pos.x + (near ? RIVER_WARN_AHEAD + 1 : w.p.get('return.bearGoPast') + 1);
+  // From the other half of the river below the fork, first round the divider's end on the bear's side, as forkWay does
+  // (a fish dropped back on the other side steered straight at the branch and slid along the divider into the other one).
+  const branchSide = bear.pos.x > FORK ? Math.sign(bear.pos.z - s.homeMouth) || s.homeSide : 0;
+  const offSide = near && branchSide !== 0 && fish.x < FORK - DIVIDE_BELOW / 2 && Math.sign(fish.z - s.homeMouth) !== branchSide;
+  const x = offSide ? FORK - DIVIDE_BELOW : bear.pos.x > FORK && fish.x < FORK + 1 ? Math.min(past, FORK + 4) : past;
+  const mid = offSide ? s.homeMouth + branchSide * DIVIDE_CLEAR : x > FORK ? s.homeMouth + s.homeSide * RIVER_HALF * 0.5 : s.homeMouth;
+  // In water deep enough to swim, that it can reach in a straight line (goLane).
+  const z = near && !offSide ? goLane(w, x, mid, x > FORK ? RIVER_HALF * 0.5 - 0.8 : RIVER_HALF - 1.2, bear.pos.z) : mid;
   // Level with the bear or past it, with the mark now behind it, the fish is on its way: no mark pointing back (AI Wild
   // playtest 5: "go now · past the bear" stayed up 20 screen reads after the bear was passed, saying to turn round).
   if (fish.x >= bear.pos.x - 1 && (x - fish.x) * Math.cos(w.body.yaw) + (z - fish.z) * Math.sin(w.body.yaw) < 0) return null;
   const y = Math.max(w.arena.floor(x, z) + 0.6, Math.min(w.arena.surfaceY - 0.5, fish.y));
   return { at: v3(x, y, z), left: Math.max(0, Math.min(1, (g.until - w.stageTime) / g.total)) };
+}
+
+/**
+ * The lane at x for the go mark: mid-river (within `half` of `mid`), or the nearest lane to it, away from the bear's
+ * bank first, in water deep enough to swim that the fish can reach in a straight line (the mark had sat over a riffle's
+ * crest that the fish could not cross without rising). Mid-river first, as before: the bear fishes from its bank.
+ */
+function goLane(w: World, x: number, mid: number, half: number, bearZ: number): number {
+  const fish = w.body.pos;
+  const need = w.p.get('return.escapeWater');
+  const away = bearZ > mid ? -1 : 1;
+  let fallback = mid;
+  let bestDeep = -Infinity;
+  for (let k = 0; k <= 12; k++) {
+    for (const sgn of k === 0 ? [0] : [away, -away]) {
+      const z = mid + sgn * k * 0.5;
+      if (z < mid - half || z > mid + half) continue;
+      const water = w.arena.surfaceY - w.arena.floor(x, z);
+      if (water >= need && openWay(w, fish, x, z)) return z;
+      if (water > bestDeep) {
+        bestDeep = water;
+        fallback = z;
+      }
+    }
+  }
+  return fallback;
 }
 
 /** Seconds ahead along its way a fish counts as heading into a swipe (bearEscapeView). */
@@ -846,6 +910,7 @@ export function escapeFrom(w: World, aim: Vec3, branch: number, from: Vec3 = w.b
   const turn = p.get('swim.turnRate');
   const c = w.arena.current(fish);
   const drift = Math.max(p.get('return.escapeDriftMin'), -c.x);
+  const path = p.get('return.escapePath') > 0;
   let best: BearEscape | null = null;
   let bestScore = Infinity;
   for (let ring = 1; ring <= 5; ring++) {
@@ -862,12 +927,20 @@ export function escapeFrom(w: World, aim: Vec3, branch: number, from: Vec3 = w.b
       const clear = distXZ(aim, v3(x, 0, z)) > radius + margin;
       const deep = water - 0.6 > reach + margin;
       if (!clear && !deep) continue;
+      // The way there has to be open water (AI Wild playtest 6: just above the falls the quickest spot was "drift back"
+      // into the plunge pool, across the rock step, and a fish pinned at the lip as told was taken by the lip bear).
+      if (path && !openWay(w, fish, x, z)) continue;
       const off = Math.abs(Math.atan2(Math.sin(a - w.body.yaw), Math.cos(a - w.body.yaw)));
-      const swim = off / turn + r / speed;
+      // Against the current a fish makes less headway (AI Wild playtest 6: a spot 2 u up the crest above the falls was
+      // reckoned 0.5 s away, and a fish swimming at it as told made none against 3 u/s of water and was taken).
+      const along = path ? Math.cos(a) * c.x + Math.sin(a) * c.z : 0;
+      const swim = off / turn + r / Math.max(speed * 0.25, speed + along);
       // Behind and downstream, nearly in line: let go and the current takes the fish there with no turn.
       const back = fish.x - x;
       // (Not while it is still swimming on upstream: let go, it would coast on toward the swipe first.)
-      const carried = back > 0 && Math.abs(z - fish.z) < back * 0.5 && Math.cos(w.body.yaw) > 0 && w.body.vel.x < p.get('return.escapeDriftMin') ? back / drift : Infinity;
+      // (A fish at rest takes about 1/drag s to come up to the current's speed: AI Wild playtest 6's literal reader,
+      // letting go as told, was still on its way through the swipe when it landed.)
+      const carried = back > 0 && Math.abs(z - fish.z) < back * 0.5 && Math.cos(w.body.yaw) > 0 && w.body.vel.x < p.get('return.escapeDriftMin') ? back / drift + (path ? 1 / p.get('swim.drag') : 0) : Infinity;
       const time = Math.min(swim, carried);
       const score = time + (p.get('return.escapeUpstreamCost') * Math.max(0, x - fish.x)) / speed;
       if (score < bestScore) {
@@ -878,6 +951,41 @@ export function escapeFrom(w: World, aim: Vec3, branch: number, from: Vec3 = w.b
     }
   }
   return best;
+}
+
+/**
+ * Whether a fish can swim (or be carried) straight from `from` to (x, z): not across the falls' rock step (between the
+ * pool's face and the lip, which only a leap crosses), and through water at least `return.escapeWater` × 0.6 deep all
+ * the way (no riffle's crest, bank or boulder in between). Pure.
+ */
+export function openWay(w: World, from: Vec3, x: number, z: number): boolean {
+  if (Math.min(from.x, x) < LIP_END && Math.max(from.x, x) > FACE - 0.5) return false;
+  const need = w.p.get('return.escapeWater') * 0.6;
+  for (let i = 1; i <= 4; i++) {
+    const t = i / 5;
+    const px = from.x + (x - from.x) * t;
+    const pz = from.z + (z - from.z) * t;
+    if (w.arena.surfaceY - w.arena.floor(px, pz) < need) return false;
+  }
+  return true;
+}
+
+/**
+ * Whether a spot the HUD already shows as out of a warning bear's reach (aimed at `aim`) still is, and still reachable
+ * from where the fish is: so the mark can stay where it is instead of being chosen afresh each frame (AI Wild playtest 6:
+ * steered at, the mark swapped sides within a second). Pure.
+ */
+export function escapeStillGood(w: World, at: Vec3, aim: Vec3): boolean {
+  const s = st(w);
+  if (s.homeMouth === undefined) return false;
+  const p = w.p;
+  if (Math.abs(at.z - s.homeMouth) > RIVER_HALF - 0.6) return false;
+  const { reach, radius } = bearReachOf(w);
+  const water = w.arena.surfaceY - w.arena.floor(at.x, at.z);
+  const clear = distXZ(aim, at) > radius + p.get('return.escapeMargin') * 0.5;
+  const deep = water - 0.6 > reach + p.get('return.escapeMargin') * 0.5;
+  if (!clear && !deep) return false;
+  return p.get('return.escapePath') <= 0 || openWay(w, w.body.pos, at.x, at.z);
 }
 
 /** A fish this far out from the river's middle (u) is clear of the divider's end on its side (walls(): it is 1 u either side). */

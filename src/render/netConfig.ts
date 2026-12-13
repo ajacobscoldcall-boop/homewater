@@ -1,6 +1,9 @@
 /** Gillnet look (render only; presentation tuning, not params.json). */
 /** Gillnet ends at each gap (fresh look, render only): end buoys this many times a float's size, and a pale rope down the end. */
-export const NET_ENDS = { buoy: 2.4, buoyColour: 0xf2f2e6, ropeColour: 0xf4f1dc, ropeOpacity: 0.85 } as const;
+// On Low (`quality.envDetail` 0: low resolution, sparse scenery) they are drawn `lowBuoy` times larger, and every
+// preset gives them a little light of their own (`glow`, more on Low) so they read through the water's haze (AI
+// Documentary playtest 6: "the white buoys at the gaps are small and hard to see at this quality").
+export const NET_ENDS = { buoy: 2.4, buoyColour: 0xf2f2e6, ropeColour: 0xf4f1dc, ropeOpacity: 0.85, lowBuoy: 1.7, glow: 0.25, lowGlow: 0.6 } as const;
 
 /**
  * The gillnet's mesh and ropes (gillnet.ts; AI first-timer fixes). Colour and opacity of the strands and of the

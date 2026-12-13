@@ -22,6 +22,7 @@ import type { FishIdentity, SimEvent, StageId } from '../sim/types';
 import { World } from '../sim/world';
 import { seasonPassReady } from '../sim/stages/spawn';
 import { seasonPassed } from '../sim/stages/spawn/seasonPass';
+import { fryView } from '../sim/stages/fry';
 import { GORE } from '../render/goreConfig';
 import { endSeasonCover, seasonCoverGoes, seasonCoverShown, showSeasonCover } from '../ui/seasonCover';
 import { challengeSetup, type ChallengeId } from '../sim/challenges';
@@ -40,11 +41,13 @@ import type { DebugPanel } from './debugPanel';
 import { PlayLog } from '../telemetry/playLog';
 import { access } from '../ui/accessibility';
 import { Messages, screenId } from './messages';
-import { addedWarningLines, fatAwareLine, heldBack, strayLine } from './captionConfig';
+import { addedWarningLines, fatAwareLine, heldBack, placeLine, strayLine } from './captionConfig';
+import { atFallsPool, inRapids } from '../ui/wayCues';
+import { fryTwoHunters } from '../render/threats';
 import { buildSave } from './saving';
 import { loadSettings, QUALITY_URL_PARAM, saveSettings } from './settings';
 import { onDeath, showDeath } from './screens/death';
-import { debugPanelModule, endOfLifeScreens, showScreenUnavailable, withScreen } from './lazyScreens';
+import { challengeScreens, debugPanelModule, endOfLifeScreens, showScreenUnavailable, withScreen } from './lazyScreens';
 import { openJournal } from './screens/journal';
 import { applySound, refreshGraphicsControls } from './screens/options';
 import { showPauseMenu } from './screens/pause';
@@ -52,7 +55,7 @@ import { PlayHud } from './screens/play';
 import { hideScreen } from './screens/screen';
 import { showStageCard } from './screens/stageCard';
 import { showTitle } from './screens/title';
-import { CHALLENGE_ENTRY, onChallengeEnd } from './screens/challenge';
+import { CHALLENGE_ENTRY } from './challengeEntry';
 import { weatherSound } from './weatherSound';
 import { TitleView } from './titleView';
 import { StagePrep } from './stagePrep';
@@ -102,7 +105,7 @@ export class App {
   readonly debug = new URLSearchParams(location.search).has('debug');
   /** The ?debug=1 panel, loaded only with ?debug (lazyScreens.ts). */
   private debugPanel: DebugPanel | null = null;
-  readonly playLog = new PlayLog(() => ({ graphics: this.graphics.describe(), gameSpeed: gameSpeed(), guidance: !!this.world && this.guided(this.world), gore: this.settings.gore, cinematics: access().cinematics, reducedMotion: access().reducedMotion }));
+  readonly playLog = new PlayLog(() => ({ graphics: this.graphics.describe(), gameSpeed: gameSpeed(), guidance: !!this.world && this.guided(this.world), gore: this.settings.gore, cinematics: access().cinematics, reducedMotion: access().reducedMotion, documentaryView: access().documentaryView }));
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     // Quality first: the WebGL context's antialiasing is fixed when it is made.
@@ -272,7 +275,7 @@ export class App {
           if (ev.key === 'smolt.mainChannel' || ev.key === 'smolt.sideChannel') this.smoltChannel = ev.key === 'smolt.sideChannel' ? 'side' : 'main';
           // Low on fat, a bear line offers only the wait out of reach (captionConfig.ts fatAwareLine).
           // A stray adult's own words where a line calls this river its home (captionConfig.ts strayLine).
-          const key = this.world ? strayLine(fatAwareLine(ev.key, this.world.stageId, this.world.progress.fat), this.world.strayAdult) : ev.key;
+          const key = this.world ? strayLine(placeLine(fatAwareLine(ev.key, this.world.stageId, this.world.progress.fat), inRapids(this.world), atFallsPool(this.world)), this.world.strayAdult) : ev.key;
           // "Sink deeper" while the pocket's still water says crawl out (AI first-timer round 4): not said then.
           if (this.world && heldBack(key, this.world)) continue;
           this.messages.caption(key, ev.vars);
@@ -289,7 +292,7 @@ export class App {
     }
     // Every bear warning on the return says something (keyboard-and-voice playtest: the sim says its bear line once a
     // stage, so a second bear took the last fish of the brood with no caption and nothing read aloud).
-    if (this.world && !this.world.challenge && this.world.status === 'playing') for (const id of addedWarningLines(events, this.world.stageId)) this.messages.caption(fatAwareLine(id, this.world.stageId, this.world.progress.fat));
+    if (this.world && !this.world.challenge && this.world.status === 'playing') for (const id of addedWarningLines(events, this.world.stageId, atFallsPool(this.world), fryView(this.world)?.phase === 'lesson', fryTwoHunters(this.world))) this.messages.caption(fatAwareLine(id, this.world.stageId, this.world.progress.fat));
   }
 
   /** "Let the season pass" pressed and not yet run by a sim step (the season cover's frame logic, seasonCover.ts). */
@@ -312,7 +315,13 @@ export class App {
     const key = `${w.status}:${w.stageIndex}:${w.time.toFixed(3)}:${w.siblingsLeft}:${w.fish.name}`;
     if (w.status === 'playing' || this.lastHandledStatus === key) return;
     this.lastHandledStatus = key;
-    if (w.challenge) onChallengeEnd(this, w);
+    if (w.challenge) {
+      // Out of play at once; the challenge's result screen loads with its file (src/app/lazyScreens.ts).
+      this.mode = 'menu';
+      this.input.releaseLock();
+      this.setHudVisible(false);
+      withScreen(challengeScreens, (m) => m.onChallengeEnd(this, w), () => showScreenUnavailable());
+    }
     else if (w.status === 'stageComplete') this.onStageComplete(w);
     else if (w.status === 'dead') onDeath(this, w);
     else if (w.status === 'lifeComplete') {

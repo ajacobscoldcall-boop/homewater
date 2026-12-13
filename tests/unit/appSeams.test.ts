@@ -85,7 +85,8 @@ describe('threat markers', () => {
     const centre = () => ({ x: 0.5, y: 0.5, behind: false });
     expect(threatMarkers(w, centre)).toEqual([]);
     seals[0]!.state = 'warn';
-    expect(threatMarkers(w, centre).map((m) => [m.label, m.hot])).toEqual([['seal', false]]);
+    // At sea a seal's mark says which way to turn to have it beside you (AI phone playtest 6).
+    expect(threatMarkers(w, centre).map((m) => [m.label.split(' · ')[0], m.hot])).toEqual([['seal', false]]);
     for (const s of seals) s.state = 'lunge';
     const hot = threatMarkers(w, centre);
     expect(hot).toHaveLength(8);

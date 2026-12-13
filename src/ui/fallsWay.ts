@@ -13,7 +13,7 @@
  *   arrow that MarkWords gives its turn words, or moved off the box by the marker layout.
  *
  * One mark at a time, never two on the same spot. None while a river bear warns or strikes (then the out-of-reach
- * mark, or the leap ring's "wait: bear", says what to do), in the air, or once over. Pure.
+ * mark, or the leap ring's "bear: wait for its swipe", says what to do), in the air, or once over. Pure.
  */
 import { fallsView, isLipBear } from '../sim/stages/falls';
 import { returnLayout } from '../sim/stages/return';
@@ -67,7 +67,7 @@ export function fallsWayPoint(w: World, onRun = false): FallsPoint | null {
   const f = fallsView(w);
   const lay = returnLayout(w);
   if (!f || !lay || f.passed || f.leapT !== null || w.status !== 'playing') return null;
-  // Not while a river bear warns or strikes: then the out-of-reach mark, or the leap ring's "wait: bear", says what to do.
+  // Not while a river bear warns or strikes: then the out-of-reach mark, or the leap ring's "bear: wait for its swipe", says what to do.
   if (w.live('bear').some((e) => (e.state === 'warn' || e.state === 'strike') && (isLipBear(e) || Math.abs(e.pos.x - w.body.pos.x) < 20))) return null;
   const b = w.body;
   if (b.pos.x < f.poolStart - FALLS_WAY.below || b.pos.x > f.face || Math.abs(b.pos.z - lay.homeMouth) > lay.riverHalf) return null;

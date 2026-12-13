@@ -71,6 +71,10 @@ export function buildFalls(w: World, detail: Detail): FallsParts | null {
     pillars.userData.cameraPass = true;
     // ...but never stops inside one (AI phone playtest 4: in the plunge pool the camera rested inside a boulder).
     pillars.userData.cameraNoRest = true;
+    // ...nor within the drawn boulders' reach across the water (AI Wild playtest 6: in the rapids the camera still came
+    // to rest inside or hard against one, a rock wall over half the screen; the drawn pair stands wider than the sim's
+    // rock). Vertical cylinders round each boulder, kept out of by the camera's probe (sceneryProbe.ts).
+    pillars.userData.cameraKeepOut = tallStones.map((t) => ({ x: t.x, z: t.z, r: (Array.isArray(t.s) ? Math.max(t.s[0], t.s[2]) : t.s) + FALLS_FX.cameraKeepOut }));
     group.add(pillars);
   }
   // The foot of the falls: big stones fallen from the step, clear of the launch area under the low step.

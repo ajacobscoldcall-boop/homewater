@@ -86,6 +86,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 /* The egg's flow arrow beside the alevin: points upstream on screen (vitals.ts flowArrow); amber while it should turn. */
 #flow-arrow { position: absolute; left: 50%; top: 50%; width: 30px; height: 20px; pointer-events: none; z-index: 2; background: rgba(230, 244, 247, 0.85); clip-path: polygon(0 32%, 52% 32%, 52% 0, 100% 50%, 52% 100%, 52% 68%, 0 68%); }
 #flow-arrow.turn { background: var(--warn); }
+/* Its word, upright just below it: the arrow shows where upstream is (AI phone playtest 6). */
+#flow-arrow-label { position: absolute; transform: translate(-50%, -50%); pointer-events: none; z-index: 2; font: 600 11px var(--f-mono); letter-spacing: 0.04em; color: rgba(230, 244, 247, 0.9); text-shadow: 0 1px 3px #000; white-space: nowrap; }
+#flow-arrow-label.turn { color: var(--warn); }
 #hud-water { font: 500 11px var(--f-mono); color: var(--warn); text-shadow: 0 1px 2px #000; padding: 2px 8px; border: 1px solid rgba(240, 179, 90, 0.5); border-radius: 10px; }
 #hud-water.calm { color: #e6f4f7; border-color: rgba(220, 245, 250, 0.45); }
 /* Hooked (AI first-timer round 2): what to do and how many more bursts, loud. */
@@ -94,6 +97,24 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 #edge-shadow { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0s 0.5s; background: radial-gradient(circle at var(--ex, 50%) var(--ey, 0%), rgba(2, 8, 12, 0.95) 0%, rgba(2, 8, 12, 0.55) 18%, transparent 42%); }
 /* Documentary view: a soft blue light at the edge toward the magnetic track while it is out of view (AI first-timer fixes). */
 #edge-pull { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.6s, visibility 0s 0.6s; background: radial-gradient(circle at var(--ex, 50%) var(--ey, 0%), rgba(120, 200, 255, 0.55) 0%, rgba(120, 200, 255, 0.22) 14%, transparent 34%); }
+/* Documentary view's quiet cues (src/ui/docCues.ts): the edge light by kind (way blue, safe green, food gold), a bear's
+   rust-red edge and a hunter's pale lunge flash, and a soft glow over a place on screen. Only opacity is animated. */
+#edge-pull[data-kind='way'] { background: radial-gradient(circle at var(--ex, 50%) var(--ey, 0%), rgba(150, 215, 255, 0.85) 0%, rgba(120, 200, 255, 0.38) 16%, transparent 38%); }
+#edge-pull[data-kind='safe'] { background: radial-gradient(circle at var(--ex, 50%) var(--ey, 0%), rgba(185, 255, 210, 0.9) 0%, rgba(140, 250, 185, 0.4) 16%, transparent 38%); }
+#edge-pull[data-kind='food'] { background: radial-gradient(circle at var(--ex, 50%) var(--ey, 0%), rgba(255, 215, 110, 0.85) 0%, rgba(255, 200, 90, 0.36) 16%, transparent 38%); }
+#edge-shadow[data-kind='bear'] { transition: opacity 0.25s, visibility 0s 0.25s; background: radial-gradient(circle at var(--ex, 50%) var(--ey, 0%), rgba(190, 62, 28, 0.85) 0%, rgba(150, 40, 20, 0.45) 16%, transparent 40%); }
+#edge-shadow[data-kind='lunge'] { transition: opacity 0.08s, visibility 0s 0.08s; background: radial-gradient(circle at var(--ex, 50%) var(--ey, 0%), rgba(240, 248, 255, 0.9) 0%, rgba(220, 238, 255, 0.4) 16%, transparent 40%); }
+#way-glow { position: absolute; left: 0; top: 0; width: 110px; height: 110px; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0s 0.5s; will-change: transform, opacity; }
+#way-glow.shown { visibility: visible; transition: opacity 0.5s, visibility 0s 0s; }
+#way-glow > i { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(150, 215, 255, 0.85) 0%, rgba(120, 200, 255, 0.35) 30%, transparent 68%); animation: way-glow-breathe 2.4s ease-in-out infinite; }
+#way-glow[data-kind='safe'] > i { background: radial-gradient(circle, rgba(215, 255, 225, 0.95) 0%, rgba(150, 255, 190, 0.45) 30%, transparent 68%); }
+#way-glow[data-kind='food'] > i { background: radial-gradient(circle, rgba(255, 220, 130, 0.85) 0%, rgba(255, 205, 95, 0.32) 30%, transparent 68%); }
+@keyframes way-glow-breathe { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+:root[data-motion='reduced'] #way-glow > i { animation: none; }
+/* Which view the camera is in, for a moment after V and all the while in first person (AI Wild playtest 6). */
+#hud-view { position: absolute; left: 50%; bottom: 26%; transform: translateX(-50%); font: 500 13px var(--f-mono); color: #e6f4f7; text-shadow: 0 1px 2px #000; padding: 4px 12px; border-radius: 12px; background: rgba(4, 16, 22, 0.6); border: 1px solid rgba(220, 245, 250, 0.35); white-space: nowrap; pointer-events: none; font-size: calc(13px * var(--caption-scale, 1)); }
+#hud-view.steady { bottom: auto; top: 58px; opacity: 0.85; font-size: calc(11px * var(--caption-scale, 1)); }
+body.paused #hud-view, body.photo-mode #hud-view { display: none; }
 #hud-hint { position: absolute; bottom: 16px; right: 16px; font-family: var(--f-mono); font-size: 12px; color: var(--muted); text-shadow: 0 1px 2px #000; }
 
 #screen { position: absolute; inset: 0; display: grid; justify-items: center; align-items: start; padding: 24px 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
@@ -164,7 +185,9 @@ input[type='text'] { font: 500 18px var(--f-body); color: var(--fg); background:
 .threat .pie { display: none; }
 /* An edge arrow's label keeps on screen: it starts at the arrow on the left edge and ends at it on the right, and a long
    one wraps (AI Wild playtest 2: "…burst on lunge · on your left" ran off the left of the screen). */
-.threat.off > span { width: max-content; max-width: 24ch; text-align: center; }
+/* Every label sets its own width (AI phone playtest 6: a ring's label near the right edge wrapped to fit what was left of
+   the window, three lines and onto Rise); markerLayout.ts wrapLabel counts its lines the same way. */
+.threat > span { width: max-content; max-width: 24ch; text-align: center; }
 .threat.off.at-left { transform: translate(-19px, -50%); justify-items: start; }
 .threat.off.at-left > span { text-align: left; }
 .threat.off.at-right { transform: translate(calc(-100% + 19px), -50%); justify-items: end; }
@@ -473,7 +496,7 @@ kbd { font: 500 12px var(--f-mono); background: var(--surface); border: 1px soli
 @media (max-width: 520px) { .menu-pair, .first-run .grid3, #content-panel .grid3 { grid-template-columns: 1fr; } }
 /* Paused: the scene dims and the play messages step back behind the menu. */
 body.paused #screen { background: rgba(3, 12, 16, 0.62); }
-body.paused #hud-captions, body.paused #journal-toasts, body.paused #guide, body.paused #threats, body.paused #flow-arrow, body.paused #edge-shadow, body.paused #edge-pull, body.paused #hud-hint, body.paused #flash { visibility: hidden; }
+body.paused #hud-captions, body.paused #journal-toasts, body.paused #guide, body.paused #threats, body.paused #flow-arrow, body.paused #flow-arrow-label, body.paused #edge-shadow, body.paused #edge-pull, body.paused #hud-hint, body.paused #flash, body.paused #way-glow { visibility: hidden; }
 /* Settings sits at the top, so switching tabs never moves the tab bar. */
 #screen > .settings { align-self: start; margin-top: 0; }
 

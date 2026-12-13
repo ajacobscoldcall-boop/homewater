@@ -134,6 +134,13 @@ export class World {
    * `alevin.siblingShortNest.<difficulty>` on, the nest then plays as in a later life (eggThreats.ts `fullNest`).
    */
   nestRetry = false;
+  /**
+   * The home river's mouth and which branch at the fork is home, as this life's first fish to reach the return found
+   * them (return.ts init). Not saved and not in the determinism snapshot: a sibling resuming on the return is given the
+   * same (`return.siblingSameHome`), so its brood-mate's tried branch is still the wrong one (AI Wild playtest 6: a
+   * sibling went up the branch its line had already tried). A playtest jump and a restored save clear it.
+   */
+  homeWater: { mouth: number; side: 1 | -1 } | null = null;
   private nextEntityId = 1;
   private shownOnce = new Set<string>();
 
@@ -300,6 +307,7 @@ export class World {
     // A damaged list (a hand-edited or damaged save) is dropped here, not only when the ocean starts: a resume past
     // the sea never re-rolls it, and a number or an object kept on the World made every later save throw (review 6).
     this.seaWarmth = validWarmth(seaWarmth, SEA_WARMTH_YEARS) ? [...seaWarmth] : null;
+    this.homeWater = null;
     this.checkpoint = { stageIndex: cp.stageIndex, marker: cp.marker, progress: { ...cp.progress } };
     this.progress = { ...cp.progress };
     this.carry = {};
@@ -322,6 +330,7 @@ export class World {
     this.carry = {};
     this.seaWarmth = null;
     this.nestRetry = false;
+    this.homeWater = null;
     this.startStage(index, 0);
   }
 

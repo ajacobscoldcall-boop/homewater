@@ -1632,6 +1632,7 @@ export class Renderer {
     a.threat = null;
     a.threatWeight = 0;
     a.threatSwing = undefined;
+    a.threatCharge = false;
     const s = spawnState(w);
     if (s) {
       // A fight beside the fish: frame both fighters side-on.
@@ -1700,6 +1701,8 @@ export class Renderer {
       // the fish turns side-on to it (AI Wild playtest 2: the estuary's seals were edge arrows).
       a.threatWeight = focus.threat.left !== undefined ? CAMERA.clockLook : focus.weight;
       if (focus.threat.left !== undefined) a.threatSwing = CAMERA.clockSwing;
+      // A straight-line charger seen down the camera's line swings aside (cameraRig.ts threatCharge).
+      a.threatCharge = focus.threat.kind === 'orca' || focus.threat.kind === 'shark';
     } else if (!this.cinematics.active && w.stageId === 'ocean') {
       // A hunter making its pass at the edge of sight (oceanLife.ts): a soft look toward it, so the shape the caption
       // names is on screen (AI first-timer playtest: "passing" hunters were only words).

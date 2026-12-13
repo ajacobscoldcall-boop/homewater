@@ -12,7 +12,7 @@
  */
 import type { World } from '../sim/world';
 import type { ActiveThreat } from '../render/threats';
-import { threatFocus } from '../render/threats';
+import { clockFull, fryTwoHunters, threatFocus } from '../render/threats';
 import type { HudView, ThreatMarker, VitalRing } from './hudView';
 import { h } from './dom';
 import { alevinView, type AlevinView } from '../sim/stages/egg';
@@ -29,7 +29,7 @@ import { spawnState } from '../sim/stages/spawn';
 import { EDGE_SHADOW, MARK_WORDS, MARKER_CAP, MARKER_EDGE, NET_GAP, RETURN_HINTS, VITALS } from './hudConfig';
 
 // Where-to-go chips (AI first-timer round 2): hooked, and the egg's silt.
-import { StuckWatch, hookChip, siltChipId } from './wayCues';
+import { STUCK, StuckWatch, hookChip, inRapids, siltChipId } from './wayCues';
 import { eggWayCalm, eggWayChipId } from './eggWay';
 import { bankChipId } from './riverWay';
 import { sculpinChipId } from './sculpinWay';
@@ -113,6 +113,10 @@ export function fryBirdChip(w: World): { id: string; calm: boolean } | null {
   const reach = w.p.get('fry.mergReach');
   const fish = w.body.pos;
   const depth = w.arena.surfaceY - fish.y;
+  // A Dolly Varden hunting the fry too (AI phone playtest 6): one order for both, or which comes first (fryTwoHunters).
+  const two = fryTwoHunters(w);
+  if (two && two.agree) return depth >= reach ? { id: 'fry.cue.charAway', calm: false } : { id: 'fry.cue.bothAway', calm: false };
+  if (two && two.first === 'char') return { id: 'fry.cue.charFirst', calm: false };
   if (depth >= reach) return { id: 'fry.cue.deep', calm: true };
   const bed = w.arena.surfaceY - w.arena.floor(fish.x, fish.z);
   return bed < reach + VITALS.bird.bedMargin ? { id: 'fry.cue.shallow', calm: false } : { id: 'fry.cue.dive', calm: false };
@@ -321,8 +325,21 @@ export function flowArrow(
   return { x: p0.x + (dx / len) * (A.away / view.w), y: p0.y + (dy / len) * (A.away / view.h), angle: Math.atan2(dy, dx) };
 }
 
+/**
+ * Where the flow arrow's word sits: `VITALS.flow.arrow.tag` px below the arrow's middle, upright (pure). Beyond its tip
+ * it ran onto the Field guide's box when upstream lay up and to the left.
+ */
+export function arrowTagAt(a: { x: number; y: number; angle: number }, view: { w: number; h: number } = { w: typeof window === 'undefined' ? 1280 : window.innerWidth, h: typeof window === 'undefined' ? 720 : window.innerHeight }): { x: number; y: number } {
+  return { x: a.x, y: a.y + VITALS.flow.arrow.tag / view.h };
+}
+
 /** The leap ring's name while the bear on the falls' lip reaches in. */
-export const LIP_WAIT = 'wait: bear';
+export const LIP_WAIT = 'bear: wait for its swipe';
+/** The leap ring's name while the bear on the lip rests after a swipe: the moment to leap. */
+export const LIP_GO = 'leap now: bear resting';
+
+/** Seconds the marks must name the other turn before the stuck chip changes side (AI Wild playtest 6). */
+const VITALS_CHIP_HOLD = 1;
 
 export class Vitals {
   private fat = new FatWatch();
@@ -334,6 +351,9 @@ export class Vitals {
   private flow = new FlowCueWatch();
   /** Swimming on the spot, or heading down the home river (wayCues.ts): the chip here, the upstream mark in play.ts. */
   readonly stuck = new StuckWatch();
+  /** The stuck chip's side as shown (+1 right, -1 left, 0 none) and how long the marks have said the other. */
+  private chipSide: -1 | 0 | 1 = 0;
+  private chipOther = 0;
   /**
    * The flow cue's caption while it says turn, and "Facing upstream" once the alevin has turned to it while the flow
    * shifts ('' otherwise), for the spoken direction (screens/play.ts). Keyboard-and-voice playtest 5: "turn right" was
@@ -392,8 +412,12 @@ export class Vitals {
       else this.leapLast = null;
       // Not "ready" while the bear on the lip is reaching in (AI Wild playtest 3: the ring read "100% (ready)" under the
       // line to drop back, the fish leapt and was taken in the air): the ring says wait until it has swiped.
-      const lipBear = power !== null && w.live('bear').some((b) => isLipBear(b) && (b.state === 'warn' || b.state === 'strike'));
-      if (power !== null) rings.push(lipBear ? { name: LIP_WAIT, value: power, level: 'critical' } : { name: 'leap', value: power, level: power >= 1 ? 'ready' : 'ok' });
+      const lip = power !== null ? w.live('bear').find((b) => isLipBear(b) && (b.state === 'warn' || b.state === 'strike' || b.state === 'rest')) : undefined;
+      // Waiting, the ring is the bear's own clock to its swipe, emptying (AI Wild playtest 6: it showed the leap's power
+      // under "wait: bear", "0% (critical)" climbing to 25% with no meaning given); while it rests after the swipe it
+      // says the moment to leap.
+      if (power !== null && lip && lip.state !== 'rest') rings.push({ name: LIP_WAIT, value: lip.state === 'warn' ? Math.max(0, Math.min(1, lip.timer / clockFull(w, lip))) : 0, level: 'critical' });
+      else if (power !== null) rings.push({ name: lip ? LIP_GO : 'leap', value: power, level: power >= 1 ? 'ready' : 'ok' });
     }
     // The smolt run's last stretch: readiness for salt water, from the river mouth on.
     const sv = smoltView(w);
@@ -442,18 +466,39 @@ export class Vitals {
     // The flow arrow beside the alevin: which way upstream is on screen, whenever the cue is up (guide or not), so the
     // picture says it too (AI first-timer: the flood was a coin toss). Off in Documentary view.
     const arrow = alevin && cue && show.project && !show.documentary ? flowArrow(w.body.pos, alevin.currentAngle + Math.PI, show.project) : null;
-    hud.flowArrow('flow-arrow', arrow ? { ...arrow, turn: cue === 'turn' } : null);
+    // Its word says what it shows: where upstream is, not a way to swim (AI phone playtest 6).
+    const tagAt = arrow ? arrowTagAt(arrow) : null;
+    hud.flowArrow('flow-arrow', arrow ? { ...arrow, turn: cue === 'turn', label: caption('egg.cue.upstream') ?? '', lx: tagAt!.x, ly: tagAt!.y } : null);
     // In the lake, while a merganser is about: whether the fry is deep enough (off in Documentary view).
     const bird = playing && !show.documentary ? (fryBirdChip(w) ?? show.wayChip ?? null) : null;
     // Hooked: how many more bursts tear the hook free (AI first-timer round 2: the HOOKED ring said nothing to do).
     const hook = playing ? hookChip(w) : null;
     // Swimming on the spot (AI Wild playtest 3: 70 s nose into a bank with nothing on screen while the fat ran down).
     this.stuck.step(w, dt, playing, !!show.knownBranch, show.coastWay ?? null);
-    const stuck = playing && this.stuck.stuck && !show.documentary;
-    const chip = hook ? (caption(hook.id, hook.vars) ?? '') : stuck ? (caption(bankChipId(show.wayTurn ?? this.stuck.side, true)) ?? '') : bird ? (caption(bird.id, (bird as { vars?: Record<string, number> }).vars ?? {}) ?? '') : waterChip(w);
+    // In the rapids, getting nowhere while facing upstream: what works there, not a turn (AI Wild and phone playtests 6:
+    // the stuck chip said turn left, then turn right, every read, to a fish already facing the right way).
+    const rapids = playing && inRapids(w) && (this.stuck.noHeadway || (this.stuck.stuck && Math.cos(w.body.yaw) > STUCK.upCos));
+    // In Documentary view too (AI Documentary playtest 6: no sense of upstream there); its turn is toward the upstream light.
+    const stuck = playing && this.stuck.stuck && !rapids;
+    // The chip's side holds while it shows; the marks' turn changes it only once it has held the other way a moment (AI
+    // Wild playtest 6: "stuck: turn left" and "turn right" alternated every 0.4 s read for ten reads).
+    const want = stuck ? (show.wayTurn ?? this.stuck.side) : 0;
+    // (Gone, it forgets the time the other side had held: review 16, a stale count let the next chip change side at once.)
+    if (!stuck) {
+      this.chipSide = 0;
+      this.chipOther = 0;
+    } else if (this.chipSide === 0) this.chipSide = want;
+    else if (want !== this.chipSide) {
+      this.chipOther += dt;
+      if (this.chipOther >= VITALS_CHIP_HOLD) {
+        this.chipSide = want;
+        this.chipOther = 0;
+      }
+    } else this.chipOther = 0;
+    const chip = hook ? (caption(hook.id, hook.vars) ?? '') : rapids ? (caption('return.cue.rapids') ?? '') : stuck ? (caption(bankChipId(this.chipSide >= 0 ? 1 : -1, true)) ?? '') : bird ? (caption(bird.id, (bird as { vars?: Record<string, number> }).vars ?? {}) ?? '') : waterChip(w);
     hud.text('hud-water', chip);
     hud.toggle('hud-water', 'calm', !hook && !!bird?.calm);
-    hud.toggle('hud-water', 'hooked', !!hook || (stuck && !hook));
+    hud.toggle('hud-water', 'hooked', !!hook || ((stuck || rapids) && !hook));
     hud.hidden('hud-water', chip === '');
   }
 }
@@ -500,6 +545,29 @@ export function behindLabels<T extends { label: string; behind?: boolean }>(ms: 
 }
 
 /**
+ * An edge arrow drawn to agree with its turn words (AI phone playtest 6; pure, in place). A thing behind the camera is
+ * reached by turning, so its arrow sits at the middle of the side edge the words name and points straight out that
+ * way: pinned to the top or bottom edge it had pointed up or down, read as "ahead" or "below". A thing in front but off
+ * the top or bottom edge keeps its arrow's up or down, leaning at least `MARK_WORDS.lean` toward the named side (its
+ * side can be held for a moment against a lean the other way: MarkWords' hold).
+ */
+export function agreeArrow(m: { x: number; y: number; angle: number; behind?: boolean }, side: number): void {
+  const s = side < 0 ? -1 : 1;
+  if (m.behind) {
+    const band = MARK_WORDS.behindBand;
+    m.x = 0.5 + s * MARKER_EDGE.side;
+    m.y = Math.min(0.5 + MARKER_EDGE.bottom * band, Math.max(0.5 - MARKER_EDGE.top * band, m.y));
+    m.angle = s < 0 ? Math.PI : 0;
+    return;
+  }
+  const c = Math.cos(m.angle);
+  if (Math.sign(c) === s && Math.abs(c) >= MARK_WORDS.lean) return;
+  const cx = s * Math.max(Math.abs(c), MARK_WORDS.lean);
+  const sy = Math.sin(m.angle) < 0 ? -1 : 1;
+  m.angle = Math.atan2(sy * Math.sqrt(Math.max(0, 1 - cx * cx)), cx);
+}
+
+/**
  * Turn words on marks (AI Wild playtest 2b: the chase camera turns with the fish, so steering at an edge arrow only
  * moves it to another edge; most of that player's lake deaths came of it). An arrow at the screen's edge gains the
  * way to turn in the player's keys, as the egg's flow chip does: "turn left (A)" on a place to go (an opening, food,
@@ -518,6 +586,13 @@ export class MarkWords {
   private vertical = new Map<string, number>();
   /** The turn each place to go was given this frame, by its label (without " · behind"): `turnFor`. */
   private turns = new Map<string, 1 | -1>();
+  /**
+   * Short words for a short touch screen (AI phone playtest 6: on a 360 px tall phone labels wrapped to three lines and
+   * ran onto the thumb buttons): turn words without the key ("turn left", not "turn left (stick left)": the stick is
+   * under the thumb), and no "behind" on an edge arrow, whose sideways arrow and turn words already say it. Set by
+   * screens/play.ts each frame (the same test as the picture's shift, fishFrame.ts framesFish).
+   */
+  compact = false;
 
   /**
    * The turn the marks give toward one of these places this frame (the first found), or null if none shows turn words:
@@ -565,18 +640,15 @@ export class MarkWords {
         // Behind the camera, nearly straight back: either turn is right, so the one said is kept until the thing is
         // clearly off to the other side (AI phone playtest 4: "behind · turn left" and "behind · turn right" swapped
         // every moment while the fish turned, the arrow pinned to one side edge and then the other).
-        if (m.behind && prev !== undefined && side !== prev && m.lateral !== undefined && Math.abs(m.lateral) < MARK_WORDS.behindHold) {
-          side = prev;
-          // Either turn serves for a thing nearly straight behind: the arrow is drawn on the side the words name, so
-          // the two agree (keyboard-and-voice playtest 5: "food · behind · turn right (D)" under an arrow pointing left).
-          if ((Math.cos(m.angle) < 0 ? -1 : 1) !== side) {
-            m.x = 1 - m.x;
-            m.angle = Math.PI - m.angle;
-          }
-        }
+        // (The arrow is then drawn on the side the words name: agreeArrow below; keyboard-and-voice playtest 5.)
+        if (m.behind && prev !== undefined && side !== prev && m.lateral !== undefined && Math.abs(m.lateral) < MARK_WORDS.behindHold) side = prev;
         this.sides.set(key, side);
         if (goal) this.turns.set(label, side < 0 ? -1 : 1);
-        const id = goal ? (side < 0 ? 'hud.mark.turnLeft' : 'hud.mark.turnRight') : side < 0 ? 'hud.mark.onLeft' : 'hud.mark.onRight';
+        // The arrow says what the words say (AI phone playtest 6: "SCULPIN · BEHIND · ON YOUR LEFT" under an arrow pointing
+        // straight up, "food · behind · turn left" under one pointing right, "BEAR · BEHIND · ON YOUR LEFT" up and right).
+        agreeArrow(m, side);
+        if (this.compact) m.label = label;
+        const id = goal ? (side < 0 ? (this.compact ? 'hud.mark.left' : 'hud.mark.turnLeft') : this.compact ? 'hud.mark.right' : 'hud.mark.turnRight') : side < 0 ? 'hud.mark.onLeft' : 'hud.mark.onRight';
         words.push(caption(id) ?? '');
       }
       // "dive" / "rise" hold until the place is well within reach of the fish's depth (AI Wild playtest 5: the weeds mark
@@ -585,7 +657,7 @@ export class MarkWords {
       const vNow = goal && m.dy !== undefined && Math.abs(m.dy) >= (vWas !== undefined && Math.sign(m.dy) === vWas ? MARK_WORDS.vertical * MARK_WORDS.verticalKeep : MARK_WORDS.vertical) ? Math.sign(m.dy) : 0;
       if (vNow) this.vertical.set(key, vNow);
       else this.vertical.delete(key);
-      if (vNow) words.push(caption(vNow < 0 ? 'hud.mark.dive' : 'hud.mark.rise') ?? '');
+      if (vNow) words.push(caption(vNow < 0 ? (this.compact ? 'hud.mark.diveWord' : 'hud.mark.dive') : this.compact ? 'hud.mark.riseWord' : 'hud.mark.rise') ?? '');
       const w = words.filter(Boolean);
       if (w.length) m.label = [m.label, ...w].filter(Boolean).join(' · ');
     });

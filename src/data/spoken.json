@@ -10,6 +10,12 @@
     ["the \"run from here\" ring", "the place to run from"],
     ["the \"leap here\" ring", "the place to leap"],
     ["the blue home mark (or the light at the edge) and the pale specks of home scent", "the smell of home"],
-    ["The way home is marked now:", "The way home now:"]
+    ["The way home is marked now:", "The way home now:"],
+    [" (its mark says which way)", ""],
+    [", as its mark says", ""],
+    [" as its mark says", ""],
+    [": each is marked, with the way to turn.", "."],
+    [" Steer the way its mark says.", ""],
+    [" Steer by the marks.", ""]
   ]
 }

@@ -428,6 +428,7 @@ describe('smaller things', () => {
     // An absolutely placed marker near the right edge shrank to the space to its right: "DOLLY VARDEN · ON YOUR RIGHT"
     // and "TRACK · BEHIND · TURN RIGHT" wrapped a word a line and ran into the arrow below (AI Wild playtest 3).
     const css = readFileSync('src/ui/styles.css', 'utf8');
-    expect(css).toMatch(/\.threat\.off > span \{[^}]*width: max-content;[^}]*max-width: 24ch/);
+    // Every label now sets its own width (AI phone playtest 6), edge labels included.
+    expect(css).toMatch(/\.threat > span \{[^}]*width: max-content;[^}]*max-width: 24ch/);
   });
 });

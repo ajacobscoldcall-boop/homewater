@@ -199,7 +199,9 @@ describe('the Field guide and the captions', () => {
       ['spawn', 'largeMale'],
       ['spawn', 'jack'],
     ];
-    const pool = Object.keys(CAPTIONS).filter((id) => !id.endsWith('.short') && stageOf(id));
+    // A Documentary view line (`<id>.doc`, text.ts docId) stands in for its caption: covered as it is, and checked
+    // against the step's own Documentary words.
+    const pool = Object.keys(CAPTIONS).filter((id) => !id.endsWith('.short') && !id.endsWith('.doc') && stageOf(id));
     const clashes: string[] = [];
     for (const [stage, role] of cases) {
       const steps = guideSteps(stage, role);
@@ -208,6 +210,11 @@ describe('the Field guide and the captions', () => {
           if (guideCovers(stage, role, i, id, captionTier(id) === 'warning')) continue;
           const onScreen = CAPTIONS[SHORT_CAPTIONS[id] ?? id]!;
           if (sameMessage(step.text, onScreen)) clashes.push(`${stage}${role ? `/${role}` : ''} step ${i + 1} "${step.text}" ~ ${id} "${onScreen}"`);
+          const doc = CAPTIONS[`${id}.doc`];
+          const docStep = step.docText ?? step.text;
+          // The view's cue is named the same way everywhere ("the soft blue light"): those words alone are no repeat.
+          const cue = (t: string) => t.replace(/\b(?:(?:the|a) )?soft (?:(?:blue|green|gold) )?light\b/gi, ' ');
+          if (doc && sameMessage(cue(docStep), cue(doc))) clashes.push(`${stage}${role ? `/${role}` : ''} step ${i + 1} (doc) "${docStep}" ~ ${id}.doc "${doc}"`);
         }
       }
     }

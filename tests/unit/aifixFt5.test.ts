@@ -104,7 +104,10 @@ describe('1. home across the lake', () => {
         const near = plumeAt(lay, home, 0.97);
         w.body.pos = { x: near.x, y: -1.5, z: near.z };
         const v = lakeHomeView(w)!;
-        expect(nearestOnPlume(lay, home, v.pull.x, v.pull.z).t).toBeGreaterThan(0.99);
+        // (Ahead of the fish along the plume, return.lake.pullLead on: in the site itself unless the plume is long. Since
+        // AI Wild playtest 6 a fish resumed at the lake keeps the first fish's home river, so the lake laid out for it
+        // can have the longer plume of seed 18's beach.)
+        expect(nearestOnPlume(lay, home, v.pull.x, v.pull.z).t, `seed ${seed} ${habitat}`).toBeGreaterThan(0.97);
         if (home.kind === 'inflow') expect(v.pull.x).toBeGreaterThan(lay.end);
         // Out in the lake on either side of the home river's line: no fork mark ("back out" had led into the coves).
         const lay2 = returnLayout(w)!;

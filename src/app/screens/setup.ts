@@ -15,7 +15,7 @@ import { showNaming } from './naming';
 import { showScreen } from './screen';
 import { showTitle } from './title';
 import { saveSettings } from '../settings';
-import { CONTENT_WARNING, goreChoice } from './settings';
+import { CONTENT_WARNING, goreChoice } from './content';
 
 const TRAIT_LABELS: Record<string, [string, string, string]> = {
   size: ['Size', 'small', 'large'],

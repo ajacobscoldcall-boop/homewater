@@ -64,6 +64,7 @@ export function stepReturnScent(w: World, lay: ScentLayout, s: ScentState, dt: n
   const blur = scentBlur(w, c);
   const noise = blur * p.get('imprint.scentNoise');
   const flicker = blur * p.get('imprint.scentFlicker');
+  const keepBranch = p.get('return.forkClearReach') > 0;
 
   if (fish.x > lay.coast - 22) {
     // A stray adult was born in another river: this one's smell is new to it (imprint.strayAdult).
@@ -81,7 +82,12 @@ export function stepReturnScent(w: World, lay: ScentLayout, s: ScentState, dt: n
     s.scentTimer = p.get('imprint.scentInterval') / c;
     const sx = Math.min(lay.length - 2, Math.max(fish.x + 6, lay.coast + 2) + w.rng.range(0, 34));
     let side: number = lay.homeSide;
-    if (sx > lay.fork && w.rng.chance(blur * p.get('imprint.scentMisbranch'))) side = -lay.homeSide;
+    // Just above the fork a faint scent is less mixed (AI Wild playtest 6: three strays in three took the wrong branch,
+    // 10-15% fat each, the specks there nearly as many up one branch as the other): `return.forkMisbranchScale` of the
+    // usual leak within `return.forkClearReach` u of it, so watching which branch more specks come down tells home.
+    const nearFork = sx < lay.fork + p.get('return.forkClearReach');
+    const mis = blur * p.get('imprint.scentMisbranch') * (nearFork ? p.get('return.forkMisbranchScale') : 1);
+    if (sx > lay.fork && w.rng.chance(mis)) side = -lay.homeSide;
     const branch = sx > lay.fork ? side * w.rng.range(1.8, lay.riverHalf - 1) : w.rng.range(-lay.riverHalf + 1, lay.riverHalf - 1);
     w.spawn('scent', v3(sx, w.rng.range(-2.5, -0.5), lay.homeMouth + branch), { radius: 0.2, timer: 9, value: c });
   }
@@ -120,6 +126,12 @@ export function stepReturnScent(w: World, lay: ScentLayout, s: ScentState, dt: n
     if (noise > 0) {
       sc.pos.z += Math.sin(sc.id * 1.37 + w.stageTime * 1.9) * noise * dt;
       if (sc.pos.x > lay.coast) sc.pos.z = Math.max(lay.homeMouth - lay.riverHalf + 0.4, Math.min(lay.homeMouth + lay.riverHalf - 0.4, sc.pos.z));
+      // Up a branch a speck stays in the branch it came down (AI Wild playtest 6: wandering, specks crossed the divider,
+      // so a faint scent looked the same up either branch).
+      if (keepBranch && sc.pos.x > lay.fork) {
+        const side = Math.sign(sc.pos.z - lay.homeMouth) || 1;
+        sc.pos.z = lay.homeMouth + side * Math.max(1.2, Math.abs(sc.pos.z - lay.homeMouth));
+      }
     }
     sc.value = c * (1 - flicker * (0.5 + 0.5 * Math.sin(w.stageTime * 3.1 + sc.id * 2.3)));
     if (sc.pos.x < lay.coast) sc.pos.z += Math.sin(sc.id + w.stageTime) * 0.6 * dt;

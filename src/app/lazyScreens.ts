@@ -1,7 +1,7 @@
 /**
  * Screens a player reaches only from a menu or at the end of a life, loaded as separate files when first wanted
  * (docs/performance.md, "Load"): the Lineages page, About and How to play, the end-of-life recap and offspring
- * choice, and the ?debug=1 panel. They are left out of the file the title waits for, and fetched in the background
+ * choice, Settings (and its Play log tab), the Running dry challenge's screens, and the ?debug=1 panel. They are left out of the file the title waits for, and fetched in the background
  * a few seconds after the title has shown (`prefetchScreens`), so on a slow line the title comes sooner and a
  * later click still opens at once.
  *
@@ -14,6 +14,12 @@ export const lineagesScreen = () => import('./screens/lineages');
 export const aboutScreens = () => import('../ui/about');
 export const endOfLifeScreens = () => import('./screens/endOfLife');
 export const debugPanelModule = () => import('./debugPanel');
+/** Settings' Play log tab (AI phone playtest 6's marks brought the title's file past its budget; this tab is a menu's). */
+export const playLogModule = () => import('../ui/playLogPanel');
+/** The Running dry challenge's intro card and result screen (from the title's menu). */
+export const challengeScreens = () => import('./screens/challenge');
+/** Settings, from the title and the pause menu (AI Documentary playtest 6's round took the title's file past its budget). */
+export const settingsScreen = () => import('./screens/settings');
 
 /**
  * Load a screen's module and use it. A failed fetch (a dropped connection) is tried again a few times, a second
@@ -37,7 +43,7 @@ export function prefetchScreens(): void {
   if (prefetched) return;
   prefetched = true;
   setTimeout(() => {
-    for (const load of [endOfLifeScreens, lineagesScreen, aboutScreens]) void load().catch(() => undefined);
+    for (const load of [endOfLifeScreens, lineagesScreen, aboutScreens, settingsScreen, playLogModule, challengeScreens]) void load().catch(() => undefined);
   }, PREFETCH_AFTER_S * 1000);
 }
 
@@ -51,7 +57,7 @@ export function showScreenUnavailable(back?: () => void): void {
       'div',
       { class: 'panel', id: 'screen-unavailable' },
       h('h2', {}, 'This screen could not be loaded'),
-      h('p', {}, 'The connection may have dropped, or the game was updated since this page was opened. Your lineage is saved in this browser: reload the page and choose Continue.'),
+      h('p', {}, UNAVAILABLE_WHY),
       h(
         'div',
         { class: 'row' },
@@ -59,5 +65,43 @@ export function showScreenUnavailable(back?: () => void): void {
         back ? h('button', { id: 'btn-unavailable-back', 'data-back': '', onclick: back }, 'Back') : null,
       ),
     ),
+  );
+}
+
+const UNAVAILABLE_WHY = 'The connection may have dropped, or the game was updated since this page was opened. Your lineage is saved in this browser: reload the page and choose Continue.';
+
+/**
+ * The same, inside a screen that is otherwise there (Settings' Play log tab): the rest of the screen, its tabs and its
+ * Back stay as they are (review 16: the tab's failure put the whole "could not be loaded" screen up, whose Back reopened
+ * the same tab and failed again, and it came up over whatever the player had gone on to, even over play).
+ */
+export function unavailableNote(id: string, back: () => void): HTMLElement {
+  return h(
+    'div',
+    { class: 'panel options', id },
+    h('p', {}, 'This page could not be loaded. ' + UNAVAILABLE_WHY),
+    h(
+      'div',
+      { class: 'row' },
+      h('button', { id: `${id}-reload`, onclick: () => location.reload() }, 'Reload'),
+      h('button', { class: 'primary', id: 'btn-settings-back', 'data-back': true, onclick: back }, 'Back'),
+    ),
+  );
+}
+
+/**
+ * Use a lazily loaded screen only while the screen it was asked for from is still showing (`stillThere`): on a slow or
+ * dropped connection the load (or its last failed try) can come seconds later, after the player has gone on, and must
+ * not then put a screen over the one they are on (review 16: the title's Running dry, after New lineage). Same tries.
+ */
+export function withScreenFrom<M>(stillThere: () => boolean, load: () => Promise<M>, use: (m: M) => void, onFail?: () => void): void {
+  withScreen(
+    load,
+    (m) => {
+      if (stillThere()) use(m);
+    },
+    () => {
+      if (stillThere()) onFail?.();
+    },
   );
 }

@@ -34,6 +34,8 @@ export const RAPIDS_START = 136;
 export const POOL_START = 149;
 export const FACE = 156;
 export const LIP_END = 157.5;
+/** A fish at least this deep (u) and not swimming rests in the plunge pool (`return.poolRestHold`). */
+const POOL_REST_DEPTH = 1;
 /** Where the falls' own current and floor give way to the ordinary river again. */
 export const FALLS_ZONE: readonly [number, number] = [RAPIDS_START - 3, LIP_END + 5];
 /** Width of the side channel along its bank. */
@@ -591,6 +593,17 @@ export function afterSwim(w: World, intent: Intent, burst: boolean, dt: number):
   // Resting deep in the plunge pool, under the outflow, is quicker than in the rapids.
   const inPool = b.pos.x > POOL_START && b.pos.x < FACE && !f.above;
   if (inPool && !burst && depthOf(w) > p.get('return.leapDepth')) b.energy = Math.min(1, b.energy + p.get('return.poolRegen') * dt);
+  // Resting in the pool holds its place against the outflow (AI Wild playtest 6: dropping deep as the lip bear's line
+  // says, the fish was carried out of the pool and back down into the rapids, and up them again met another bear).
+  // While the bear on the lip reaches in, that is (otherwise drifting back to the pool's foot for a run-up is as before).
+  const hold = p.get('return.poolRestHold');
+  const lipReaching = hold > 0 && w.live('bear').some((e) => isLipBear(e) && (e.state === 'warn' || e.state === 'strike'));
+  if (lipReaching && inPool && !f.passed && !burst && b.thrust < 0.1 && depthOf(w) > POOL_REST_DEPTH) {
+    const c = w.arena.current(b.pos);
+    const k = Math.min(1, hold * p.get('swim.drag') * dt);
+    b.vel.x -= c.x * k;
+    b.vel.z -= c.z * k;
+  }
 
   // The run-up: upstream speed, held a moment after the fish slows.
   if (inPool || (b.pos.x > PRACTICE_X0 - 6 && b.pos.x < PRACTICE_X1)) f.runUp = Math.max(b.vel.x, f.runUp - p.get('return.leapRunDecay') * dt);
