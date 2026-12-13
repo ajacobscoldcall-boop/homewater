@@ -49,8 +49,19 @@ export class Synth {
     }
   }
 
+  /**
+   * A live context that is not running (before the first gesture, a hidden tab, or a browser with no sound device,
+   * which keeps it suspended for good) never ends a voice, so its nodes would pile up unheard: no voice starts then.
+   * An OfflineAudioContext (the audio renders) is suspended until it renders, so it is left alone.
+   */
+  private silent(): boolean {
+    const ctx = this.h.ctx;
+    return typeof AudioContext !== 'undefined' && ctx instanceof AudioContext && ctx.state !== 'running';
+  }
+
   /** A short enveloped oscillator, optionally gliding to `endFreq`. `attack` defaults to quick. */
   tone(out: AudioNode, type: OscillatorType, freq: number, level: number, length: number, at: number, endFreq?: number, attack?: number, send = 0): void {
+    if (this.silent()) return;
     const ctx = this.h.ctx;
     const osc = ctx.createOscillator();
     osc.type = type;
@@ -79,6 +90,7 @@ export class Synth {
 
   /** A bell: a sine with one inharmonic partial, a soft strike and a long ring. */
   bell(out: AudioNode, freq: number, level: number, at: number, ring: number = AUDIO.bell.ring, send: number = AUDIO.bell.send): void {
+    if (this.silent()) return;
     const ctx = this.h.ctx;
     const b = AUDIO.bell;
     const env = ctx.createGain();
@@ -111,6 +123,7 @@ export class Synth {
 
   /** Filtered noise with a sweeping filter: splashes, whooshes, surges, thuds. */
   noise(out: AudioNode, type: BiquadFilterType, from: number, to: number, level: number, length: number, at: number, swell = false, send = 0, q = 0.7, pan = 0): void {
+    if (this.silent()) return;
     const ctx = this.h.ctx;
     const src = ctx.createBufferSource();
     src.buffer = this.h.white;
@@ -156,6 +169,7 @@ export class Synth {
 
   /** A far-off whistle that rises then falls, with vibrato (an orca call heard from far away). */
   whistle(out: AudioNode, from: number, peak: number, end: number, level: number, length: number, at: number, vibrato: number, depth: number, send: number): void {
+    if (this.silent()) return;
     const ctx = this.h.ctx;
     const osc = ctx.createOscillator();
     osc.frequency.setValueAtTime(from, at);

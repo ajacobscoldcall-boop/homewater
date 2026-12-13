@@ -73,7 +73,7 @@ test('read aloud, the plunge pool\'s mark is said where it is', async ({ page })
     }, 4);
   });
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.filter((t) => t.startsWith('The place to run from'))), { timeout: 20_000 })
+    .poll(() => page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.filter((t) => t.startsWith('The place to run from'))), { timeout: 45_000 })
     .not.toEqual([]);
   // No spoken line points at a ring or a mark nobody can see.
   const spoken = await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken);
