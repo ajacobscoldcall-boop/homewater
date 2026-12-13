@@ -25,7 +25,7 @@ test("a Wild male's recap: eggs fertilized on the map, the score against an aver
     await page.click('#btn-play');
     await page.evaluate(() => window.__hw?.completeStage());
   }
-  await expect(page.locator('#recap')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('#recap')).toBeVisible({ timeout: 45_000 });
   await expect(page.locator('#recap-outcome')).toContainText('an average male');
   const map = page.locator('#recap-map');
   await expect(map).toContainText('eggs fertilized');

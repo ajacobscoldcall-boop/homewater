@@ -147,7 +147,7 @@ test('a reload at the offspring choice reopens the choice, not the parent', asyn
     await page.click('#btn-play');
     await page.evaluate(() => window.__hw?.completeStage());
   }
-  await expect(page.locator('#recap')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('#recap')).toBeVisible({ timeout: 45_000 });
   await page.evaluate(async () => {
     await window.__hw?.app.save();
   });

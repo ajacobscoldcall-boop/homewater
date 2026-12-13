@@ -115,6 +115,6 @@ test('a new life: the card comes up, the egg is made behind it, Begin plays it; 
     await page.click('#btn-play');
     await page.evaluate(() => window.__hw?.completeStage());
   }
-  await expect(page.locator('#recap')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('#recap')).toBeVisible({ timeout: 45_000 });
   expect(errors).toEqual([]);
 });

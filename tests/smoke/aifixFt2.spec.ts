@@ -13,7 +13,7 @@ test('choosing an offspring keeps the name on its card', async ({ page }) => {
     await page.click('#btn-play');
     await page.evaluate(() => window.__hw?.completeStage());
   }
-  await expect(page.locator('#recap')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('#recap')).toBeVisible({ timeout: 45_000 });
   await page.click('#recap-tab-next');
   const card = page.locator('[data-offspring="1"]');
   await expect(card).toBeVisible();

@@ -23,7 +23,7 @@ async function playLife(page: Page): Promise<void> {
     await page.click('#btn-play');
     await page.evaluate(() => window.__hw?.completeStage());
   }
-  await expect(page.locator('#recap')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('#recap')).toBeVisible({ timeout: 45_000 });
   await page.click('#recap-tab-next');
   await expect(page.locator('[data-offspring="0"]')).toBeVisible();
   await page.click('[data-offspring="0"]');

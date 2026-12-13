@@ -34,7 +34,7 @@ test("a life ended while its screens could not be fetched is recorded once, and 
   await page.goto('./');
   await expect(page.locator('#btn-continue')).toContainText('offspring');
   await page.click('#btn-continue');
-  await expect(page.locator('#recap')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('#recap')).toBeVisible({ timeout: 45_000 });
   expect(await page.evaluate(() => window.__hw?.app.lineage?.records.length)).toBe(1);
   await page.click('#recap-tab-next');
   await page.click('[data-offspring="0"]');

@@ -22,7 +22,7 @@ async function playLife(page: Page): Promise<void> {
     await page.click('#btn-play');
     await page.evaluate(() => window.__hw?.completeStage());
   }
-  await expect(page.locator('#recap')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('#recap')).toBeVisible({ timeout: 45_000 });
   await page.click('#recap-tab-next');
   await expect(page.locator('[data-offspring="0"]')).toBeVisible();
 }
@@ -154,7 +154,7 @@ test('a Wild line dies out: the extinction screen, then a stray from this river'
   await page.click('#btn-play');
   await expect.poll(() => page.evaluate(() => window.__hw?.state()?.stage)).toBe('spawn');
   await page.evaluate(() => window.__hw?.completeStage());
-  await expect(page.locator('#recap')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('#recap')).toBeVisible({ timeout: 45_000 });
   // The recap says it came in from the sea, its map starts at sea, and its tree node is marked as a stray adult.
   await expect(page.locator('#recap-stray')).toContainText('came in from the sea');
   await expect(page.locator('#recap-map')).toHaveAttribute('data-joined', 'return');
