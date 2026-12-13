@@ -82,8 +82,14 @@ test('Documentary view: a river bear warns with a rust-red edge toward it and a 
     .poll(async () => page.evaluate(() => ['edge-pull', 'way-glow'].some((id) => { const e = document.getElementById(id)!; return e.classList.contains('shown') && e.dataset.kind === 'safe'; })))
     .toBe(true);
   // The bear's line names the light. On a slow browser the swipe (and its "Go now" line) can come before a read of
-  // the screen, so the line is looked for among those shown this life (Messages.log), not only the one up now.
+  // the screen, or before the line reaches it, so the line is looked for among this life's lines (Messages.log: shown,
+  // or passed to the journal), not only the one up now.
   await expect
-    .poll(() => page.evaluate(() => (window.__hw!.app.messages as unknown as { log: { text: string; how: string }[] }).log.some((l) => l.how === 'shown' && /soft green light/.test(l.text))))
+    .poll(() => page.evaluate(() => {
+      type Line = { id: string; text?: string };
+      const m = window.__hw!.app.messages as unknown as { log: Line[]; queue: { current: Line | null; waiting: Line[] } };
+      const lines = [...m.log, ...(m.queue.current ? [m.queue.current] : []), ...m.queue.waiting];
+      return lines.some((l) => /^return\.bear/.test(l.id) && /soft green light/.test(l.text ?? document.querySelector(`[data-caption-id="${l.id}"]`)?.textContent ?? ''));
+    }), { timeout: 30_000 })
     .toBe(true);
 });

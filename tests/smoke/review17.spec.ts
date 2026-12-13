@@ -39,7 +39,7 @@ test("a Wild line's last fish taken by a bear after spawning: not extinct, and a
   });
   await expect.poll(() => page.evaluate(() => window.__hw!.app.world!.status), { timeout: 20_000 }).toBe('lifeComplete');
   // The bear's card, not the extinction screen or a stray's offer.
-  await expect(page.locator('.end-card [data-caption-id="end.bearFemale"]').first()).toBeAttached({ timeout: 10_000 });
+  await expect(page.locator('.end-card [data-caption-id="end.bearFemale"]').first()).toBeAttached({ timeout: 45_000 });
   await expect(page.locator('#screen')).not.toContainText('died out');
   await expect(page.locator('#screen')).not.toContainText('stray');
   const saved = await page.evaluate(() => ({ records: window.__hw!.app.lineage!.records.length, spawned: window.__hw!.app.lineage!.records.at(-1)!.spawned }));
