@@ -196,8 +196,18 @@ const EXPECTED: Record<string, string[]> = {
   // and in the Wild case below loses his first in the last quarter. With WILD3_OFF both hash as before (BEFORE_WILD3).
   'spawn male': ['fd784ef5', '1ff13861', '03bb63e0', '9104e57c'],
   'spawn jack': ['b8bb7282', 'cb68a57a', 'b83222f4', '88a7b9a6'],
-  'spawn wild': ['edbb3179', 'c02b5bc3', 'fe844a59', 'a448b01f'],
+  // Re-recorded for the owner's decision of 13 Dec (docs/owner13.md): the spawning grounds bear warns 2.0 s on Wild
+  // (difficulty.wild spawn.bearWarning 1.25; it was 1.6 s). This Wild case meets the bear's warning from its first
+  // quarter, so every quarter moved; nothing else in the sim changed. With spawn.bearWarning set back to 1.6 s on Wild
+  // it hashes exactly as before (OWNER13_OFF, BEFORE_OWNER13).
+  'spawn wild': ['00621d0d', '9b68570b', 'a01306fb', 'f3cb3d63'],
 };
+
+/** The Wild grounds bear's warning before the owner's decision of 13 Dec: 1.6 s (spawn.bearWarning, no Wild multiplier). */
+const OWNER13_OFF = { 'spawn.bearWarning': 1.6 };
+const BEFORE_OWNER13: Record<string, string[]> = { 'spawn wild': ['edbb3179', 'c02b5bc3', 'fe844a59', 'a448b01f'] };
+/** The older switched-off checks were recorded with the Wild grounds bear at 1.6 s: put it back for Wild cases only. */
+const owner13Off = (c: Case): Record<string, number> => (c.difficulty === 'wild' ? OWNER13_OFF : {});
 
 /**
  * The hashes before the choice of channel on the smolt run and the Wild sibling's shorter nest (11 Dec). Both are
@@ -276,21 +286,21 @@ describe('simulation determinism', () => {
 
   it('with the choice of channel and the Wild sibling\'s shorter nest switched off, every case hashes as before them', () => {
     for (const c of CASES) {
-      const { hashes } = hashCase(c, OFF);
+      const { hashes } = hashCase(c, { ...OFF, ...owner13Off(c) });
       expect(hashes, c.name).toEqual(BEFORE_CHANNEL[c.name] ?? BEFORE_WILD2[c.name] ?? BEFORE_WILD3[c.name] ?? EXPECTED[c.name]);
     }
   });
 
   it('with the second Wild playtest\'s rule changes switched back, every case hashes as before them', () => {
     for (const c of CASES) {
-      const { hashes } = hashCase(c, { ...WILD2_OFF, ...WILD3_OFF });
+      const { hashes } = hashCase(c, { ...WILD2_OFF, ...WILD3_OFF, ...owner13Off(c) });
       expect(hashes, c.name).toEqual(BEFORE_WILD2[c.name] ?? BEFORE_WILD3[c.name] ?? EXPECTED[c.name]);
     }
   });
 
   it('with the third Wild playtest\'s rule changes switched off, every case hashes as before them', () => {
     for (const c of CASES) {
-      const { hashes } = hashCase(c, WILD3_OFF);
+      const { hashes } = hashCase(c, { ...WILD3_OFF, ...owner13Off(c) });
       expect(hashes, c.name).toEqual(BEFORE_WILD3[c.name] ?? BEFORE_FT5[c.name] ?? EXPECTED[c.name]);
     }
   });
@@ -299,7 +309,11 @@ describe('simulation determinism', () => {
   // in reach, a resumed return, the plunge pool's rest or a faint scent at the fork. Switched off they hash the same.
   it('with the sixth Wild playtest\'s river rules switched off, every case hashes as with them on', () => {
     const WILD6_OFF = { 'return.escapePath': 0, 'return.bearReact': 0.9, 'return.bearWarningMax': 2.6, 'return.goMarkClear': 0, 'return.goBack': 10, 'return.poolRestHold': 0, 'return.siblingSameHome': 0, 'return.forkMisbranchScale': 1, 'return.forkClearReach': 0 };
-    for (const c of CASES) expect(hashCase(c, WILD6_OFF).hashes, c.name).toEqual(EXPECTED[c.name]);
+    for (const c of CASES) expect(hashCase(c, { ...WILD6_OFF, ...owner13Off(c) }).hashes, c.name).toEqual(BEFORE_OWNER13[c.name] ?? EXPECTED[c.name]);
+  });
+
+  it('with the Wild grounds bear\'s warning back at 1.6 s (before the owner\'s decision of 13 Dec), every case hashes as before it', () => {
+    for (const c of CASES) expect(hashCase(c, owner13Off(c)).hashes, c.name).toEqual(BEFORE_OWNER13[c.name] ?? EXPECTED[c.name]);
   });
 
   it('with smolt.warnGap and smolt.sayAgainGap at 0 the smolt run hashes as before the AI playtests\' predator fixes', () => {

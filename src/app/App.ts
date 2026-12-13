@@ -18,7 +18,7 @@ import { Graphics, isQualitySetting, quality } from '../render/quality';
 import { detectSoftwareGL } from '../render/qualityRender';
 import { foundFromStray, foundLineage, siblingsFor, startsAsAdult, type FoundOptions, type LifeRecord, type Lineage } from '../sim/lineage';
 import { Params, type Difficulty, type ParamFile } from '../sim/params';
-import type { FishIdentity, SimEvent, StageId } from '../sim/types';
+import type { FishIdentity, Sex, SimEvent, StageId } from '../sim/types';
 import { World } from '../sim/world';
 import { seasonPassReady } from '../sim/stages/spawn';
 import { bearSwipeAtHer, seasonPassed } from '../sim/stages/spawn/seasonPass';
@@ -32,7 +32,7 @@ import { $ } from '../ui/dom';
 // Menus: arrow keys / D-pad move focus, Enter / A choose, Esc / B go back one level (src/ui/menuNav.ts).
 import { MenuNav } from '../ui/menuNav';
 import { hasRecording, loadNarration, onSpeaking, recordingUrl } from '../ui/narration';
-import { caption, narrationText } from '../ui/text';
+import { caption, narrationText, useDocWords } from '../ui/text';
 // Field journal and guided first life: see the section of the same name below.
 import { FieldJournal } from '../ui/journal';
 import { applyAccess, gameSpeed } from '../ui/accessibility';
@@ -196,6 +196,9 @@ export class App {
     const frameDt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     this.fps = this.fps * 0.9 + (frameDt > 0 ? 1 / frameDt : 60) * 0.1;
+    // Documentary view's words are chosen before this frame's captions are sent (handleEvents runs before the HUD's
+    // update, which also sets it): a warning in a stage's first frame had the ordinary words.
+    useDocWords(access().documentaryView);
     const w = this.world;
     // "Let the season pass" runs the rest of the season in one step, a frozen moment on a slow device: its card is
     // put up first and painted, and the pass runs on the next frame (src/ui/seasonCover.ts; bug hunt 8).
@@ -394,8 +397,8 @@ export class App {
   }
 
   /** A stray carries on an extinct line in the same river. */
-  foundFromStray(l: Lineage, seed: number, name: string): void {
-    this.lineage = foundFromStray(this.params, l, seed, name);
+  foundFromStray(l: Lineage, seed: number, name: string, sex?: Sex): void {
+    this.lineage = foundFromStray(this.params, l, seed, name, sex);
     void askPersistOnce();
     this.deaths = [];
     this.pendingKids = null;

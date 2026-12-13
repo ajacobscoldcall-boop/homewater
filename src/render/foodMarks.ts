@@ -13,6 +13,7 @@
  */
 import type { Entity } from '../sim/types';
 import { oceanView } from '../sim/stages/ocean';
+import { warmWater } from '../sim/stages/fry';
 import type { World } from '../sim/world';
 
 export const FOOD_MARKS = {
@@ -24,6 +25,21 @@ export const FOOD_MARKS = {
   thickOver: 1.15,
   /** Fry: by day, food above this depth (u below the surface) is passed over if there is deeper food. */
   fryDayDepth: 3.5,
+  /** Fry: "deep food" only for food at least this far (u) below the fry; above it, it is just "food" (AI first-timer 7). */
+  fryBelow: 0.6,
+  /** Fry: the marked bite is kept while it lives and is no more than `fryKeep` × as far as the nearest (no hopping). */
+  fryKeep: 1.6,
+  /**
+   * Fry, every life and difficulty (AI Wild playtest 7: on Wild no food was ever marked, and growth read 0 by winter):
+   * in a lived summer day, out of the night, after `fryHungry` s without a bite the nearest food is marked too.
+   */
+  fryHungry: 8,
+  /**
+   * Fry: a Dolly Varden patrolling within `charNear` u that has not seen the fry (fry.ts: it warns with rings the moment
+   * it does) gets a pale "not hunting yet" mark (AI first-timer 7: a big char swam right beside the fry with nothing
+   * said; by the sim's rules it was no danger until its rings came).
+   */
+  charNear: 7,
   /**
    * At sea (AI first-timer round 4: a fish that swam to the marked patch and stayed at its middle ate nothing in a
    * season, 0.4 bites against 4-5 for one that chased them, because the food circles the patch's middle): within
@@ -42,6 +58,8 @@ export interface Mark {
   z: number;
   label: string;
   kind: MarkKind;
+  /** The entity marked (the fry's food), so the next frame can keep to it. */
+  id?: number;
 }
 
 /** A food patch at sea: its centre (the food's shared `home`) and its live food. */
@@ -67,38 +85,73 @@ export function foodPatches(food: readonly Entity[]): Patch[] {
   return list;
 }
 
-/** The nearest fry food to the fish (by day, the nearest deep one when there is one). */
-export function nearestFryFood(food: readonly Entity[], fish: { x: number; y: number; z: number }, surfaceY: number, day: boolean): Entity | null {
+/**
+ * The nearest fry food to the fish (by day, the nearest deep one when there is one). With `keep` (the id marked last
+ * frame), that bite stays marked while it lives, is in the pool and is no more than FOOD_MARKS.fryKeep × as far as the
+ * nearest: the mark had hopped between swarms as the fish turned and climbed (AI first-timer 7).
+ */
+export function nearestFryFood(food: readonly Entity[], fish: { x: number; y: number; z: number }, surfaceY: number, day: boolean, keep?: number, cold: (e: Entity) => boolean = () => true): Entity | null {
   const live = food.filter((e) => e.alive && e.state !== 'winter');
-  const deep = day ? live.filter((e) => surfaceY - e.pos.y >= FOOD_MARKS.fryDayDepth) : [];
+  const deep = day ? live.filter((e) => surfaceY - e.pos.y >= FOOD_MARKS.fryDayDepth && cold(e)) : [];
   const pool = deep.length ? deep : live;
   let best: Entity | null = null;
   let bd = Infinity;
+  const dist = (e: Entity) => Math.hypot(e.pos.x - fish.x, e.pos.y - fish.y, e.pos.z - fish.z);
   for (const e of pool) {
-    const d = Math.hypot(e.pos.x - fish.x, e.pos.y - fish.y, e.pos.z - fish.z);
+    const d = dist(e);
     if (d < bd) {
       bd = d;
       best = e;
     }
   }
+  const kept = keep === undefined ? undefined : pool.find((e) => e.id === keep);
+  if (kept && dist(kept) <= bd * FOOD_MARKS.fryKeep) return kept;
   return best;
 }
 
 const HUNTER_LABEL: Record<string, string> = { seal: 'seal passing', orca: 'orca passing', shark: 'shark passing' };
 
+/** The words on a Dolly Varden near the fry that has not seen it. */
+export const CHAR_SIGHTING = 'dolly varden · not hunting yet';
+
+/** Dolly Varden patrolling near the fry, not hunting it (FOOD_MARKS.charNear): the nearest one, pale. */
+export function charSightings(w: World): Mark[] {
+  const fish = w.body.pos;
+  if (w.live('trout').some((t) => t.state === 'warn' || t.state === 'chase')) return [];
+  let best: Entity | null = null;
+  let bd: number = FOOD_MARKS.charNear;
+  for (const t of w.live('trout')) {
+    if (t.state !== 'patrol') continue;
+    const d = Math.hypot(t.pos.x - fish.x, t.pos.y - fish.y, t.pos.z - fish.z);
+    if (d < bd) {
+      bd = d;
+      best = t;
+    }
+  }
+  return best ? [{ x: best.pos.x, y: best.pos.y, z: best.pos.z, label: CHAR_SIGHTING, kind: 'sighting', id: best.id }] : [];
+}
+
 /**
  * The marks to show now. `pointFood`: the guide's step asks to feed (fry). `seasonAge`: seconds since this season at
  * sea began (Infinity outside a season).
  */
-export function foodMarks(w: World, o: { pointFood: boolean; day: boolean; seasonAge: number; sinceBite?: number }): Mark[] {
+export function foodMarks(w: World, o: { pointFood: boolean; day: boolean; seasonAge: number; sinceBite?: number; keepFood?: number }): Mark[] {
   const out: Mark[] = [];
   const fish = w.body.pos;
-  if (w.stageId === 'fry' && o.pointFood) {
-    const f = nearestFryFood(w.live('plankton'), fish, w.arena.surfaceY, o.day);
+  // Not while a hunter is after the fry (AI Wild playtest 7: "deep food · dive" beside "merganser · out to deep water"
+  // and the chip's "too shallow here"): the way out is the one thing to do then.
+  const hunted = w.stageId === 'fry' && (w.live('trout').some((t) => t.state === 'warn' || t.state === 'chase') || w.live('merganser').some((m) => m.state === 'warn' || m.state === 'dive' || m.state === 'chase'));
+  if (w.stageId === 'fry' && o.pointFood && !hunted) {
+    // Down in the cold by day: not over the weed shelf, which is warm however deep (fry.ts warmWater).
+    const cold = (e: Entity) => !warmWater(w.p, e.pos.x, w.arena.surfaceY - e.pos.y);
+    const f = nearestFryFood(w.live('plankton'), fish, w.arena.surfaceY, o.day, o.keepFood, cold);
     // By day it is the nearest food down in the cold, not always the swarm in view: its label says so (AI first-timer,
-    // round three: the mark pointed away from gold swarms on screen, which were shallow, in a bird's reach).
-    if (f) out.push({ x: f.pos.x, y: f.pos.y, z: f.pos.z, label: o.day && w.arena.surfaceY - f.pos.y >= FOOD_MARKS.fryDayDepth ? 'deep food' : 'food', kind: 'food' });
+    // round three: the mark pointed away from gold swarms on screen, which were shallow, in a bird's reach). "Deep" only
+    // when it is below the fry (AI first-timer 7: "deep food · rise" pointed up at swarms over a fry on the bottom).
+    const deep = !!f && o.day && w.arena.surfaceY - f.pos.y >= FOOD_MARKS.fryDayDepth && cold(f) && f.pos.y < fish.y - FOOD_MARKS.fryBelow;
+    if (f) out.push({ x: f.pos.x, y: f.pos.y, z: f.pos.z, label: deep ? 'deep food' : 'food', kind: 'food', id: f.id });
   }
+  if (w.stageId === 'fry') out.push(...charSightings(w));
   if (w.stageId === 'ocean') {
     for (const e of w.entities) {
       if (e.alive && e.state === 'pass' && HUNTER_LABEL[e.kind]) out.push({ x: e.pos.x, y: e.pos.y, z: e.pos.z, label: HUNTER_LABEL[e.kind]!, kind: 'sighting' });

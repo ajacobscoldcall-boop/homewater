@@ -65,12 +65,21 @@ test('read aloud, the plunge pool\'s mark is said where it is', async ({ page })
   await page.evaluate(() => {
     const w = window.__hw!.app.world!;
     const mouth = (w.stage as unknown as { homeMouth: number }).homeMouth;
-    (window as unknown as { __hold: number }).__hold = window.setInterval(() => {
+    // Held before and after every sim step (a timer let a slow browser step the fish away between holds; it needed
+    // its retry in Firefox on CI).
+    const hold = () => {
       for (const e of w.entities) if (e.kind === 'bear' || e.kind === 'lure') e.alive = false;
       w.body.pos = { x: 146.5, y: w.arena.surfaceY - 1, z: mouth };
       w.body.vel = { x: 0, y: 0, z: 0 };
       w.body.yaw = 0;
-    }, 4);
+    };
+    hold();
+    const step = w.step.bind(w);
+    w.step = (i) => {
+      hold();
+      step(i);
+      hold();
+    };
   });
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.filter((t) => t.startsWith('The place to run from'))), { timeout: 45_000 })

@@ -281,7 +281,7 @@ describe('4. lines read aloud never point at an unseen mark; the marks are said 
     for (const stage of ['egg', 'fry', 'smolt', 'ocean', 'return', 'spawn'] as const)
       for (const role of stage === 'spawn' ? (['female', 'largeMale', 'jack'] as const) : [null])
         for (const step of guideSteps(stage, role)) expect(spokenWords(step.text), step.text).not.toMatch(/\(marked\)|the way marked|deep water mark/);
-    expect(narrationText('fry.merganser')).toMatch(/Out past the weeds to deep water and dive/);
+    expect(narrationText('fry.merganser')).toMatch(/over the weeds, swim out to deep water first/);
   });
 
   it('the lake\'s deep water, outlet and weeds-to-stay marks get spoken directions; deep water before other directions', () => {

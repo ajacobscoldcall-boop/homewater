@@ -96,7 +96,7 @@ describe('the lake: a newcomer who follows the screen lives', () => {
     w.spawn('merganser', { x: -24, y: 0, z: 0 }, { radius: 0.6, state: 'warn', timer: 2 });
     const deep = fryEscapes(w).find((m) => m.kind === 'deep')!;
     expect(deep.label).toBe('deep water · swim out');
-    expect(Math.abs(deep.marker.y - w.body.pos.y)).toBeLessThan(MARK_WORDS.vertical);
+    expect(Math.abs(deep.at.y - w.body.pos.y)).toBeLessThan(MARK_WORDS.vertical);
     expect(activeThreats(w).find((t) => t.kind === 'merganser')!.label).toBe('merganser · out to deep water');
     expect(fryBirdChip(w)!.id).toBe('fry.cue.shallow');
     // Out over the deep the mark has gone and the merganser's mark says dive deep.
@@ -130,7 +130,7 @@ describe('the lake: a newcomer who follows the screen lives', () => {
             const deep = fryEscapes(w).find((m) => m.kind === 'deep');
             const chip = fryBirdChip(w)?.id;
             const vert = (dy: number): Key[] => (dy <= -MARK_WORDS.vertical ? ['dive'] : dy >= MARK_WORDS.vertical ? ['rise'] : []);
-            if (deep) p.toward(deep.marker.x, deep.marker.z, ['forward', ...vert(deep.marker.y - fish.y)], 0.3);
+            if (deep) p.toward(deep.marker.x, deep.marker.z, ['forward', ...vert(deep.at.y - fish.y)], 0.3);
             else if (chip === 'fry.cue.shallow') p.toward(fish.x + 10, fish.z, ['forward'], 0.3);
             else p.hold('forward', 'dive');
           });

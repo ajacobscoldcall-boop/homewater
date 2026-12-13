@@ -224,6 +224,12 @@ export const SUPERSEDES: Readonly<Record<string, readonly string[]>> = {
   'return.mouthsLost': ['return.lostTrack'],
   // A Dolly Varden first, then the bird (AI phone playtest 6): the bird's line is not the move now.
   'fry.charFirst': ['fry.merganser'],
+  // The smolt run's hunters come at least smolt.warnGap apart, and a bird's warning (smolt.birdWarning) and a
+  // merganser's dive and chase are over by then: a new hunter's line replaces the last one's at once (AI Wild playtest 7:
+  // the merganser's mark came about a second before its line, the bird's line still holding the box).
+  'smolt.merganser': ['smolt.bird', 'smolt.gulls'],
+  'smolt.bird': ['smolt.merganser', 'smolt.merganser.short'],
+  'smolt.gulls': ['smolt.merganser', 'smolt.merganser.short'],
   'dry.stranded': ['dry.freed'],
   'dry.strandedAgain': ['dry.freed'],
   'dry.easing': ['dry.closed'],

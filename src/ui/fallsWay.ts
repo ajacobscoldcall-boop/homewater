@@ -12,6 +12,13 @@
  *   screen, behind the camera or under a control or HUD box, its mark names the falls ("falls · leap"), as an edge
  *   arrow that MarkWords gives its turn words, or moved off the box by the marker layout.
  *
+ * - Owner, 13 Dec (item 926): once the misses have opened the side channel along the other bank
+ *   (`return.fallsSideAfter`), the marks pointed only at the leap. From then on the mark is "side channel · swim up":
+ *   at the channel's way in from the pool, then up it to the top once the fish is in its lane. The leap marks stay only
+ *   while the fish is on its run (bursting upstream, or still heading at "leap here" from the foot), so a player who
+ *   chooses another leap still sees where to leap; anyone else (and a fish still below the pool) is shown the sure way
+ *   past.
+ *
  * One mark at a time, never two on the same spot. None while a river bear warns or strikes (then the out-of-reach
  * mark, or the leap ring's "bear: wait for its swipe", says what to do), in the air, or once over. Pure.
  */
@@ -46,13 +53,22 @@ export const FALLS_WAY = {
    * fast to follow). A bear's warning, a leap or getting over still take it away at once.
    */
   hold: 1.6,
+  /**
+   * The side channel (once open): its way-in mark lies `sideIn` u below the channel's first step, in the middle of its
+   * lane; within `sideReach` u of it, or anywhere in the lane from `sideLane` u below that step, the mark moves to
+   * `sideTop` u above the falls' lip, up the channel.
+   */
+  sideIn: 0.5,
+  sideReach: 1.5,
+  sideLane: 2,
+  sideTop: 1.5,
 } as const;
 
 /**
  * The marks' words: in the pool, and the launch spot's while it can't be seen as it is (off screen, behind the camera
  * or under a control or HUD box; the phone's "falls" mark).
  */
-export const FALLS_LABELS = { leap: 'leap here', run: 'run from here', unseen: 'falls · leap' } as const;
+export const FALLS_LABELS = { leap: 'leap here', run: 'run from here', unseen: 'falls · leap', side: 'side channel · swim up' } as const;
 
 export interface FallsPoint {
   at: { x: number; y: number; z: number };
@@ -70,14 +86,30 @@ export function fallsWayPoint(w: World, onRun = false): FallsPoint | null {
   // Not while a river bear warns or strikes: then the out-of-reach mark, or the leap ring's "bear: wait for its swipe", says what to do.
   if (w.live('bear').some((e) => (e.state === 'warn' || e.state === 'strike') && (isLipBear(e) || Math.abs(e.pos.x - w.body.pos.x) < 20))) return null;
   const b = w.body;
-  if (b.pos.x < f.poolStart - FALLS_WAY.below || b.pos.x > f.face || Math.abs(b.pos.z - lay.homeMouth) > lay.riverHalf) return null;
+  const lane = f.sideOpen && inSideLane(w, f);
+  if (b.pos.x < f.poolStart - FALLS_WAY.below || b.pos.x > (lane ? f.lipEnd : f.face) || Math.abs(b.pos.z - lay.homeMouth) > lay.riverHalf) return null;
   const y = w.arena.surfaceY - FALLS_WAY.depth;
   const runX = f.poolStart + FALLS_WAY.runIn;
   // Away from the foot of the pool and not running (after a miss the falling water drops the fish up in the pool, or
   // the current carries it below): to the foot first; a run from mid-pool is too short to leap ("too slow", "too close").
   const running = b.vel.x > FALLS_WAY.running || (onRun && Math.cos(b.yaw) > FALLS_WAY.keepCos && b.vel.x > FALLS_WAY.keepBack);
+  // The side channel, once open: its way in, then up it (owner, 13 Dec). The leap marks only while on a run in the
+  // pool itself (a fish swimming fast back up the rapids is not yet running at the falls).
+  if (f.sideOpen && (lane || !running || b.pos.x < f.poolStart)) {
+    const sz = (f.chute[0] + f.chute[1]) / 2;
+    const inX = f.chuteX[0] - FALLS_WAY.sideIn;
+    const up = lane || Math.hypot(b.pos.x - inX, b.pos.z - sz) < FALLS_WAY.sideReach;
+    return { at: { x: up ? f.lipEnd + FALLS_WAY.sideTop : inX, y, z: sz }, label: FALLS_LABELS.side };
+  }
   if (Math.abs(b.pos.x - runX) > FALLS_WAY.reach && !running) return { at: { x: runX, y, z: f.notchZ }, label: FALLS_LABELS.run };
   return { at: { x: f.waveX, y, z: f.notchZ }, label: FALLS_LABELS.leap };
+}
+
+/** In the side channel's lane: along its bank, from `FALLS_WAY.sideLane` u below its first step. Pure. */
+export function inSideLane(w: World, f = fallsView(w)): boolean {
+  if (!f) return false;
+  const b = w.body.pos;
+  return b.x > f.chuteX[0] - FALLS_WAY.sideLane && b.z >= f.chute[0] && b.z <= f.chute[1];
 }
 
 /**
@@ -121,7 +153,12 @@ export class FallsWay {
     // Except when the fish has done what the held mark said and it now lies behind it (review 15: reaching the foot's
     // "run from here" and setting off at once, the held ring stayed there behind the fish, as an edge arrow saying to
     // turn round, until 1.6 s had passed; the next step, "leap here", shows at once).
-    const done = !!h && h.label === FALLS_LABELS.run && u.label === FALLS_LABELS.leap && (h.at.x - w.body.pos.x) * Math.cos(w.body.yaw) + (h.at.z - w.body.pos.z) * Math.sin(w.body.yaw) < 0;
+    // The same when a fish shown the side channel sets off on a run at the falls instead (owner, 13 Dec): "leap here"
+    // shows at once.
+    const done =
+      !!h &&
+      u.label === FALLS_LABELS.leap &&
+      ((h.label === FALLS_LABELS.run && (h.at.x - w.body.pos.x) * Math.cos(w.body.yaw) + (h.at.z - w.body.pos.z) * Math.sin(w.body.yaw) < 0) || h.label === FALLS_LABELS.side);
     if (h && h.label !== m.label && !done && w.time - h.since < FALLS_WAY.hold) {
       // Another mark would take its place too soon to read: the one on screen stays where it was, with its words.
       return { ...placeOnScreen(project(h.at.x, h.at.y, h.at.z)), label: h.label, hot: false, opening: true, dy: h.at.y - w.body.pos.y };

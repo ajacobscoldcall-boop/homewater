@@ -26,8 +26,8 @@ import { whereOnScreen, type DirCue } from '../directionVoice';
 import { SPEECH } from '../../ui/speechConfig';
 import { access } from '../../ui/accessibility';
 import { heldBack } from '../captionConfig';
-import { agreeDrawn, behindLabels, clearOfGuide, FLOW_FACING, MarkWords, placeOnScreen, returnMarkers, spreadEdgeMarkers, trackForMarks, threatMarkers, Vitals } from '../../ui/vitals';
-import { foodMarks } from '../../render/foodMarks';
+import { agreeDrawn, behindLabels, clearOfGuide, FLOW_FACING, MarkWords, placeOnScreen, returnMarkers, spreadEdgeMarkers, trackForMarks, threatMarkers, Vitals, wordsPoint } from '../../ui/vitals';
+import { FOOD_MARKS, foodMarks } from '../../render/foodMarks';
 import { fryView } from '../../sim/stages/fry';
 import { bearEscapeView, bearGoView, fishWay, netAhead, trackView } from '../../sim/stages/return';
 import { layoutMarkers, layoutOffTouch, MARK_FONT, MARK_FONT_SHORT, NetGapPointer, placedMemory, touchKeepOut, touchThumbBoxes, type Box, type EdgeBox, type MarkFont, type NetLines } from '../../ui/markerLayout';
@@ -36,7 +36,7 @@ import { hideMark } from '../../ui/sculpinWay';
 import { FALLS_LABELS, FallsWay } from '../../ui/fallsWay';
 import { lakeFatChip } from '../../ui/lakeFat';
 import { BranchMemory, EscapeHold, escapeMark, goMark, HOME_LABELS, homeMark, homeWay, ledgeMark, siltMark, STUCK_LABELS } from '../../ui/wayCues';
-import { bankChipId, fryCoverChip, RIVER_WAY_LABELS, smoltBirdChip, SmoltWayWatch } from '../../ui/riverWay';
+import { bankChipId, fryCoverChip, fryWarmChip, RIVER_WAY_LABELS, smoltBirdChip, SmoltWayWatch } from '../../ui/riverWay';
 import { COAST_LABELS, CoastWay, coastWayMark } from '../../ui/coastWay';
 import { eggWayMark } from '../../ui/eggWay';
 import { fishFrameShift, framesFish } from '../../ui/fishFrame';
@@ -68,6 +68,11 @@ export class PlayHud {
   /** At sea: this season's bites as last seen, and when the last came (AI first-timer round 4: no sign of eating). */
   private seaBites = 0;
   private seaBiteAt = 0;
+  /** The lake: the fry's growth last frame and when it last went up (a bite), and the food bite marked last frame. */
+  private fryGrowth = -1;
+  private fryBiteAt = 0;
+  private fryFood: number | undefined = undefined;
+  private fryKey = '';
   /** The return's nets: which gap to point at, and the mesh warning (markerLayout.ts). */
   private readonly nets = new NetGapPointer();
   private readonly markWords = new MarkWords();
@@ -293,7 +298,19 @@ export class PlayHud {
     // Not threats (AI first-timer playtest): the food the guide's step asks for, the season's two food patches at
     // sea, and a hunter passing at the edge of sight that a caption names (src/render/foodMarks.ts).
     const tod = fv?.tod ?? null;
-    const pointFood = playing && app.messages.guide.pointing() === 'food' && tod !== 'night';
+    // The lake's bites: the fry's growth goes up only with one (fry.ts feed; warm water only ever takes it down).
+    const fryKey = fv ? `${w.fish.id}|${w.stageIndex}` : '';
+    if (fryKey !== this.fryKey || !fv || fv.growth < this.fryGrowth - 0.5 || w.stageTime < this.fryBiteAt) {
+      this.fryKey = fryKey;
+      this.fryBiteAt = w.stageTime;
+      this.fryFood = undefined;
+    } else if (fv.growth > this.fryGrowth + 1e-9) this.fryBiteAt = w.stageTime;
+    this.fryGrowth = fv?.growth ?? -1;
+    const sinceFryBite = w.stageTime - this.fryBiteAt;
+    // The food mark: while the guide's step asks to feed, and in any life once a lived lake day has gone a while without
+    // a bite (AI Wild playtest 7: on Wild no food was ever marked, and growth read 0 by winter).
+    const fryHungry = tod !== null && sinceFryBite >= FOOD_MARKS.fryHungry && fv?.phase !== 'skip';
+    const pointFood = playing && (app.messages.guide.pointing() === 'food' || fryHungry) && tod !== 'night';
     const sea0 = sea;
     const seasonKey = sea0 ? `${w.fish.id}|${sea0.index}|${sea0.phase}` : '';
     if (seasonKey !== this.markSeason) {
@@ -309,7 +326,8 @@ export class PlayHud {
       this.seaBiteAt = w.stageTime;
     }
     const sinceBite = w.stageTime - this.seaBiteAt;
-    const marks = playing ? foodMarks(w, { pointFood, day: tod === 'day', seasonAge, sinceBite }) : [];
+    const marks = playing ? foodMarks(w, { pointFood, day: tod === 'day', seasonAge, sinceBite, keepFood: this.fryFood }) : [];
+    this.fryFood = w.stageId === 'fry' ? marks.find((m) => m.kind === 'food')?.id : undefined;
     // At sea, a moment after each bite: how many this season (AI first-timer round 4: two years at sea with no sign of
     // having eaten anything).
     const fedChip = sea0?.phase === 'season' && this.seaBites > 0 && sinceBite < FED_CHIP_SECONDS ? { id: 'ocean.cue.fed', calm: true, vars: { n: this.seaBites } } : null;
@@ -376,7 +394,7 @@ export class PlayHud {
     hud.edgeShadow('edge-pull', docCue?.edge ?? null);
     hud.dataKind('edge-pull', docCue?.edge?.kind ?? 'way');
     hud.wayGlow('way-glow', docCue?.glow ?? null);
-    const wayChip = smoltBirdChip(w) ?? fryCoverChip(w) ?? (sway.bank ? { id: bankChipId(markTurn ?? sway.bankSide, false), calm: false } : null) ?? lakeFatChip(w) ?? fedChip;
+    const wayChip = smoltBirdChip(w) ?? fryCoverChip(w) ?? (sway.bank ? { id: bankChipId(markTurn ?? sway.bankSide, false), calm: false } : null) ?? fryWarmChip(w, sinceFryBite) ?? lakeFatChip(w) ?? fedChip;
     this.vitals.update(hud, w, frameDt, playing, { documentary: doc, knownBranch, guideSays: (id) => app.messages.guide.says(id), project, wayChip, wayTurn: markTurn, coastWay: coastMark?.at ?? null });
     // Heading back out of the home river's mouth (AI Wild playtest 4: a fish lost below the falls swam down the whole
     // river and out into the nets with nothing said; wayCues.ts StuckWatch).
@@ -468,7 +486,7 @@ export class PlayHud {
 /** How long the view's name shows after it changes (ms). */
 const VIEW_NOTE_MS = 3000;
 
-export const WAY_ON_LABELS: readonly string[] = [RIVER_WAY_LABELS.downstream, RIVER_WAY_LABELS.sea, STUCK_LABELS.upstream, STUCK_LABELS.rapids, HOME_LABELS.home, HOME_LABELS.back, COAST_LABELS.home, COAST_LABELS.back, FALLS_LABELS.run, FALLS_LABELS.leap, FALLS_LABELS.unseen];
+export const WAY_ON_LABELS: readonly string[] = [RIVER_WAY_LABELS.downstream, RIVER_WAY_LABELS.sea, STUCK_LABELS.upstream, STUCK_LABELS.rapids, HOME_LABELS.home, HOME_LABELS.back, COAST_LABELS.home, COAST_LABELS.back, FALLS_LABELS.run, FALLS_LABELS.leap, FALLS_LABELS.unseen, FALLS_LABELS.side];
 
 /** Seconds the sea's "eaten this season" chip stays after a bite. */
 export const FED_CHIP_SECONDS = 3.5;
@@ -561,7 +579,7 @@ export const SPOKEN_MARKS: { escape: string; drift: string; go: string; homeRive
   escape: 'Out of reach',
   drift: 'Let go of every key and drift back, out of reach',
   go: 'Go now, past the bear',
-  falls: { [FALLS_LABELS.run]: 'The place to run from', [FALLS_LABELS.leap]: 'The place to leap', [FALLS_LABELS.unseen]: 'The falls, to leap' },
+  falls: { [FALLS_LABELS.run]: 'The place to run from', [FALLS_LABELS.leap]: 'The place to leap', [FALLS_LABELS.unseen]: 'The falls, to leap', [FALLS_LABELS.side]: 'The side channel, to swim up' },
 };
 
 /**
@@ -618,7 +636,8 @@ export function directionCues(
   // The places marked to go, said where they are: the way out first (keyboard-and-voice playtest 5).
   for (const t of threats) {
     const o = t.opening ? SPOKEN_OPENINGS[t.kind] : undefined;
-    if (o) out.push({ key: `open:${t.kind}:${t.id}`, id: 'hud.cue.threat', what: o.what, where: whereOnScreen(project(t.marker.x, t.marker.y, t.marker.z)), rank: o.escape ? 0.6 : 1.5 });
+    const at = wordsPoint(t);
+    if (o) out.push({ key: `open:${t.kind}:${t.id}`, id: 'hud.cue.threat', what: o.what, where: whereOnScreen(project(at.x, at.y, at.z)), rank: o.escape ? 0.6 : 1.5 });
   }
   for (const m of ways) out.push({ key: `way:${m.key}`, id: 'hud.cue.threat', what: m.what, where: whereOnScreen(project(m.at.x, m.at.y, m.at.z)), rank: m.escape ? 0.6 : 1.5 });
   if (w.stageId === 'fry' && threats.some((t) => t.kind === 'trout' && !t.tell)) {

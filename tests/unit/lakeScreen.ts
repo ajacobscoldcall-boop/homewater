@@ -112,7 +112,7 @@ export function playLake(seed: number, d: Difficulty = 'fieldGuide', react = 0.8
     } else if (merg > 0) {
       const deep = fryEscapes(w).find((m) => m.kind === 'deep');
       const chip = fryBirdChip(w)?.id;
-      if (deep) pl.toward(deep.marker.x, deep.marker.z, ['forward', ...vertical(deep.marker.y - fish.y)], 0.3);
+      if (deep) pl.toward(deep.marker.x, deep.marker.z, ['forward', ...vertical(deep.at.y - fish.y)], 0.3);
       else if (chip === 'fry.cue.shallow') pl.toward(fish.x + 10, fish.z, ['forward'], 0.3);
       else pl.hold('forward', 'dive');
     } else {

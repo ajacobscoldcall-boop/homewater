@@ -244,11 +244,14 @@ export function strayRescue(p: Params, l: Lineage, name: string): void {
  * On Wild (lineage.strayAdult.wild) the stray is an adult in from the sea, as
  * real strays are: its life starts at the return (the World fills in its sea
  * years from a typical sea, World.strayAdult), and its young live whole lives here.
+ * `chosen` is the sex the player picked for the stray (owner decision 13 Dec); without it the sex is drawn as before.
+ * The draw is made either way, so the rest of the stray (traits, the year) is the same whichever sex is chosen.
  */
-export function foundFromStray(p: Params, extinct: Lineage, seed: number, name: string): Lineage {
+export function foundFromStray(p: Params, extinct: Lineage, seed: number, name: string, chosen?: Sex): Lineage {
   const rng = new Rng(seed);
   const origin = rng.pick(HABITATS);
-  const sex: Sex = rng.chance(0.5) ? 'F' : 'M';
+  const drawn: Sex = rng.chance(0.5) ? 'F' : 'M';
+  const sex: Sex = chosen ?? drawn;
   const fish = makeFish(p, rng, { sex, name, generation: 1, bv: populationBv(p, rng, origin), isStray: true, habitat: extinct.current.habitat });
   // Same river: the run's history carries on from the line that died out, renumbered so this line's first generation is 1.
   const last = extinct.population.history.at(-1)?.generation ?? 0;

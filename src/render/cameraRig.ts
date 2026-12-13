@@ -43,6 +43,12 @@ export interface CameraProbe {
   /** Distance from `from` along unit `dir` to the first solid scenery, or Infinity (up to `max`). */
   rayHit?(from: V3, dir: V3, max: number): number;
   /**
+   * The same ray without the soft keep-out round scenery (the rapids' boulders' reach across the water, sceneryProbe.ts
+   * keepOutHit): only solid scenery and ending inside a boulder. Used when the camera, kept out of every soft zone, could
+   * only sit against the fish (camera round 8: it went in front of the fish instead).
+   */
+  rayHitHard?(from: V3, dir: V3, max: number): number;
+  /**
    * "Running dry": where the fish lies stranded the bed stands above the falling surface, so no place under the
    * surface is out of the ground there; the camera may then rise above the water to keep the fish in view.
    */
@@ -118,7 +124,7 @@ export function clearanceAt(p: V3, probe: CameraProbe): number {
  * How far along a boom from `origin` (unit `dir`, length `len`) the camera can
  * go without entering the ground, a wall or solid scenery.
  */
-export function clearLength(origin: V3, dir: V3, len: number, probe: CameraProbe, margin: number = CAMERA.margin, samples: number = CAMERA.samples): number {
+export function clearLength(origin: V3, dir: V3, len: number, probe: CameraProbe, margin: number = CAMERA.margin, samples: number = CAMERA.samples, hard = false): number {
   const at = (t: number, out: V3) => {
     out.x = origin.x + dir.x * t;
     out.y = origin.y + dir.y * t;
@@ -147,8 +153,9 @@ export function clearLength(origin: V3, dir: V3, len: number, probe: CameraProbe
     }
     lo = t;
   }
-  if (probe.rayHit) {
-    const d = probe.rayHit(origin, dir, len + margin);
+  const hit = hard && probe.rayHitHard ? probe.rayHitHard : probe.rayHit;
+  if (hit) {
+    const d = hit(origin, dir, len + margin);
     if (Number.isFinite(d)) clear = Math.min(clear, Math.max(0, d - margin));
   }
   return clear;
@@ -172,6 +179,8 @@ export class CameraRig {
   private end2: V3 = { x: 0, y: 0, z: 0 };
   /** Sideways swing of the boom (rad) around something blocking the view. */
   private dodge = 0;
+  /** The boom is marched past soft keep-out zones this frame (cramped everywhere else). */
+  private hard = false;
   private dir: V3 = { x: 0, y: 0, z: 0 };
   private lookWant: V3 = { x: 0, y: 0, z: 0 };
   /** Which view the rig shows. */
@@ -330,16 +339,25 @@ export class CameraRig {
     baseYaw += LENS.swing * this.lens.swing;
     const cutNow = reducedMotion && this.lens.longer !== this.lensCut;
     this.lensCut = this.lens.longer;
+    // The swing aside never takes the boom further round than `dodge.maxOff` off the fish's tail, whichever way, the
+    // boom's lag on a turn included: past that the camera sits ahead of the fish, between it and where it is going
+    // (camera round 8: in the rapids the wide swings put it in front of the fish, which then seemed to swim at the camera
+    // while upstream lay behind it; turning circles in the plunge pool the lag did the same).
+    const lag = wrap(this.yaw - f.yaw);
+    const lo = -c.dodge.maxOff - baseYaw - lag;
+    const hi = c.dodge.maxOff - baseYaw - lag;
+    const inRange = (off: number) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, off)));
+    if (this.dodge < lo || this.dodge > hi) this.dodge = inRange(this.dodge);
     const end = boomTo(this.dodge, this.end);
 
-    // March the boom; if it has to pull in a long way, try rising instead.
-    const tryRise = (b: { clear: number; len: number; dir: V3 }, e: V3) => {
+    // March the boom; if it has to pull in a long way, try rising instead. `hard`: past soft keep-out zones (below).
+    const tryRise = (b: { clear: number; len: number; dir: V3 }, e: V3, hard = false) => {
       if (b.clear >= c.minBoom * b.len) return b;
       const baseY = e.y;
       let best = b;
       for (let i = 1; i <= 3; i++) {
         e.y = Math.min(top, baseY + ((top - baseY) * i) / 3);
-        const t = this.march(o, e, probe);
+        const t = this.march(o, e, probe, hard);
         if (t.clear > best.clear) best = t;
         if (t.clear >= c.minBoom * t.len) break;
       }
@@ -351,17 +369,32 @@ export class CameraRig {
     let dodgeWant = this.dodge;
     let wantClear = best.clear;
     const cramped = best.clear < c.dodge.snapBelow * best.len;
+    // So cramped that only soft zones are left (the rapids' boulders' reach): march past them, to solid scenery only.
+    let hard = this.hard && cramped;
     if (best.clear < c.dodge.below * best.len) {
       let bestClear = best.clear;
-      // Against the fish, the search goes on round to the side and the front (AI first-timer round 2: in the rapids by
-      // a bank the swings behind were all blocked while open water lay beside the fish).
-      for (const off of cramped ? [...c.dodge.offsets, ...c.dodge.wide] : c.dodge.offsets) {
-        const e = boomTo(off, this.end2);
-        const t = tryRise(this.march(o, e, probe), e);
-        if (t.clear > bestClear + 0.05) {
-          bestClear = t.clear;
-          dodgeWant = off;
+      // Against the fish, the search goes on round to the side (AI first-timer round 2: in the rapids by a bank the
+      // swings behind were all blocked while open water lay beside the fish), but no further than beside it.
+      const offs = cramped ? [...c.dodge.offsets, ...c.dodge.wide, lo, hi] : c.dodge.offsets;
+      const search = (useHard: boolean) => {
+        for (const raw of offs) {
+          const off = inRange(raw);
+          const e = boomTo(off, this.end2);
+          const t = tryRise(this.march(o, e, probe, useHard), e, useHard);
+          if (t.clear > bestClear + 0.05) {
+            bestClear = t.clear;
+            dodgeWant = off;
+          }
         }
+      };
+      search(hard);
+      if (cramped && !hard && bestClear < c.dodge.snapBelow * best.len && probe.rayHitHard) {
+        // Every way round the side is cramped too: let the camera come up against the soft zones (it may then stand
+        // close by a boulder, which dithers out where it is between the camera and the fish) rather than on the fish.
+        hard = true;
+        bestClear = tryRise(this.march(o, boomTo(this.dodge, this.end2), probe, true), this.end2, true).clear;
+        dodgeWant = this.dodge;
+        search(true);
       }
       wantClear = bestClear;
     } else if (this.dodge !== 0) {
@@ -370,6 +403,10 @@ export class CameraRig {
       const t = this.march(o, e, probe);
       if (t.clear >= c.dodge.below * t.len) dodgeWant = 0;
     }
+    if (!cramped) hard = false;
+    this.hard = hard;
+    if (hard) best = tryRise(this.march(o, boomTo(this.dodge, end), probe, true), end, true);
+    dodgeWant = inRange(dodgeWant);
     // So cramped the camera would sit against the fish (AI first-timer round 2: in the rapids, by a bank, it was inside
     // the player's own fish), with clear water another way: cut there rather than swing slowly while the fish moves on.
     const cut = !snap && cramped && dodgeWant !== this.dodge && wantClear >= best.clear + c.dodge.cutGain * best.len;
@@ -377,7 +414,7 @@ export class CameraRig {
     else this.dodge += (dodgeWant - this.dodge) * follow(c.dodge.follow, dt);
     if (Math.abs(this.dodge) < 1e-3 && dodgeWant === 0) this.dodge = 0;
     // The boom as swung this frame (a cut included: its march so far was for the old swing).
-    if (this.dodge !== usedDodge) best = tryRise(this.march(o, boomTo(this.dodge, end), probe), end);
+    if (this.dodge !== usedDodge) best = tryRise(this.march(o, boomTo(this.dodge, end), probe, hard), end, hard);
     const { clear, len } = best;
     const dir = this.dir;
     dir.x = best.dir.x;
@@ -473,13 +510,13 @@ export class CameraRig {
     this.started = true;
   }
 
-  private march(o: V3, end: V3, probe: CameraProbe): { clear: number; len: number; dir: V3 } {
+  private march(o: V3, end: V3, probe: CameraProbe, hard = false): { clear: number; len: number; dir: V3 } {
     const dx = end.x - o.x;
     const dy = end.y - o.y;
     const dz = end.z - o.z;
     const len = Math.max(1e-6, Math.hypot(dx, dy, dz));
     const dir = { x: dx / len, y: dy / len, z: dz / len };
-    return { clear: clearLength(o, dir, len, probe), len, dir };
+    return { clear: clearLength(o, dir, len, probe, CAMERA.margin, CAMERA.samples, hard), len, dir };
   }
 }
 

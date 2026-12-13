@@ -65,10 +65,11 @@ export const VITALS = {
   },
   /**
    * The lake's bird chip (AI first-timer playtest, item 5): while a merganser is about, whether the fry is deep enough
-   * for it. "Too shallow here" when the bed under the fish is within `bedMargin` (u) of the bird's reach, so no dive
-   * there gets clear.
+   * for it, read as the bird's mark reads it (threats.ts fryBirdRead). A new reading must hold `hold` s before it
+   * replaces the one shown (AI Wild playtest 7: it changed words in half a second with no input); the chip coming or
+   * going is at once.
    */
-  bird: { bedMargin: 0.4 },
+  bird: { hold: 0.5 },
   /**
    * The stage objective (top right) shows by itself for `show` s at the start of each stage and of each of the fry's
    * moments (summer, winter, spring), not only behind H (AI first-timer playtest: the fry's best instruction was

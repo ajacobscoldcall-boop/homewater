@@ -245,7 +245,7 @@ describe('3. a Dolly Varden and a merganser at once give one order', () => {
       const char = w.live('trout').find((c) => c.state === 'warn' || c.state === 'chase');
       const away = (keys: Key[]) => (char ? p.toward(fish.x + (fish.x - char.pos.x) * 5, fish.z + (fish.z - char.pos.z) * 5, keys, 0.3) : p.hold(...keys));
       if (weeds) return void p.toward(weeds.marker.x, weeds.marker.z, ['forward', 'burst', ...vert(weeds.marker.y - fish.y)], 0.3);
-      if (deep) return void p.toward(deep.marker.x, deep.marker.z, ['forward', ...vert(deep.marker.y - fish.y)], 0.3);
+      if (deep) return void p.toward(deep.marker.x, deep.marker.z, ['forward', ...vert(deep.at.y - fish.y)], 0.3);
       if (chip === 'fry.cue.bothAway') return void away(['forward', 'dive']);
       if (chip === 'fry.cue.shallow') return void p.toward(fish.x + 10, fish.z, ['forward'], 0.3);
       if (chip === 'fry.cue.dive') return void p.hold('forward', 'dive');

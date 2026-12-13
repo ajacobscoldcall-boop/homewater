@@ -118,7 +118,10 @@ export function actionFor(w: World, e: Entity): string | undefined {
   // straight at it; at sea the literal player turning away from the lunge was taken 11 times in 60, turning to have it
   // beside first 0 times).
   if ((w.stageId === 'smolt' || w.stageId === 'ocean') && e.kind === 'seal') return sealWords(w, e);
-  if (e.state === 'warn' && w.stageId === 'fry' && e.kind === 'merganser' && tooShallowToDive(w)) return 'out to deep water';
+  // A merganser in the lake, warning, diving or chasing: the one read the chip and the deep water mark use too
+  // (fryBirdRead; AI Wild playtest 7: "merganser · dive deep" beside "too shallow here" once the bird had dived).
+  const birdRead = w.stageId === 'fry' && e.kind === 'merganser' && LAKE_BIRD_HUNTS.has(e.state) ? fryBirdRead(w) : null;
+  if (birdRead === 'shallow') return 'out to deep water';
   // A Dolly Varden hunting the fry (AI first-timer round 4: in the deep by day an unlabelled mark turned red and the
   // fry was taken): near the weeds, into them (the weeds mark shows); out in open water, swim on away from it.
   // A Dolly Varden and a merganser at once (AI phone playtest 6: "into the weeds" on the char's mark and "out past the
@@ -127,6 +130,7 @@ export function actionFor(w: World, e: Entity): string | undefined {
   if (two && e.kind === 'trout' && (e.state === 'warn' || e.state === 'chase')) return two.agree ? TWO_HUNTERS.charAway : two.first === 'char' ? TWO_HUNTERS.charFirst : TWO_HUNTERS.next;
   if (two && !two.agree && e.kind === 'merganser' && two.first === 'char') return TWO_HUNTERS.next;
   if (w.stageId === 'fry' && e.kind === 'trout' && (e.state === 'warn' || e.state === 'chase')) return fryCharWay(w) === 'weeds' ? 'into the weeds' : 'swim on away';
+  if (birdRead === 'deep') return 'stay deep';
   if (e.state === 'warn' && w.stageId === 'smolt' && e.kind === 'birdShadow' && tooShallowToDive(w)) return 'burst to deep water';
   // At sea an orca or a salmon shark charges in a straight line at where the fish is when its warning ends (ocean.ts
   // stepCharger): the move is to have it beside you and swim (AI first-timer round 5: "SHARK", "ORCA · ON YOUR LEFT"
@@ -232,11 +236,32 @@ function acrossWords(w: World, e: Entity): string {
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** A lake merganser's hunting states (on the surface warning, diving, chasing underwater). */
+export const LAKE_BIRD_HUNTS: ReadonlySet<string> = new Set(['warn', 'dive', 'chase']);
+
+/**
+ * Where the fry stands against a merganser, by the sim's own rule (fry.ts: it chases while the fry is shallower than
+ * `fry.mergReach`): 'deep' below its reach, 'dive' within it over water deep enough to get below it, 'shallow' over
+ * water that isn't (the weed shelf, which slopes from the shore to about the bird's reach at its edge: out to deep
+ * water first). One read for the chip, the bird's mark and the deep water mark, so they never say different things
+ * (AI Wild playtest 7: the chip said "deep enough" and, half a second later with no input, "too shallow here", while
+ * the bird's mark said "dive deep"). Over the shelf "deep" needs `FRY_ESCAPE.shelfClear` below the reach: a fry
+ * pressed on a bed at the reach rocks across it (the playtest's flicker), and swimming out is the sure way there. Pure.
+ */
+export function fryBirdRead(w: World, fish: { x: number; y: number; z: number } = w.body.pos): 'deep' | 'dive' | 'shallow' {
+  const surf = w.arena.surfaceY;
+  const reach = w.p.get('fry.mergReach');
+  const depth = surf - fish.y;
+  const shelf = surf - w.arena.floor(fish.x, fish.z) < reach + FRY_ESCAPE.deepMargin;
+  if (shelf) return depth >= reach + FRY_ESCAPE.shelfClear ? 'deep' : 'shallow';
+  return depth >= reach ? 'deep' : 'dive';
+}
+
 /** The fish can't get below the bird's reach where it is: the bed is within it (and, on the smolt run, no cover overhead). */
 export function tooShallowToDive(w: World): boolean {
   const fish = w.body.pos;
   const surf = w.arena.surfaceY;
-  if (w.stageId === 'fry') return surf - fish.y < w.p.get('fry.mergReach') && surf - w.arena.floor(fish.x, fish.z) < w.p.get('fry.mergReach') + FRY_ESCAPE.deepMargin;
+  if (w.stageId === 'fry') return fryBirdRead(w) === 'shallow';
   if (w.stageId === 'smolt') return !smoltBirdCover(w, fish) && surf - fish.y < w.p.get('smolt.birdReachDepth') && surf - w.arena.floor(fish.x, fish.z) < w.p.get('smolt.birdReachDepth') + SMOLT_ESCAPE.deepMargin;
   return false;
 }
@@ -355,6 +380,22 @@ export const FRY_ESCAPE = {
   searchRadius: 16,
   /** Bed this much deeper than the reach counts as deep water (u). */
   deepMargin: 1.5,
+  /** Over shallower water (the weed shelf), the fry counts as below the bird's reach only this far below it (u). */
+  shelfClear: 0.15,
+  /**
+   * The deep water ring is drawn below the fry, never above it: `dropPerU` × its distance from the fry plus `dropBase`,
+   * at most `dropMax` (u) and never under `bedClear` above the bed there. Seen from the play camera, above and behind
+   * the fry (steeply so over the sloping shelf), a ring at the fry's own depth some way off shows above it on screen
+   * (AI Wild playtest 7: "deep water · swim out" drawn above a fry lying on the bed read as "go up"). Its words are
+   * read from where the way out is (`at`, a little below the fry), so they never say dive over the shelf (AI
+   * first-timer round 3: diving there drove the fry into the slope).
+   */
+  dropPerU: 0.5,
+  dropBase: 0.3,
+  dropMax: 3.5,
+  bedClear: 1,
+  /** The way out (`at`) sits this far below the fry. */
+  atBelow: 0.3,
   /** The weeds are marked while a Dolly Varden comes for a fry within this many units of the weed edge. */
   weedsNear: 9,
   /** The weeds mark sits this far inside the weed edge (u), so it reads as "in there", not on a fry at the edge. */
@@ -416,14 +457,18 @@ export function fryEscapes(w: World): ActiveThreat[] {
   // With a Dolly Varden and a merganser at once near the weeds, only the first one's way out is marked (fryTwoHunters).
   const two = fryTwoHunters(w);
   const deepFirst = !two || two.agree || two.first === 'merganser';
-  if (merg && deepFirst && surf - fish.y < reach && surf - w.arena.floor(fish.x, fish.z) < reach + FRY_ESCAPE.deepMargin) {
+  if (merg && deepFirst && fryBirdRead(w) === 'shallow') {
     const spot = nearestDeep(w, reach + FRY_ESCAPE.deepMargin);
     if (spot) {
-      // At the fry's own depth, not down in the deep (AI first-timer, round three: a mark below said "dive", and diving on
-      // the shelf drove the fry into the slope). It shows only while the fry is over the shelf; out over the deep it
-      // goes, and the chip says dive.
-      const at = { x: spot.x, y: Math.min(surf - 0.4, fish.y), z: spot.z };
-      out.push({ id: -4, kind: 'deep', marker: at, at, label: 'deep water · swim out', hot: false, opening: true });
+      // Near the fry's own depth, not down in the deep (AI first-timer, round three: a mark below said "dive", and diving
+      // on the shelf drove the fry into the slope), but never above it on screen (AI Wild playtest 7). It shows only
+      // while the fry is over the shelf; out over the deep it goes, and the chip says dive.
+      const off = Math.hypot(spot.x - fish.x, spot.z - fish.z);
+      const drop = Math.min(FRY_ESCAPE.dropMax, FRY_ESCAPE.dropBase + FRY_ESCAPE.dropPerU * off);
+      const low = w.arena.floor(spot.x, spot.z) + FRY_ESCAPE.bedClear;
+      const marker = { x: spot.x, y: Math.min(surf - 0.4, Math.max(low, fish.y - drop)), z: spot.z };
+      const at = { x: spot.x, y: Math.min(surf - 0.4, fish.y - FRY_ESCAPE.atBelow), z: spot.z };
+      out.push({ id: -4, kind: 'deep', marker, at, label: 'deep water · swim out', hot: false, opening: true });
     }
   }
   if (fryCharWay(w) === 'weeds' && (!two || two.first === 'char')) {

@@ -85,6 +85,11 @@ export class SceneryProbe {
     return Math.min(this.solidHit(from, dir, max), this.restInside(from, dir, max), this.keepOutHit(from, dir, max));
   }
 
+  /** As rayHit, without the keep-out cylinders: solid scenery and ending inside a pass-through boulder only. */
+  rayHitHard(from: V3, dir: V3, max: number): number {
+    return Math.min(this.solidHit(from, dir, max), this.restInside(from, dir, max));
+  }
+
   /**
    * Where the boom would end inside a keep-out cylinder: the distance at which it enters that one (or `CAMERA.rayNear`
    * when the boom starts inside it), else Infinity. Crossing one on the way out is fine. Pure geometry in x and z.

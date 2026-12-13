@@ -69,11 +69,22 @@ test('Documentary view: a river bear warns with a rust-red edge toward it and a 
     const at = { x: bear.pos.x - 3, y: -1, z: s.homeMouth + 2 };
     w.body.pos = { ...at };
     w.body.yaw = 0;
-    (window as unknown as { __hold: number }).__hold = window.setInterval(() => {
+    // Held before every sim step, and the bear's warning held too, so a slow browser that draws few frames can't see
+    // the swipe (and its "Go now" line, or the fish taken) before it reads the screen (owner, 13 Dec: this test needed
+    // its retry in WebKit on CI).
+    const b = bear as unknown as { state: string; timer: number };
+    const hold = () => {
       w.body.pos.x = at.x;
       w.body.pos.z = at.z;
       w.body.vel = { x: 0, y: 0, z: 0 };
-    }, 20);
+      if (b.state === 'warn') b.timer = Math.max(b.timer, 2);
+    };
+    const step = w.step.bind(w);
+    w.step = (i) => {
+      hold();
+      step(i);
+      hold();
+    };
   });
   await expect(page.locator('#edge-shadow')).toHaveAttribute('data-kind', 'bear');
   await expect(page.locator('#edge-shadow')).toHaveClass(/shown/);
@@ -81,9 +92,8 @@ test('Documentary view: a river bear warns with a rust-red edge toward it and a 
   await expect
     .poll(async () => page.evaluate(() => ['edge-pull', 'way-glow'].some((id) => { const e = document.getElementById(id)!; return e.classList.contains('shown') && e.dataset.kind === 'safe'; })))
     .toBe(true);
-  // The bear's line names the light. On a slow browser the swipe (and its "Go now" line) can come before a read of
-  // the screen, or before the line reaches it, so the line is looked for among this life's lines (Messages.log: shown,
-  // or passed to the journal), not only the one up now.
+  // The bear's line names the light. It is looked for among this life's lines (Messages.log: shown, or passed to the
+  // journal), not only the one up now.
   await expect
     .poll(() => page.evaluate(() => {
       type Line = { id: string; text?: string };

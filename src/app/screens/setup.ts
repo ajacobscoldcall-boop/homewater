@@ -16,6 +16,7 @@ import { showScreen } from './screen';
 import { showTitle } from './title';
 import { saveSettings } from '../settings';
 import { CONTENT_WARNING, goreChoice } from './content';
+import { loadSetup, saveSetup } from '../setupMemory';
 
 const TRAIT_LABELS: Record<string, [string, string, string]> = {
   size: ['Size', 'small', 'large'],
@@ -28,16 +29,20 @@ const TRAIT_LABELS: Record<string, [string, string, string]> = {
 };
 
 export function showSetup(app: App): void {
-  let preset: StartPreset = 'quick';
-  let sex: Sex = 'F';
-  let difficulty: Difficulty = 'fieldGuide';
-  let habitat: Habitat = 'creek';
+  // The last choices made on this browser (setupMemory.ts, owner decision 13 Dec: difficulty had gone back to Field
+  // guide every time); a first visit gets Field guide, quick start, female, small creek and a healthy river.
+  const kept = loadSetup();
+  let preset: StartPreset = kept.preset;
+  let sex: Sex = kept.sex;
+  let difficulty: Difficulty = kept.difficulty;
+  let habitat: Habitat = kept.habitat;
   // The changing river is optional and off by default (owner decision); the main game is a healthy river.
-  let riverMode: RiverMode = 'healthy';
+  let riverMode: RiverMode = kept.riverMode;
   const custom: TraitValues = Object.fromEntries(TRAIT_IDS.map((t) => [t, 0])) as TraitValues;
   // First run: the content warning and gore choice come first, once (kept with the settings, not the save).
   const firstRun = !app.settings.contentSeen;
   const render = () => {
+    saveSetup({ preset, sex, difficulty, habitat, riverMode });
     const choice = (value: StartPreset, title: string, desc: string) =>
       h('button', { class: 'choice', 'aria-pressed': String(preset === value), 'data-preset': value, onclick: () => ((preset = value), render()) }, title, h('span', {}, desc));
     const sexBtn = (s: Sex) => h('button', { class: 'choice', 'aria-pressed': String(sex === s), disabled: preset === 'jack', onclick: () => ((sex = s), render()) }, sexSymbol(s));

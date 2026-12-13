@@ -129,7 +129,11 @@ export class SmoltWayWatch {
     // the left key brings it back), held until it faces down the river again.
     if (cos > RIVER_WAY.turnBackCos) this.turnSide = 0;
     else if (cos < RIVER_WAY.turnCos && this.turnSide === 0) this.turnSide = Math.sin(b.yaw) > 0 ? -1 : 1;
-    return { downstream: this.shown || bank || seaward ? downstreamMark(w, seaward || estuary, this.turnSide) : null, bank, bankSide: this.bankSide };
+    // A merganser coming at this fish in the river: its line and mark say burst past it downstream, so where downstream
+    // is shows too (AI Wild playtest 7: "burst past it downstream" could not be followed once the fish had turned and the
+    // merganser's mark had swung from one side of the screen to the other).
+    const merg = !estuary && w.live('merganser').some((m) => m.state === 'warn' || m.state === 'dive' || (m.state === 'chase' && !m.value));
+    return { downstream: this.shown || bank || seaward || merg ? downstreamMark(w, seaward || estuary, this.turnSide) : null, bank, bankSide: this.bankSide };
   }
 }
 
@@ -232,4 +236,22 @@ export function fryCoverChip(w: World): { id: string; calm: boolean } | null {
   const fish = w.body.pos;
   const near = w.live('trout').some((t) => t.state === 'warn' || t.state === 'chase' || Math.hypot(t.pos.x - fish.x, t.pos.y - fish.y, t.pos.z - fish.z) < RIVER_WAY.charNear);
   return near ? { id: 'fry.cue.hidden', calm: true } : null;
+}
+
+/** The lake's warm-water chip: after this many seconds without a bite in warm water (FOOD_MARKS-style tuning). */
+export const FRY_WARM_CHIP = { quietFor: 6 } as const;
+
+/**
+ * Why the fry's growth is going down (AI first-timer 7: "grown 20%" fell to 18% through a day of chasing marks with
+ * nothing on screen saying why). In a lived summer day, while the fry is in warm water (fry.ts warmWater: near the
+ * surface, or anywhere over the weed shelf), where `fry.warmCost` burns growth every second, and it has gone
+ * FRY_WARM_CHIP.quietFor s without a bite: over the weeds, out and deep; at dusk and dawn, when the swarms are up in the
+ * warm water, feed or go deeper; otherwise deeper is colder. Pure; null otherwise.
+ */
+export function fryWarmChip(w: World, sinceBite: number): { id: string; calm: boolean } | null {
+  const v = fryView(w);
+  if (!v || !v.warm || !v.tod || (v.phase !== 'summer' && v.phase !== 'second') || sinceBite < FRY_WARM_CHIP.quietFor) return null;
+  if (w.body.pos.x < v.weedEdge) return { id: 'fry.cue.warmWeeds', calm: false };
+  if (v.tod === 'dusk' || v.tod === 'dawn') return { id: 'fry.cue.warmFeed', calm: false };
+  return { id: 'fry.cue.warm', calm: false };
 }

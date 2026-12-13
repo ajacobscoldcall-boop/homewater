@@ -68,7 +68,8 @@ import { ReddSiteRings } from './reddSites';
 import { buildGillnet } from './gillnet';
 import { plantView } from './env/kit';
 import { BROOD_TINT } from './youGlowConfig';
-import { PLANT_NEAR, CAMERA, LENS, FRAME_SHIFT } from './cameraConfig';
+import { PLANT_NEAR, CAMERA, LENS } from './cameraConfig';
+import { stepFrameShift } from './frameShift';
 import { lensCone, lensFade, lensFadeOn, lensFish } from './lensFade';
 import { bodyCapsule } from './hunterBody';
 import type { Capsule } from './hunterLens';
@@ -415,22 +416,20 @@ export class Renderer {
   readonly frameShift = { x: 0, y: 0 };
   private frameTarget = { x: 0, y: 0 };
 
+  /** How long the shift asked for has stayed the same (s): with Reduced motion the picture cuts to it once settled. */
+  private frameHeld = 0;
+
   setFrameTarget(x: number, y: number): void {
+    if (Math.abs(x - this.frameTarget.x) > 1e-4 || Math.abs(y - this.frameTarget.y) > 1e-4) this.frameHeld = 0;
     this.frameTarget.x = x;
     this.frameTarget.y = y;
   }
 
   private applyFrameShift(dt: number, none: boolean): void {
-    const s = this.frameShift;
-    const tx = none ? 0 : this.frameTarget.x;
-    const ty = none ? 0 : this.frameTarget.y;
-    const k = dt <= 0 ? (none ? 1 : 0) : 1 - Math.exp(-dt / FRAME_SHIFT.ease);
-    s.x += (tx - s.x) * k;
-    s.y += (ty - s.y) * k;
-    if (Math.abs(s.x) < 1e-4 && Math.abs(s.y) < 1e-4) {
-      s.x = 0;
-      s.y = 0;
-    }
+    // Eased; at once with Reduced motion, and dropped at once for a cinematic, a death beat, first person and photo
+    // mode (owner, 13 Dec: frameShift.ts).
+    this.frameHeld += Math.max(0, dt);
+    const s = stepFrameShift(this.frameShift, this.frameTarget, dt, none, access().reducedMotion, this.frameHeld);
     const cam = this.camera;
     if (s.x === 0 && s.y === 0) {
       if (cam.view?.enabled) cam.clearViewOffset();
@@ -1736,6 +1735,7 @@ export class Renderer {
         walls: a.walls ?? NO_WALLS,
         dryBed: !!w.challenge,
         rayHit: (from, dir, max) => scenery.rayHit(from, dir, max),
+        rayHitHard: (from, dir, max) => scenery.rayHitHard(from, dir, max),
       };
     }
     return this.probe;

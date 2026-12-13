@@ -141,7 +141,7 @@ The lineage score rewards a line for lasting and for doing well, and is shown on
 
 - **Records** across every lineage in the save (the current one and up to 20 archived): longest line, most eggs in one life, largest fish, most jacks in a line, best lineage score, and the longest line on each difficulty. Shown on the recap, the extinction screen and the **Lineages** page from the title screen.
 - **Family tree:** one node per generation's played fish, with sex, jack or large male, habitat, stray marker ("stray adult" for a founder that came in from the sea), how it spawned or died, eggs and relative fitness. Siblings lost are small marks; offspring not chosen show faintly. Past 12 generations it switches to one line per generation and scrolls, opening at the newest.
-- **Extinction (Wild):** an ending screen for the line: how long it lasted, its best fish, a chart of how the mean inherited value of each trait drifted per generation, and the years it lived through. Then a new lineage, or **a stray from this river**: on Wild an adult from another population, coming in from the sea, founds a new line there, starting at the return.
+- **Extinction (Wild):** an ending screen for the line: how long it lasted, its best fish, a chart of how the mean inherited value of each trait drifted per generation, and the years it lived through. Then a new lineage, or **a stray from this river**: on Wild an adult from another population, coming in from the sea, founds a new line there, starting at the return. The player chooses the stray's sex (female the first time, then the last choice made on that browser; owner decision 13 Dec).
 
 ## Realism systems
 

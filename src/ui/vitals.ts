@@ -12,7 +12,7 @@
  */
 import type { World } from '../sim/world';
 import type { ActiveThreat } from '../render/threats';
-import { clockFull, fryTwoHunters, threatFocus } from '../render/threats';
+import { clockFull, fryBirdRead, fryTwoHunters, threatFocus } from '../render/threats';
 import type { HudView, ThreatMarker, VitalRing } from './hudView';
 import { h } from './dom';
 import { alevinView, type AlevinView } from '../sim/stages/egg';
@@ -117,9 +117,9 @@ export function fryBirdChip(w: World): { id: string; calm: boolean } | null {
   const two = fryTwoHunters(w);
   if (two && two.agree) return depth >= reach ? { id: 'fry.cue.charAway', calm: false } : { id: 'fry.cue.bothAway', calm: false };
   if (two && two.first === 'char') return { id: 'fry.cue.charFirst', calm: false };
-  if (depth >= reach) return { id: 'fry.cue.deep', calm: true };
-  const bed = w.arena.surfaceY - w.arena.floor(fish.x, fish.z);
-  return bed < reach + VITALS.bird.bedMargin ? { id: 'fry.cue.shallow', calm: false } : { id: 'fry.cue.dive', calm: false };
+  // The same read as the bird's mark and the deep water mark (threats.ts fryBirdRead).
+  const read = fryBirdRead(w);
+  return read === 'deep' ? { id: 'fry.cue.deep', calm: true } : read === 'shallow' ? { id: 'fry.cue.shallow', calm: false } : { id: 'fry.cue.dive', calm: false };
 }
 
 /**
@@ -344,6 +344,34 @@ export const LIP_GO = 'leap now: bear resting';
 /** Seconds the marks must name the other turn before the stuck chip changes side (AI Wild playtest 6). */
 const VITALS_CHIP_HOLD = 1;
 
+/** A chip whose words wait `hold` s before a new reading replaces them; it comes and goes at once. */
+export class ChipHold {
+  private shown: { id: string; calm: boolean } | null = null;
+  private cand = '';
+  private candFor = 0;
+  constructor(private readonly hold: number) {}
+
+  step(next: { id: string; calm: boolean } | null, dt: number): { id: string; calm: boolean } | null {
+    if (!next || !this.shown || next.id === this.shown.id) {
+      this.shown = next;
+      this.cand = '';
+      this.candFor = 0;
+      return next;
+    }
+    if (next.id !== this.cand) {
+      this.cand = next.id;
+      this.candFor = 0;
+    }
+    this.candFor += dt;
+    if (this.candFor >= this.hold) {
+      this.shown = next;
+      this.cand = '';
+      this.candFor = 0;
+    }
+    return this.shown;
+  }
+}
+
 export class Vitals {
   private fat = new FatWatch();
   private stageKey = '';
@@ -357,6 +385,8 @@ export class Vitals {
   /** The stuck chip's side as shown (+1 right, -1 left, 0 none) and how long the marks have said the other. */
   private chipSide: -1 | 0 | 1 = 0;
   private chipOther = 0;
+  /** The lake's bird chip, held against a reading that changes for a moment (AI Wild playtest 7). */
+  private readonly birdHold = new ChipHold(VITALS.bird.hold);
   /**
    * The flow cue's caption while it says turn, and "Facing upstream" once the alevin has turned to it while the flow
    * shifts ('' otherwise), for the spoken direction (screens/play.ts). Keyboard-and-voice playtest 5: "turn right" was
@@ -473,7 +503,7 @@ export class Vitals {
     const tagAt = arrow ? arrowTagAt(arrow) : null;
     hud.flowArrow('flow-arrow', arrow ? { ...arrow, turn: cue === 'turn', label: caption('egg.cue.upstream') ?? '', lx: tagAt!.x, ly: tagAt!.y } : null);
     // In the lake, while a merganser is about: whether the fry is deep enough (off in Documentary view).
-    const bird = playing && !show.documentary ? (fryBirdChip(w) ?? show.wayChip ?? null) : null;
+    const bird = playing && !show.documentary ? (this.birdHold.step(fryBirdChip(w), dt) ?? show.wayChip ?? null) : null;
     // Hooked: how many more bursts tear the hook free (AI first-timer round 2: the HOOKED ring said nothing to do).
     const hook = playing ? hookChip(w) : null;
     // Swimming on the spot (AI Wild playtest 3: 70 s nose into a bank with nothing on screen while the fat ran down).
@@ -715,8 +745,16 @@ export class MarkWords {
 }
 
 /** The default view's markers: a labelled ring on each threat, an arrow at the edge for ones off screen. */
+/**
+ * Where a mark's words are read from (its rise or dive words, and where it is said to be read aloud): the lake's deep
+ * water ring is drawn below its way out (threats.ts FRY_ESCAPE), so its words come from the way out itself (review 18:
+ * read aloud, the lowered ring was said to be "below" while the line said swim out, not dive, over the shelf).
+ */
+export const wordsPoint = (t: ActiveThreat): { x: number; y: number; z: number } => (t.kind === 'deep' && t.id === -4 ? t.at : t.marker);
+const wordsY = (t: ActiveThreat): number => wordsPoint(t).y;
+
 export function threatMarkers(list: readonly ActiveThreat[], project: Project, fish?: { x: number; y: number; z: number }, guideBox: ScreenBox | null = null): ThreatMarker[] {
-  return clearOfBox(spreadEdgeMarkers(capMarkers(list, fish).slice(0, 8).map((t) => ({ ...place(project, t.marker.x, t.marker.y, t.marker.z), label: t.label, hot: t.hot, opening: t.opening, ...(t.left !== undefined ? { left: t.left } : {}), ...(fish ? { dy: t.marker.y - fish.y } : {}) }))), guideBox);
+  return clearOfBox(spreadEdgeMarkers(capMarkers(list, fish).slice(0, 8).map((t) => ({ ...place(project, t.marker.x, t.marker.y, t.marker.z), label: t.label, hot: t.hot, opening: t.opening, ...(t.left !== undefined ? { left: t.left } : {}), ...(fish ? { dy: wordsY(t) - fish.y } : {}) }))), guideBox);
 }
 
 /** A box on screen (shares of the width and height), e.g. the Field guide's. */

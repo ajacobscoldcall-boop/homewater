@@ -484,6 +484,8 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           text: 'Over the falls: from the "run from here" ring, swim at the "leap here" ring just under the surface, holding burst {key:burst}. A full leap ring means it will clear.',
           docText: 'Over the falls: a soft blue light shows the foot of the pool to run from, then the spot under the low step to leap at. Swim at it just under the surface, holding burst {key:burst}. A full leap ring means it will clear.',
           done: (_s, c) => n(c, 'return.firstLeap') + n(c, 'return.chuteUp') > 0,
+          // Owner, 13 Dec: once the side channel is open its own mark shows the way, and the step says so.
+          progress: (_s, c) => (n(c, 'return.sideChannel') > 0 ? (docWordsOn() ? 'or: up the side channel, toward the soft blue light' : 'or: up the side channel (marked "side channel")') : ''),
           skipIf: (s) => s.coast !== null && s.x > LIP_END + 1,
           covers: ['return.falls', 'return.noLeap.burst'],
           keys: ['forward', 'burst'],

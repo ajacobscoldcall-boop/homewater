@@ -84,9 +84,12 @@ export const CAMERA = {
   /**
    * When the boom is pulled in below this share even after rising, swing it aside by one of these offsets (rad), easing
    * at `follow`; pulled in below `snapBelow` (against the fish) it also tries the `wide` offsets (beside and in front of
-   * the fish) and cuts to a clear one at once.
+   * the fish) and cuts to a clear one at once. Never further round than `maxOff` rad off the fish's tail (the view's
+   * own angle off the tail included), so the camera never swings ahead of the fish (camera round 8: the wide swings,
+   * which reached 2.6 rad, put it in front of the fish in the rapids); still cramped there, it may come up against the
+   * soft keep-out round the rapids' boulders (CameraProbe.rayHitHard).
    */
-  dodge: { below: 0.45, offsets: [0.5, -0.5, 1.0, -1.0, 1.5, -1.5] as readonly number[], follow: 3, snapBelow: 0.42, cutGain: 0.15, wide: [2.0, -2.0, 2.6, -2.6] as readonly number[] },
+  dodge: { below: 0.45, offsets: [0.5, -0.5, 1.0, -1.0, 1.5, -1.5] as readonly number[], follow: 3, snapBelow: 0.42, cutGain: 0.15, wide: [2.0, -2.0, 2.6, -2.6] as readonly number[], maxOff: 1.7 },
   /** Solid scenery closer to the fish than this is ignored by the camera's ray (the fish is touching it). */
   rayNear: 0.3,
   /** Samples along the boom when looking for ground and walls. */
@@ -195,6 +198,11 @@ export const LENS = {
 
 /**
  * The picture's shift on a short touch screen (Renderer.setFrameTarget, ui/fishFrame.ts; AI phone playtest 4): eased
- * over `ease` s (a time constant), and back to none during a cinematic shot, a death beat, first person and photo mode.
+ * over `ease` s (a time constant), at once with Reduced motion, and dropped at once during a cinematic shot, a death
+ * beat, first person and photo mode (frameShift.ts; owner, 13 Dec).
  */
-export const FRAME_SHIFT = { ease: 0.45 } as const;
+export const FRAME_SHIFT = {
+  ease: 0.45,
+  /** With Reduced motion the picture cuts to a new shift once it has held this long (s), so it never jumps twice in a row. */
+  settle: 0.3,
+} as const;

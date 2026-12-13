@@ -10,7 +10,9 @@ import { addToArchive, readSave } from '../../save/save';
 import { $, h } from '../../ui/dom';
 import { playDeathBeat } from '../../ui/endSequence';
 import { extinctionPanel } from '../../ui/lineageView';
-import { caption, deathLineId, DEATH_TITLES, siblingCarriesOn, STAGE_TITLES } from '../../ui/text';
+import { caption, deathLineId, DEATH_TITLES, sexSymbol, siblingCarriesOn, STAGE_TITLES } from '../../ui/text';
+import type { Sex } from '../../sim/types';
+import { loadSetup, saveSetup } from '../setupMemory';
 import type { App } from '../App';
 import { lifeRecord } from '../saving';
 import { showNaming } from './naming';
@@ -131,10 +133,7 @@ export function showExtinction(app: App, l: Lineage, deathTitle: string, science
         const stillThere = () => !!document.getElementById('btn-new-lineage')?.isConnected;
         withScreenFrom(stillThere, setupScreen, (m) => m.showSetup(app), () => showScreenUnavailable(toTitle));
       },
-      onStray: () => {
-        const seed = Math.floor(Math.random() * 2 ** 31);
-        showNaming(seed, namesTaken(l), (name) => app.foundFromStray(l, seed, name));
-      },
+      onStray: () => showStrayNaming(app, l),
     }),
   );
 }
@@ -144,6 +143,40 @@ export function strayFromTitle(app: App, save: { lineage: Lineage; archive?: Lin
   const l = save.lineage;
   app.setDifficulty(l.difficulty);
   app.archive = save.archive ?? [];
+  showStrayNaming(app, l);
+}
+
+/**
+ * Name the stray that founds a new line in an extinct line's river, and choose its sex (owner decision 13 Dec: it had
+ * been drawn at random, so a player who wanted a female could get males again and again). The choice starts on the
+ * one made last time on this browser (female the first time) and is kept for next time (setupMemory.ts).
+ */
+export function showStrayNaming(app: App, l: Lineage): void {
   const seed = Math.floor(Math.random() * 2 ** 31);
-  showNaming(seed, namesTaken(l), (name) => app.foundFromStray(l, seed, name));
+  let sex: Sex = loadSetup().straySex;
+  const buttons = (['F', 'M'] as Sex[]).map((s) =>
+    h(
+      'button',
+      {
+        class: 'choice',
+        id: `btn-stray-sex-${s === 'F' ? 'female' : 'male'}`,
+        'data-sex': s,
+        'aria-pressed': String(sex === s),
+        'aria-label': s === 'F' ? 'Female stray' : 'Male stray',
+        onclick: () => {
+          sex = s;
+          for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.sex === s));
+          saveSetup({ straySex: s });
+        },
+      },
+      sexSymbol(s),
+    ),
+  );
+  const ctx = h(
+    'div',
+    { style: 'display:grid;gap:8px' },
+    h('p', { class: 'label', id: 'stray-sex-label' }, "The stray's sex"),
+    h('div', { class: 'grid3', role: 'group', 'aria-labelledby': 'stray-sex-label', id: 'stray-sex' }, ...buttons),
+  );
+  showNaming(seed, namesTaken(l), (name) => app.foundFromStray(l, seed, name, sex), ctx);
 }
