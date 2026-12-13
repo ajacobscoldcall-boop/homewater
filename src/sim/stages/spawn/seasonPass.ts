@@ -64,7 +64,22 @@ export const seasonPassOn = (w: World): boolean => w.p.get('spawn.seasonPass.ena
 export function seasonPassReady(w: World): boolean {
   if (w.stageId !== 'spawn' || w.status !== 'playing' || !seasonPassOn(w)) return false;
   const s = st(w);
-  return s.role === 'female' && s.spawned && s.burial >= 1 && s.buriedAt !== undefined && !s.passed && w.stageTime - s.buriedAt >= w.p.get('spawn.seasonPass.after') && !bearSwipeAtHer(w);
+  return s.role === 'female' && s.spawned && s.burial >= 1 && s.buriedAt !== undefined && !s.passed && w.stageTime - s.buriedAt >= w.p.get('spawn.seasonPass.after') && !bearSwipeAtHer(w) && !bearStalkingHer(w);
+}
+
+/**
+ * A bear is walking the bank toward her, or toward a fish within its reach of her, before its warning (AI Wild playtest
+ * 7: the pass was offered while a bear stalked her, and pressing it settled that bear by her record, so she was taken
+ * the moment she pressed). The pass waits until the bear has struck or turned away.
+ */
+export function bearStalkingHer(w: World): boolean {
+  const reach = w.p.get('spawn.bearRadius') + w.p.get('spawn.seasonPass.dodgeMargin');
+  return w.live('bear').some((b) => {
+    if (b.state !== 'stalk') return false;
+    if (!b.value) return true;
+    const target = w.entities.find((e) => e.alive && e.id === b.value);
+    return !!target && distXZ(target.pos, w.body.pos) < reach;
+  });
 }
 
 /** A bear is warning with its swipe aimed within reach of her (`spawn.bearRadius` + `spawn.seasonPass.dodgeMargin`). */

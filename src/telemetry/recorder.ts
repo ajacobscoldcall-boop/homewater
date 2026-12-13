@@ -200,6 +200,8 @@ export class PlayLogRecorder {
     a.siblingsLeft = w.siblingsLeft;
     a.role = roleOf(w);
     if (outcome === 'died') a.deathCause = w.deathCause;
+    // A spawned life that ended in a bear's jaws (AI Wild playtest 7): spawned, with how it died kept on the attempt.
+    else if (outcome === 'spawned' && w.afterSpawnDeath) a.deathCause = w.afterSpawnDeath;
     // The life's role and sex follow the fish carrying it (a sibling takes over after a death).
     life.role = a.role;
     life.sex = w.fish.sex;

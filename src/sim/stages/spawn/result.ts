@@ -1,5 +1,5 @@
 /** Spawning grounds: the life's result, and how the season ends. */
-import type { SpawnResult } from '../../types';
+import type { DeathCause, SpawnResult } from '../../types';
 import type { World } from '../../world';
 import { eggSurvival } from './female';
 import { siltEggSurvival } from '../../riverChange';
@@ -10,7 +10,26 @@ export function meanEggs(w: World): number {
   return w.p.get('spawn.eggCountBase') * w.p.get('spawn.meanEggShare');
 }
 
+/** How the result's detail names a death after spawning (World.afterSpawnDeath). */
+const AFTER_SPAWN_DETAIL: Partial<Record<DeathCause, string>> = { bear: 'taken by a bear after spawning' };
+
 export function result(w: World): SpawnResult {
+  const r = baseResult(w);
+  const after = w.afterSpawnDeath ? AFTER_SPAWN_DETAIL[w.afterSpawnDeath] : undefined;
+  return after ? { ...r, detail: `${r.detail}; ${after}` } : r;
+}
+
+/**
+ * A fish taken after it had spawned (AI Wild playtest 7): her eggs are in the gravel (his fertilized), so the life ends
+ * as a spawned life, scored as the rules give it at that moment (her eggs as covered so far, the digging-over so far;
+ * no more guarding after), with the death named in the result and the post-spawn sequence.
+ */
+export function endAfterSpawn(w: World, cause: DeathCause): void {
+  w.afterSpawnDeath = cause;
+  w.finishLife(result(w));
+}
+
+function baseResult(w: World): SpawnResult {
   const p = w.p;
   const s = st(w);
   const base = p.get('spawn.eggCountBase');

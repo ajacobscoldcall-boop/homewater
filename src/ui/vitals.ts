@@ -257,8 +257,11 @@ export class FlowCueWatch {
   step(r: FlowRead, dt: number): FlowCue {
     // Once the yolk is spent the alevin should swim up, whatever the flow does (AI first-timer round 2b: "Now swim
     // straight up" in the guide beside "turn right (D)" in the chip).
-    // A surge still matters then: it can wash the alevin out (keyboard-and-voice playtest 5).
-    if (!r.hatched || (r.ready && !r.surge)) {
+    // (Keyboard-and-voice playtest 5 kept it up through a surge, which can wash the alevin out; AI first-timer round 7:
+    // "turn right (D)" beside "swim straight up" and "sink deeper", and the player waited, the yolk falling to critical.
+    // Rising alone, from side-on to the flow, got every alevin out in the literal player's 51 ready nests, both
+    // difficulties; waiting there lost all 51 to the yolk (a probe; tests/unit/aifixFt7.test.ts plays 24).)
+    if (!r.hatched || r.ready) {
       this.reset();
       return this.cue;
     }
@@ -513,8 +516,12 @@ function place(project: Project, px: number, py: number, pz: number): { x: numbe
  * (`MARKER_EDGE`: clear of the captions and key hints at the bottom), pointing at it.
  */
 export function placeOnScreen(s: { x: number; y: number; behind: boolean }): { x: number; y: number; off: boolean; angle: number; behind: boolean; lateral: number } {
-  let x = s.x;
-  let y = s.y;
+  // A point in the camera's own plane projects to infinity, and an edge pin of infinity is NaN (AI first-timer and Wild
+  // playtests 7: a NaN angle read as "turn right" while the browser kept the arrow's last rotation and place). Such a
+  // point is taken as straight behind, where MarkWords keeps the side it had.
+  let x = Number.isFinite(s.x) ? s.x : 0.5;
+  let y = Number.isFinite(s.y) ? s.y : 0.5;
+  if (!Number.isFinite(s.x) || !Number.isFinite(s.y)) s = { ...s, behind: true };
   if (s.behind) {
     x = 1 - x;
     y = 1 - y;
@@ -565,6 +572,37 @@ export function agreeArrow(m: { x: number; y: number; angle: number; behind?: bo
   const cx = s * Math.max(Math.abs(c), MARK_WORDS.lean);
   const sy = Math.sin(m.angle) < 0 ? -1 : 1;
   m.angle = Math.atan2(sy * Math.sqrt(Math.max(0, 1 - cx * cx)), cx);
+}
+
+/**
+ * The turn words an edge arrow's label carries: -1 "left", 1 "right", 0 none (vitals.ts MarkWords writes them from
+ * `hud.mark.*`).
+ */
+export function wordsSide(label: string): -1 | 0 | 1 {
+  const left = new RegExp(` (${[caption('hud.mark.left'), caption('hud.mark.onLeft')].filter(Boolean).join('|')})`).test(label);
+  const right = new RegExp(` (${[caption('hud.mark.right'), caption('hud.mark.onRight')].filter(Boolean).join('|')})`).test(label);
+  return left === right ? 0 : left ? -1 : 1;
+}
+
+/**
+ * The last word before drawing (AI first-timer and Wild playtests 7: "falls · leap · turn left (A)" under an arrow
+ * pointing right, "TRACK · TURN RIGHT (D)" under one pointing up-left, after the phone round's 2,000-mark sweep said
+ * every arrow agreed). MarkWords leans each arrow to its words, but the layout runs after it and can make an edge arrow
+ * of a ring it moves off a box, pointing back at its target; and a projection of infinity gave a NaN angle the
+ * browser drew as the arrow's last rotation, at its last place. Run on the list as it will be drawn, so every edge
+ * arrow with turn words is leaned toward the side they name (at least `MARK_WORDS.lean`, as agreeArrow) and drawn at a
+ * real place. Pure, in place; returns the same list.
+ */
+export function agreeDrawn<T extends { x: number; y: number; angle: number; off: boolean; label: string }>(ms: T[]): T[] {
+  for (const m of ms) {
+    if (!Number.isFinite(m.x)) m.x = 0.5;
+    if (!Number.isFinite(m.y)) m.y = 0.5;
+    if (!Number.isFinite(m.angle)) m.angle = -Math.PI / 2;
+    if (!m.off) continue;
+    const side = wordsSide(m.label);
+    if (side) agreeArrow({ x: m.x, y: m.y, get angle() { return m.angle; }, set angle(v: number) { m.angle = v; } }, side);
+  }
+  return ms;
 }
 
 /**

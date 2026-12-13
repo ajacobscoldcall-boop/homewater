@@ -113,6 +113,13 @@ export class World {
    * to the cause's line.
    */
   deathLine: string | null = null;
+  /**
+   * How this fish died on the grounds after it had spawned (AI Wild playtest 7: a female who laid and covered her eggs
+   * and was then taken by a bear was treated as never having spawned). Her eggs are in the gravel, so her life ends as a
+   * spawned life (`finishLife`), and this names the death for the result's detail and the post-spawn sequence. Not
+   * saved; null for every other end. `spawn.afterSpawnDeath.enabled` 0 restores the old death.
+   */
+  afterSpawnDeath: DeathCause | null = null;
   siblingsLeft: number;
   checkpoint: Checkpoint;
   spawnResult: SpawnResult | null = null;
@@ -193,6 +200,7 @@ export class World {
     this.status = 'playing';
     this.deathCause = null;
     this.deathLine = null;
+    this.afterSpawnDeath = null;
     this.body = { pos: v3(), vel: v3(), yaw: 0, pitch: 0, energy: 1, scale: 1, burst: false, thrust: 0 };
     const def = this.stageDef;
     this.arena = def.arena(this);

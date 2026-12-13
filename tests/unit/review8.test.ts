@@ -52,7 +52,9 @@ describe('review 8: let the season pass', () => {
       w.step(intent({ passPressed: true }));
       expect(spawnState(w)!.passed ?? false, `seed ${seed}`).toBe(false);
       for (let k = 0; k < 120 && w.status === 'playing'; k++) w.step(intent());
-      expect(w.status, `seed ${seed}: a fish that does nothing under a swipe is taken`).toBe('dead');
+      // Taken: since AI Wild playtest 7 a female taken after spawning ends her life as a spawned life (aifixWild7.test.ts).
+      expect(w.status, `seed ${seed}: a fish that does nothing under a swipe is taken`).toBe('lifeComplete');
+      expect(w.afterSpawnDeath, `seed ${seed}`).toBe('bear');
       await breathe();
     }
     expect(tried).toBeGreaterThan(3);

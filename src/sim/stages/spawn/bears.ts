@@ -11,6 +11,7 @@ import type { World } from '../../world';
 import { byId, st } from './shared';
 import { crowdInBearView, crowdRel, crowdRole, releaseCrowdFish } from './crowd';
 import { noteBearEscaped } from './seasonPass';
+import { endAfterSpawn } from './result';
 
 /** Bear preference by kind of fish: males, then large females, jacks last. */
 export function bearWeight(p: Params, kind: 'male' | 'female' | 'jack'): number {
@@ -216,7 +217,10 @@ export function stepBears(w: World, dt: number, playerHidden: boolean, exposure 
           }
         }
         if (playerIn && !caught) {
-          w.die('bear');
+          // Taken after spawning (her eggs laid, or his fertilized): the life ends as a spawned life, its death named
+          // (AI Wild playtest 7). Before spawning, or with the switch off, a death as ever.
+          if (s.spawned && w.p.get('spawn.afterSpawnDeath.enabled') >= 0.5) endAfterSpawn(w, 'bear');
+          else w.die('bear');
           return;
         }
         // A swipe meant for her that she got out of the way of (the season pass's record; seasonPass.ts).

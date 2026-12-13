@@ -23,7 +23,7 @@ import { showScreen } from './screen';
 export async function onLifeComplete(app: App, w: World, done: FinishedLife): Promise<void> {
   const { rec, kids } = done;
   // Gore: the post-spawn sequence, a series of fades (skippable); the renderer shows the spent fish and its carcass.
-  await playEndSequence($('screen'), endCards(w.fish.sex, app.settings.gore, seasonPassed(w)), {
+  await playEndSequence($('screen'), endCards(w.fish.sex, app.settings.gore, seasonPassed(w), w.afterSpawnDeath === 'bear' ? 'bear' : null), {
     fast: app.debug || navigator.webdriver,
     onCard: (card) => {
       app.messages.narrate(card.id);

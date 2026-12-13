@@ -74,7 +74,9 @@ describe('the silt step waits for the silt', () => {
     let st = { ...freshGuideState(guideKey(s)), index: silt };
     st = advanceGuide(st, s, 0.1);
     expect(st.index).toBe(silt);
-    expect(guidePrompt(st, s)).toBeNull();
+    // Until then the box says what to do meanwhile (AI first-timer 7: it had vanished for about 20 s), not the silt step.
+    expect(guidePrompt(st, s)?.waiting).toBe(true);
+    expect(guidePrompt(st, s)?.text).not.toMatch(/silt/);
     st = countGuideEvents(st, [ev('warning', 'silt')]);
     expect(guidePrompt(st, s)?.text).toMatch(/^As silt clouds/);
   });

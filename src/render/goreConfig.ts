@@ -134,7 +134,18 @@ export interface EndCard {
  * The post-spawn sequence: the spent fish, its death, (Unflinching only) the
  * decaying carcass close up, the stream and forest, the seasons, the eggs.
  */
-export function endCards(sex: Sex, mode: GoreMode, seasonPassed = false): EndCard[] {
+export function endCards(sex: Sex, mode: GoreMode, seasonPassed = false, takenBy: 'bear' | null = null): EndCard[] {
+  // Taken by a bear after spawning (AI Wild playtest 7): the first card says so over the eggs it left in the gravel; no
+  // spent fish, dying or carcass after it (the bear carried the body off).
+  if (takenBy) {
+    return [
+      ...(seasonPassed ? [{ id: 'spawn.seasonPassed', scene: 'spent' } as EndCard] : []),
+      { id: `end.${takenBy}${sex === 'F' ? 'Female' : 'Male'}`, scene: 'eggs' },
+      { id: 'end.forest', scene: 'forest' },
+      { id: 'end.seasons', scene: 'seasons' },
+      { id: 'end.hatch', scene: 'eggs' },
+    ];
+  }
   const cards: EndCard[] = [
     // Let the season pass: its line is the first card, since the caption box is gone the step the life ends (review 8).
     ...(seasonPassed ? [{ id: 'spawn.seasonPassed', scene: 'spent' } as EndCard] : []),

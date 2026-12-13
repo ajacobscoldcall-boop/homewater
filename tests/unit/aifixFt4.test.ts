@@ -119,7 +119,7 @@ describe('1. a home-river bear: waiting out of reach until it swipes, then going
 
   it('low on fat, the line offers only the wait, and the wait ends: the fish gets past without a burst', async () => {
     expect(fatAwareLine('return.bear', 'return', 0.3)).toBe('return.bearLowFat');
-    expect(CAPTIONS['return.bearLowFat']).toMatch(/until it swipes, then swim on past/);
+    expect(CAPTIONS['return.bearLowFat']).toMatch(/once it swipes/);
     expect(CAPTIONS['return.bearLowFat']).not.toMatch(/dash|burst/);
     const r = tally('wild', 'now', {}, 0.3);
     expect(r.takenGoing).toBe(0);

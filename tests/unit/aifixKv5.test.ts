@@ -172,14 +172,14 @@ describe('1. the nest: warnings are not cut to fragments, and the turn cue says 
     expect(directionCues(w, [], [], null, FLOW_FACING, project)[0]).toMatchObject({ key: 'flow', once: true });
   });
 
-  it('a surge after the yolk is spent still names the side to turn', () => {
+  it('once the yolk is ready the cue gives way to "swim straight up", surge or not (AI first-timer 7: rising alone gets every alevin out; aifixFt7.test.ts)', () => {
     const cue = new FlowCueWatch();
     const read = (o: Partial<FlowRead>): FlowRead => ({ hatched: true, shifting: false, busy: false, ready: true, misalign: 2, tol: 0.5, err: 2, ...o });
     expect(cue.step(read({}), 1 / 60)).toBe('');
-    expect(cue.step(read({ surge: true, shifting: true }), 1 / 60)).toBe('turn');
+    expect(cue.step(read({ surge: true, shifting: true }), 1 / 60)).toBe('');
+    // Before the yolk is ready a surge still names the side to turn.
+    expect(cue.step(read({ ready: false, surge: true, shifting: true }), 1 / 60)).toBe('turn');
     expect(cue.id).toBe('egg.cue.right');
-    // The surge over, swimming up again: no cue.
-    expect(cue.step(read({ surge: false }), 1 / 60)).toBe('');
   });
 
   it('the flood step and the first flow step say the side when read aloud', () => {

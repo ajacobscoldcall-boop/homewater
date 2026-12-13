@@ -79,6 +79,7 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'spawn.rivalFemale',
   'spawn.rivalMale',
   'spawn.bear',
+  'spawn.bearAtYou',
   'spawn.jackWindow',
   'spawn.femaleReady',
   'spawn.superimposed',
@@ -210,6 +211,12 @@ const FEMALE_BEFORE_SPAWNING = ['spawn.reddReady', 'spawn.waitMale', 'spawn.male
 const EGG_BEFORE_EVENT = ['egg.loosening', 'egg.tooEarly', 'egg.flow'];
 
 export const SUPERSEDES: Readonly<Record<string, readonly string[]>> = {
+  // The grounds bear reaching for this fish outranks every other line there (AI Wild playtest 7: the caption box held
+  // the rival or char line while the bear's mark sat on her, and three of four grounds deaths followed).
+  // Not the redd-site choice or the season pass's offer (review 17): both are said once and stay true once the bear has
+  // gone, so the warning only cuts in over them (a line cut barely seen comes back); dropped, the pass was never
+  // offered again on Wild, where no guide step offers it.
+  'spawn.bearAtYou': ['spawn.bear', 'spawn.bear.short', 'spawn.rivalFemale', 'spawn.rivalMale', 'spawn.charEggs', 'spawn.gullEggs', 'spawn.patchContested', 'spawn.crowdReddTaken'],
   'dry.freed': ['dry.stranded', 'dry.strandedAgain'],
   // Out at the coast now: "heading back down" is past (AI Wild playtest 4).
   'return.leftHome': ['return.leavingHome'],
@@ -360,6 +367,8 @@ export const SHORT_CAPTIONS: Readonly<Record<string, string>> = Object.fromEntri
     'return.forkFaint',
     'return.lowFat.rapids',
     'return.lake.restLowFat',
+    // The grounds bear's swipe: "Burst" must come early, read or heard, inside Wild's 1.6 s warning (review 17).
+    'spawn.bearAtYou',
     'fry.stayChoosing',
     'smolt.seal',
     'estuary.gulls',
@@ -493,7 +502,7 @@ export const BEAR_LINES: readonly string[] = ['return.bear', 'return.lake.bear',
  * with no caption, because the sim's bear line is said once a stage): on the return, a bear warning that came without
  * one of the bear lines gets `return.bearAgain`. Pure.
  */
-export function addedWarningLines(events: readonly { type: string; key?: string }[], stage: string | null, lip: 'pool' | 'above' | null = null, fryLesson = false, twoHunters: { agree: boolean } | null = null): string[] {
+export function addedWarningLines(events: readonly { type: string; key?: string }[], stage: string | null, lip: 'pool' | 'above' | null = null, fryLesson = false, twoHunters: { agree: boolean } | null = null, bearAtYou = false): string[] {
   // The lake too (AI Documentary playtest 6: a sibling's char struck with no line on screen; the sim says its char line
   // once a fish, and a sibling's teaching char none): a char's warning with no char line gets `fry.trout`, or in the
   // weed-edge lesson (whose char never loses a fry by distance) `fry.lessonRings`.
@@ -506,6 +515,9 @@ export function addedWarningLines(events: readonly { type: string; key?: string 
     if (twoHunters && !twoHunters.agree) return [];
     return charWarned && !charSaid ? [fryLesson ? 'fry.lessonRings' : 'fry.trout'] : [];
   }
+  // The spawning grounds (AI Wild playtest 7): the sim's bear line is said once a fish, and is about which fish bears
+  // take; every warning whose swipe will reach this fish gets `spawn.bearAtYou`, which says what escapes it.
+  if (stage === 'spawn') return bearAtYou && events.some((ev) => ev.type === 'warning' && ev.key === 'bear') ? ['spawn.bearAtYou'] : [];
   if (stage !== 'return') return [];
   const warned = events.some((ev) => ev.type === 'warning' && ev.key === 'bear');
   const said = events.some((ev) => ev.type === 'caption' && !!ev.key && BEAR_LINES.includes(ev.key));
@@ -561,8 +573,11 @@ export function strayLine(id: string, strayAdult: boolean): string {
  */
 export function heldBack(id: string, w: World): boolean {
   if (id === 'egg.loosening') {
-    const ph = alevinView(w)?.pocket.phase;
-    return ph === 'forming' || ph === 'still' || ph === 'clearing';
+    const a = alevinView(w);
+    const ph = a?.pocket.phase;
+    // Once the yolk is ready the one order is to swim up (AI first-timer round 7: "sink deeper" beside "swim straight
+    // up", and the yolk ran down to critical while the player waited): rising out of the gravel ends the stage.
+    return ph === 'forming' || ph === 'still' || ph === 'clearing' || !!a?.ready;
   }
   return false;
 }

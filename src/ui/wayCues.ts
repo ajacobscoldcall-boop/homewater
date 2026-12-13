@@ -41,7 +41,18 @@ export const WAY_CUES = {
   branchNear: 12,
   /** Documentary view: how strong the edge light toward the home water is. */
   homeEdge: 0.55,
+  /**
+   * The silt's gap is kept while another is not clearly nearer: a new one must be this share of the kept one's distance
+   * (AI first-timer round 7: the chip said "go higher", then "go lower", then "still water here" as the nearest of two
+   * stones' gaps swapped while the alevin crawled between them).
+   */
+  gapSwitch: 0.7,
+  /** "go higher" / "go lower", once said, holds until the alevin is within this share of `heightTol` of the gap's height. */
+  heightKeep: 0.5,
 } as const;
+
+/** Per world: the silt gap's stone kept, and the way to go last said (-1 lower, 1 higher, 0 none). */
+const siltHold = new WeakMap<World, { stone: number; t: number; vertical: number }>();
 
 /** The home water's mark: the fork's way home (or back out of the wrong branch), or the lake's home water once lost. */
 export function homeMark(w: World, project: Project, known = false): ThreatMarker | null {
@@ -161,7 +172,13 @@ export function siltGap(w: World): { x: number; y: number; z: number; h: number 
   const gw = w.p.get('alevin.gapWidth');
   let best: { x: number; y: number; z: number; h: number } | null = null;
   let bestD = Infinity;
-  for (const s of a.stones) {
+  let bestI = -1;
+  let keptD = Infinity;
+  let kept: { x: number; y: number; z: number; h: number } | null = null;
+  const hold = siltHold.get(w);
+  // Forgotten once a moment has passed without a read (a new silt, a sibling's nest).
+  const held = hold && w.stageTime - hold.t < 1 ? hold.stone : -1;
+  for (const [i, s] of a.stones.entries()) {
     const dx = fish.x - s.x;
     const dz = fish.z - s.z;
     const d = Math.hypot(dx, dz) || 1e-6;
@@ -171,11 +188,21 @@ export function siltGap(w: World): { x: number; y: number; z: number; h: number 
     const z = s.z + (dz / d) * out;
     const y = -1.55 + s.gap * 0.5;
     const dist = Math.hypot(x - fish.x, (s.gap - a.height) * 0.5, z - fish.z);
+    if (i === held) {
+      keptD = dist;
+      kept = { x, y, z, h: s.gap };
+    }
     if (dist < bestD) {
       bestD = dist;
       best = { x, y, z, h: s.gap };
+      bestI = i;
     }
   }
+  if (kept && bestD > keptD * WAY_CUES.gapSwitch) {
+    siltHold.set(w, { stone: held, t: w.stageTime, vertical: hold?.vertical ?? 0 });
+    return kept;
+  }
+  siltHold.set(w, { stone: bestI, t: w.stageTime, vertical: bestI === held ? (hold?.vertical ?? 0) : 0 });
   return best;
 }
 
@@ -194,7 +221,13 @@ export function siltChipId(w: World): string {
   if (!a || !g) return '';
   if (a.flowHere >= WAY_CUES.stillBelow) return 'egg.cue.stream';
   const dh = g.h - a.height;
-  return dh > WAY_CUES.heightTol ? 'egg.cue.stillHigher' : dh < -WAY_CUES.heightTol ? 'egg.cue.stillLower' : 'egg.cue.still';
+  // The way said holds until the alevin is well within the gap's height (no word swap at the tolerance's edge).
+  const hold = siltHold.get(w);
+  const was = hold?.vertical ?? 0;
+  const keep = WAY_CUES.heightTol * WAY_CUES.heightKeep;
+  const v = dh > WAY_CUES.heightTol || (was > 0 && dh > keep) ? 1 : dh < -WAY_CUES.heightTol || (was < 0 && dh < -keep) ? -1 : 0;
+  if (hold) hold.vertical = v;
+  return v > 0 ? 'egg.cue.stillHigher' : v < 0 ? 'egg.cue.stillLower' : 'egg.cue.still';
 }
 
 /**

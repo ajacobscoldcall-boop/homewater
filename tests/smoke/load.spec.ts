@@ -19,7 +19,7 @@ const DIST = 'dist';
  */
 const INITIAL_JS_BUDGET_KB = 495;
 /** Files loaded only when their screen is wanted (src/app/lazyScreens.ts). */
-const LAZY = ['lineages', 'about', 'endOfLife', 'debugPanel', 'playLogPanel', 'challenge', 'settings'];
+const LAZY = ['lineages', 'about', 'endOfLife', 'debugPanel', 'playLogPanel', 'challenge', 'settings', 'setup', 'journalPage'];
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];

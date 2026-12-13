@@ -228,8 +228,9 @@ describe('out of a river bear\'s reach', () => {
     expect(tried).toBeGreaterThan(8);
     expect(stayedTaken).toBe(0);
   });
-  it('the bear lines say to drop back into the pool, and the mark is a green opening', () => {
-    expect(CAPTIONS['return.bearAgain']).toMatch(/pool below, out of its reach/);
+  it('the bear lines say to get out of its reach (marked: a green opening), and how: let go and drift back (AI first-timer 7)', () => {
+    expect(CAPTIONS['return.bearAgain']).toMatch(/out of its reach \(marked\)/);
+    expect(CAPTIONS['return.bearAgain']).toMatch(/let go of every key/i);
     expect(CAPTIONS['return.bearAgain']).not.toMatch(/deeper water/);
   });
 });

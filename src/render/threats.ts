@@ -12,6 +12,7 @@ import type { World } from '../sim/world';
 import type { Entity } from '../sim/types';
 import { dist } from '../sim/vec';
 import { crowdOpening, femaleReddView, maleMateView, reddSitesView } from '../sim/stages/spawn';
+import { bearSwipeAtHer } from '../sim/stages/spawn/seasonPass';
 import { INTAKE_X0, INTAKE_X1 } from '../sim/challenges/dryRun';
 import { fryView } from '../sim/stages/fry';
 import { smoltBirdCover, smoltView } from '../sim/stages/smolt';
@@ -74,7 +75,7 @@ const warnBegan = new WeakMap<Entity, number>();
  * gone on the first frame, and a slow reader saw three quarters gone). Others: WARN_CLOCK_FULL.
  */
 export function clockFull(w: World, e: Entity): number {
-  if (e.kind !== 'bear' || w.stageId !== 'return') return WARN_CLOCK_FULL;
+  if (e.kind !== 'bear' || (w.stageId !== 'return' && w.stageId !== 'spawn')) return WARN_CLOCK_FULL;
   const began = warnBegan.get(e);
   if (began === undefined || e.timer > began + 1e-6) {
     warnBegan.set(e, e.timer);
@@ -108,6 +109,9 @@ const ACTION: Partial<Record<string, Partial<Record<string, string>>>> = {
  * - a gull in the estuary: dive for a moment, then back up into the brackish water (AI Wild playtest 2b).
  */
 export function actionFor(w: World, e: Entity): string | undefined {
+  // The grounds bear's swipe coming at this fish (AI Wild playtest 7): a burst in any direction within about 0.8 s
+  // of its warning gets clear (the literal player, 16 seeds each, both difficulties); keeping still never does.
+  if (w.stageId === 'spawn' && e.kind === 'bear' && e.state === 'warn' && bearSwipeAtHer(w)) return 'burst now';
   if (w.stageId === 'smolt' && e.kind === 'birdShadow' && smoltView(w)?.section === 'estuary') return 'dive, then up';
   // A seal: which way to turn to have it beside you, then still (the smolt run) or on (at sea), and burst ahead, across
   // its path, as it lunges (AI phone playtest 6: "side-on and burst" never said which way, and the player burst
@@ -287,7 +291,9 @@ export function activeThreats(w: World): ActiveThreat[] {
     const sculpinHot = e.kind === 'sculpin' && (e.state === 'strike' || (e.state === 'probe' && !!e.home && Math.hypot(e.home.x - fish.x, e.home.z - fish.z) < SCULPIN_NEAR));
     // In the estuary a gull's dive is for a moment, back up into the brackish water after (AI Wild playtest 2b).
     const act = actionFor(w, e);
-    const clock = e.state === 'warn' && CLOCK_KINDS.has(e.kind) && CLOCK_STAGES.has(w.stageId) ? Math.max(0, Math.min(1, e.timer / clockFull(w, e))) : undefined;
+    // The spawning grounds' bear too (AI Wild playtest 7: its ring sat on her with no countdown).
+    const clocked = CLOCK_STAGES.has(w.stageId) || (w.stageId === 'spawn' && e.kind === 'bear');
+    const clock = e.state === 'warn' && CLOCK_KINDS.has(e.kind) && clocked ? Math.max(0, Math.min(1, e.timer / clockFull(w, e))) : undefined;
     out.push({ id: e.id, kind: e.kind, marker: { x: target.x, y, z: target.z }, at: { ...e.pos }, label: act ? `${label} · ${act}` : label, hot: HOT.has(e.state) || sculpinHot, ...(clock !== undefined ? { left: clock } : {}) });
   }
   // The jack's opening: beside a crowd pair whose males are fighting, else beside the player's own female.

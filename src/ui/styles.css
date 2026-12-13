@@ -193,7 +193,10 @@ input[type='text'] { font: 500 18px var(--f-body); color: var(--fg); background:
 .threat.off.at-right { transform: translate(calc(-100% + 19px), -50%); justify-items: end; }
 .threat.off.at-right > span { text-align: right; }
 .threat.clock.off .pie { display: block; width: 20px; height: 20px; border: 2px solid currentColor; border-radius: 50%; box-sizing: border-box; background: conic-gradient(currentColor calc(var(--left, 0) * 1turn), transparent 0); }
-.threat .arrow { width: 0; height: 0; border-left: 11px solid transparent; border-right: 11px solid transparent; border-bottom: 20px solid currentColor; }
+/* A narrow arrow, so it points one way (AI first-timer and Wild playtests 7: the old 22 x 20 triangle was nearly
+   equilateral, so it looked the same turned a third of the way round: "turn right" leaning up-right read as pointing
+   left, "TRACK · TURN RIGHT" as up-left). Tip angle about 32 degrees against about 58. */
+.threat .arrow { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 24px solid currentColor; }
 .threat.hot { color: var(--sockeye); }
 .threat.opening { color: var(--kype); }
 /* The magnetic track's pull on the return: soft blue, steady (not a threat). */
@@ -399,13 +402,13 @@ button.link:hover { background: none; color: #fff; }
 /* Not threats (src/render/foodMarks.ts): food to swim to (a soft dashed gold ring, no pulse), a hunter passing far off (pale, thin). */
 .threat.food { color: #f3d58a; font-weight: 500; text-transform: none; letter-spacing: 0.02em; }
 .threat.food .ring { width: 30px; height: 30px; border-style: dashed; border-width: 1.5px; animation: none; opacity: 0.85; }
-.threat.food .arrow { border-left-width: 8px; border-right-width: 8px; border-bottom-width: 14px; opacity: 0.85; }
+.threat.food .arrow { border-left-width: 5px; border-right-width: 5px; border-bottom-width: 17px; opacity: 0.85; }
 .threat.sighting { color: #cfe3ea; font-weight: 500; text-transform: none; letter-spacing: 0.02em; opacity: 0.8; }
 .threat.sighting .ring { width: 30px; height: 30px; border-width: 1px; animation: none; }
 /* The return's next net gap close behind the one being crossed (crowded nets): the gap ring's colour, faint and still. */
 .threat.next { opacity: 0.5; font-weight: 500; text-transform: none; }
 .threat.next .ring { width: 26px; height: 26px; border-width: 1.5px; border-style: dashed; animation: none; }
-.threat.sighting .arrow { border-left-width: 8px; border-right-width: 8px; border-bottom-width: 14px; }
+.threat.sighting .arrow { border-left-width: 5px; border-right-width: 5px; border-bottom-width: 17px; }
 #hud-captions { width: min(calc(440px * var(--caption-scale, 1)), calc(100% - 32px)); }
 
 /* Colour-blind-safe threat colours (Okabe-Ito yellow, vermillion, sky blue), plus shape cues. */
@@ -417,7 +420,7 @@ button.link:hover { background: none; color: #fff; }
 /* High-contrast threat markers: thick rings with a dark outline, and labels on a solid backing. */
 :root[data-threats='contrast'] .threat { font-size: 14px; text-shadow: none; }
 :root[data-threats='contrast'] .threat .ring { width: 46px; height: 46px; border-width: 4px; box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #000; }
-:root[data-threats='contrast'] .threat .arrow { border-left-width: 14px; border-right-width: 14px; border-bottom-width: 26px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #000); }
+:root[data-threats='contrast'] .threat .arrow { border-left-width: 9px; border-right-width: 9px; border-bottom-width: 30px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #000); }
 :root[data-threats='contrast'] .threat span { background: #000; color: currentColor; padding: 1px 6px; border-radius: 3px; border: 1px solid currentColor; }
 
 /* Reduced motion: softer flashes, no pulsing or sliding. */

@@ -9,8 +9,7 @@ import type { App } from '../App';
 import { strayFromTitle } from './death';
 import { openJournal } from './journal';
 import { showScreen } from './screen';
-import { showSetup } from './setup';
-import { aboutScreens, challengeScreens, lineagesScreen, prefetchScreens, settingsScreen, showScreenUnavailable, withScreenFrom } from '../lazyScreens';
+import { aboutScreens, challengeScreens, lineagesScreen, prefetchScreens, settingsScreen, setupScreen, showScreenUnavailable, withScreenFrom } from '../lazyScreens';
 
 /** Whether the title's menu is the screen up (its New lineage button is only there): lazily loaded screens wait on it. */
 const onTitle = (): boolean => !!document.getElementById('btn-new')?.isConnected;
@@ -71,7 +70,7 @@ export function showTitle(app: App, save: SaveFile | null): void {
         save?.lineage.extinct
           ? item('btn-stray-title', 'A stray from this river', () => strayFromTitle(app, save), save.lineage.difficulty === 'wild' && app.params.get('lineage.strayAdult.wild') > 0 ? 'Start a new line here with a stray adult, in from the sea' : 'Carry on the extinct line', true)
           : null,
-        item('btn-new', 'New lineage', () => showSetup(app), live ? 'Start a new line; this one is kept in Lineages and records' : null, !save && !saveReadFailed()),
+        item('btn-new', 'New lineage', () => withScreenFrom(onTitle, setupScreen, (m) => m.showSetup(app), () => showScreenUnavailable(again)), live ? 'Start a new line; this one is kept in Lineages and records' : null, !save && !saveReadFailed()),
         warnFocus(item('btn-lineages', 'Lineages and records', () => withScreenFrom(onTitle, lineagesScreen, (m) => m.showLineages(app, save), () => showScreenUnavailable(again)), 'Family trees, records, and lineage files'), !save && saveReadFailed()),
         item('btn-challenge', 'Running dry', () => withScreenFrom(onTitle, challengeScreens, (m) => m.showDryIntro(app, again), () => showScreenUnavailable(again)), 'A challenge: swim up a creek that keeps going dry'),
         item('btn-journal', 'Field journal', () => openJournal(app, again)),

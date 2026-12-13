@@ -15,7 +15,7 @@ import type { App } from '../App';
 import { lifeRecord } from '../saving';
 import { showNaming } from './naming';
 import { showScreen } from './screen';
-import { showSetup } from './setup';
+import { setupScreen, showScreenUnavailable, withScreenFrom } from '../lazyScreens';
 import { showStageCard } from './stageCard';
 import { showTitle } from './title';
 
@@ -126,7 +126,11 @@ export function showExtinction(app: App, l: Lineage, deathTitle: string, science
       science,
       archive: app.archive,
       onTitle: toTitle,
-      onNewLineage: () => showSetup(app),
+      // The setup page loads with its file (lazyScreens.ts); a late arrival never covers a screen moved on to.
+      onNewLineage: () => {
+        const stillThere = () => !!document.getElementById('btn-new-lineage')?.isConnected;
+        withScreenFrom(stillThere, setupScreen, (m) => m.showSetup(app), () => showScreenUnavailable(toTitle));
+      },
       onStray: () => {
         const seed = Math.floor(Math.random() * 2 ** 31);
         showNaming(seed, namesTaken(l), (name) => app.foundFromStray(l, seed, name));

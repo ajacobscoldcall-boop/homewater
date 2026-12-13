@@ -28,6 +28,8 @@ export const SPEECH = {
     'return.bearAgain': 3000,
     'return.bear': 3000,
     'return.lake.bear': 3000,
+    // The grounds bear coming for this fish, every time (review 17: it often comes again within 20 s on Wild).
+    'spawn.bearAtYou': 3000,
     // Hunters the sim warns of again with each one that comes (smolt.ts sayWarning, every 12 s): the second estuary
     // seal's line was dropped as said 20 s before, and the seal came in silence (keyboard-and-voice playtest 5).
     'smolt.seal': 8000,

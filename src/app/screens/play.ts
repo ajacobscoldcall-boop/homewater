@@ -8,6 +8,7 @@ import { alevinView } from '../../sim/stages/egg';
 import { fryGrowth } from '../../sim/stages/fry';
 import { returnWaterView } from '../../sim/stages/returnWater';
 import { smoltView } from '../../sim/stages/smolt';
+import { bearSwipeAtHer } from '../../sim/stages/spawn/seasonPass';
 import { oceanView } from '../../sim/stages/ocean';
 import { oceanMapKey, oceanMapNodes } from '../../ui/oceanMapView';
 import type { World } from '../../sim/world';
@@ -24,7 +25,8 @@ import { activeThreats, fryTwoHunters, threatFocus, type ActiveThreat } from '..
 import { whereOnScreen, type DirCue } from '../directionVoice';
 import { SPEECH } from '../../ui/speechConfig';
 import { access } from '../../ui/accessibility';
-import { behindLabels, clearOfGuide, FLOW_FACING, MarkWords, placeOnScreen, returnMarkers, spreadEdgeMarkers, trackForMarks, threatMarkers, Vitals } from '../../ui/vitals';
+import { heldBack } from '../captionConfig';
+import { agreeDrawn, behindLabels, clearOfGuide, FLOW_FACING, MarkWords, placeOnScreen, returnMarkers, spreadEdgeMarkers, trackForMarks, threatMarkers, Vitals } from '../../ui/vitals';
 import { foodMarks } from '../../render/foodMarks';
 import { fryView } from '../../sim/stages/fry';
 import { bearEscapeView, bearGoView, fishWay, netAhead, trackView } from '../../sim/stages/return';
@@ -271,7 +273,12 @@ export class PlayHud {
     // stayed up into the next step, beside "crawl out" (AI first-timer playtest).
     // It goes as soon as the alevin faces upstream again, too (AI first-timer, round three: the line stayed up after
     // the guide's facing line said "facing upstream").
-    if (alevin && (!alevin.loosening || facingUpstream(w, alevin))) app.messages.withdraw('egg.loosening');
+    // And while the guide's one order is another (AI first-timer round 7: "sink deeper (C)" beside the pocket's "Crawl (W)
+    // out" and beside swim-up's "swim straight up"): in the still pocket and once the yolk is ready (heldBack too).
+    if (alevin && (!alevin.loosening || facingUpstream(w, alevin) || heldBack('egg.loosening', w))) app.messages.withdraw('egg.loosening');
+    // "A bear is reaching for you! Burst now" goes once no swipe is coming at her (it has struck, or she is out of its
+    // reach), after its least time on screen: it had stayed up, saying burst, while the bear ate up the bank (review 17).
+    if (w.stageId === 'spawn' && !bearSwipeAtHer(w)) app.messages.withdraw('spawn.bearAtYou');
     const fat = w.stageId === 'return' ? w.progress.fat : 1;
     const danger = alevin ? Math.max(alevin.exposure, alevin.drift) : 0;
     const weakness = Math.max(1 - w.body.energy, danger, 1 - fat * 2.2);
@@ -354,7 +361,8 @@ export class PlayHud {
     // Edge arrows say which way to turn (and a place to go well above or below says rise or dive): AI Wild playtest 2b.
     // Short words on a short touch screen (AI phone playtest 6: labels of three lines on the thumb buttons).
     this.markWords.compact = framesFish(touchActive(), window.innerHeight);
-    hud.threats('threats', doc || !markers.length ? [] : this.layout(spreadEdgeMarkers(this.markWords.apply(behindLabels(markers)))));
+    // The arrow drawn and its words agree on every path, as drawn after the layout (AI playtests 7; vitals.ts agreeDrawn).
+    hud.threats('threats', doc || !markers.length ? [] : agreeDrawn(this.layout(spreadEdgeMarkers(this.markWords.apply(behindLabels(markers))))));
     // The way on, as the marks say to turn toward it: a bank chip that names a turn takes the same one (kv playtest 5).
     const markTurn = doc || !markers.length ? null : this.markWords.turnFor(WAY_ON_LABELS);
     // Documentary view (AI Documentary playtest 6; docCues.ts): a bear's rust-red edge toward it, a hunter's lunge as a

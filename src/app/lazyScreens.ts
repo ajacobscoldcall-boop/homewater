@@ -1,7 +1,7 @@
 /**
  * Screens a player reaches only from a menu or at the end of a life, loaded as separate files when first wanted
  * (docs/performance.md, "Load"): the Lineages page, About and How to play, the end-of-life recap and offspring
- * choice, Settings (and its Play log tab), the Running dry challenge's screens, and the ?debug=1 panel. They are left out of the file the title waits for, and fetched in the background
+ * choice, Settings (and its Play log tab), the field journal's page, the Running dry challenge's screens, the new-lineage setup page, and the ?debug=1 panel. They are left out of the file the title waits for, and fetched in the background
  * a few seconds after the title has shown (`prefetchScreens`), so on a slow line the title comes sooner and a
  * later click still opens at once.
  *
@@ -20,6 +20,10 @@ export const playLogModule = () => import('../ui/playLogPanel');
 export const challengeScreens = () => import('./screens/challenge');
 /** Settings, from the title and the pause menu (AI Documentary playtest 6's round took the title's file past its budget). */
 export const settingsScreen = () => import('./screens/settings');
+/** The field journal's page and the claims it shows (AI first-timer 7's round took the title's file past its budget). */
+export const journalPage = () => import('../ui/journalPage');
+/** The new-lineage setup page, from the title and the extinction screen (review 17: the grounds bear's short line took the title's file past its budget by 16 bytes). */
+export const setupScreen = () => import('./screens/setup');
 
 /**
  * Load a screen's module and use it. A failed fetch (a dropped connection) is tried again a few times, a second
@@ -43,7 +47,7 @@ export function prefetchScreens(): void {
   if (prefetched) return;
   prefetched = true;
   setTimeout(() => {
-    for (const load of [endOfLifeScreens, lineagesScreen, aboutScreens, settingsScreen, playLogModule, challengeScreens]) void load().catch(() => undefined);
+    for (const load of [endOfLifeScreens, lineagesScreen, aboutScreens, settingsScreen, playLogModule, challengeScreens, setupScreen, journalPage]) void load().catch(() => undefined);
   }, PREFETCH_AFTER_S * 1000);
 }
 

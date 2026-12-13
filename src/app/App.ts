@@ -21,7 +21,7 @@ import { Params, type Difficulty, type ParamFile } from '../sim/params';
 import type { FishIdentity, SimEvent, StageId } from '../sim/types';
 import { World } from '../sim/world';
 import { seasonPassReady } from '../sim/stages/spawn';
-import { seasonPassed } from '../sim/stages/spawn/seasonPass';
+import { bearSwipeAtHer, seasonPassed } from '../sim/stages/spawn/seasonPass';
 import { fryView } from '../sim/stages/fry';
 import { GORE } from '../render/goreConfig';
 import { endSeasonCover, seasonCoverGoes, seasonCoverShown, showSeasonCover } from '../ui/seasonCover';
@@ -292,7 +292,7 @@ export class App {
     }
     // Every bear warning on the return says something (keyboard-and-voice playtest: the sim says its bear line once a
     // stage, so a second bear took the last fish of the brood with no caption and nothing read aloud).
-    if (this.world && !this.world.challenge && this.world.status === 'playing') for (const id of addedWarningLines(events, this.world.stageId, atFallsPool(this.world), fryView(this.world)?.phase === 'lesson', fryTwoHunters(this.world))) this.messages.caption(fatAwareLine(id, this.world.stageId, this.world.progress.fat));
+    if (this.world && !this.world.challenge && this.world.status === 'playing') for (const id of addedWarningLines(events, this.world.stageId, atFallsPool(this.world), fryView(this.world)?.phase === 'lesson', fryTwoHunters(this.world), this.world.stageId === 'spawn' && bearSwipeAtHer(this.world))) this.messages.caption(fatAwareLine(id, this.world.stageId, this.world.progress.fat));
   }
 
   /** "Let the season pass" pressed and not yet run by a sim step (the season cover's frame logic, seasonCover.ts). */

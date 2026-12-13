@@ -127,6 +127,11 @@ export interface GuideStep {
    */
   when?: (s: GuideSnapshot, c: GuideCounts) => boolean;
   /**
+   * What the box says while `when` waits (AI first-timer round 7: between the pocket and the sculpin the guide box was
+   * gone for about 20 s, with no hint whether to wait or act). Without it the box is hidden as before.
+   */
+  waiting?: { text: string; progress?: (s: GuideSnapshot, c: GuideCounts) => string; covers?: string[]; keys?: GuideKey[] };
+  /**
    * Seconds the step stays on screen once shown, even if it is done or passed over sooner (AI first-timer round 2:
    * the smolt run's bird step showed for under a second, the channel choice raced past before it was read).
    */
@@ -171,6 +176,7 @@ const grownLine = (g: number) => (g < 1 ? `grown ${pct(g)} of a good summer` : g
  */
 const growthLine = (s: GuideSnapshot) => (s.fryWarm ? `${grownLine(s.fryGrowth)} · warm water here burns it: the cold deep costs less` : grownLine(s.fryGrowth));
 const never = () => false;
+
 const EAT_GOAL = 5;
 const SCHOOL_GOAL = 3;
 const BIRD_DEPTH = 2.5;
@@ -210,6 +216,16 @@ export const facingSaid = (s: GuideSnapshot): string => {
 
 /** The flow cue's words beside the yolk ring (vitals.ts FLOW_CUE_IDS): a step that shows the facing line says them. */
 const FLOW_LINES = ['egg.cue.into', 'egg.cue.turn', 'egg.cue.left', 'egg.cue.right', 'egg.cue.facing'];
+/**
+ * The egg's box while the next danger's step waits for its warning (AI first-timer round 7): what to do meanwhile, as
+ * the last egg step says it, with the facing line.
+ */
+const EGG_WAIT: NonNullable<GuideStep['waiting']> = {
+  text: 'Keep facing upstream and stay low {key:dive} while the yolk feeds you. The guide will say when something comes.',
+  progress: (s) => facingLine(s),
+  covers: ['egg.loosening', ...FLOW_LINES],
+  keys: ['steer', 'dive'],
+};
 
 export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readonly<GuideFlags> = ALL_FEATURES): GuideStep[] {
   switch (stage) {
@@ -236,7 +252,8 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           // Not every nest has a pocket (a later-life nest, or a Wild sibling's shorter one: eggThreats.ts planThreats):
           // the step shows only once it has come, so it never tells the alevin to crawl out of still water that isn't there.
           when: (_s, c) => n(c, 'warning.pocket') > 0,
-          covers: ['egg.pocket', 'egg.gasping', 'egg.cue.pocketOut'],
+          waiting: EGG_WAIT,
+          covers: ['egg.pocket', 'egg.gasping', 'egg.cue.pocketOut', 'egg.cue.still'],
           urgent: true,
           keys: ['forward', 'steer'],
         },
@@ -245,6 +262,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           done: (_s, c) => n(c, 'egg.sculpinGone') > 0,
           skipIf: (_s, c) => n(c, 'warning.flood', 'warning.silt') > 0,
           when: (_s, c) => n(c, 'warning.sculpin') > 0,
+          waiting: EGG_WAIT,
           covers: ['egg.sculpin', 'egg.sculpinNear', 'egg.cue.hidden', 'egg.cue.down', 'egg.cue.open', 'egg.cue.freeze'],
           urgent: true,
           keys: ['dive'],
@@ -255,6 +273,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           // AI first-timer: shown as the sculpin left, it said "a flood" through a minute of ordinary surges. It waits
           // for the flood's warning; until then the flow cue by the yolk ring says which way to turn.
           when: (_s, c) => n(c, 'warning.flood') > 0,
+          waiting: EGG_WAIT,
           progress: facingLine,
           sayNow: facingSaid,
           covers: ['egg.floodComing', 'egg.flood', ...FLOW_LINES],
@@ -266,10 +285,11 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           docText: 'As silt clouds the water, head {key:forward} for the aqua stream of flecks beside a big stone (a soft blue light shows the nearest), and get into it at its height: low {key:dive} by some stones, higher {key:rise} by others.',
           done: (_s, c) => n(c, 'egg.siltOver') > 0,
           when: (_s, c) => n(c, 'warning.silt') > 0,
+          waiting: EGG_WAIT,
           // A nest without silt (a later life's, or a Wild sibling's shorter one): passed over once the yolk runs low,
           // which it only does once no event is left to come (egg.ts holds the yolk while any remain).
           skipIf: (s, c) => !!s.alevin?.ready && n(c, 'warning.silt') === 0,
-          covers: ['egg.siltComing', 'egg.silt'],
+          covers: ['egg.siltComing', 'egg.silt', 'egg.cue.still'],
           urgent: true,
           keys: ['forward', 'dive', 'rise'],
         },
@@ -675,12 +695,19 @@ export interface GuidePrompt {
   progress: string | null;
   step: number;
   total: number;
+  /** The step's `waiting` words, while it waits for its moment. */
+  waiting?: boolean;
 }
 
 export function guidePrompt(state: GuideState, snap: GuideSnapshot): GuidePrompt | null {
   const steps = guideSteps(snap.stage, snap.role, snap.flags);
   const step = steps[state.index];
-  if (!step || (step.when && !step.when(snap, state.counts))) return null;
+  if (!step) return null;
+  if (step.when && !step.when(snap, state.counts)) {
+    const wt = step.waiting;
+    if (!wt) return null;
+    return { text: guideText(wt.text), said: spokenWords(wt.text), covers: wt.covers ?? [], urgent: false, keys: wt.keys ?? [], progress: wt.progress?.(snap, state.counts) || null, step: state.index + 1, total: steps.length, waiting: true };
+  }
   const now = step.sayNow?.(snap) ?? '';
   const words = docWordsOn() && step.docText ? step.docText : step.text;
   return { text: guideText(words), said: now ? `${spokenWords(words)} ${now}` : spokenWords(words), covers: step.covers ?? [], urgent: !!step.urgent, keys: step.keys ?? [], progress: step.progress?.(snap, state.counts) ?? null, step: state.index + 1, total: steps.length };
@@ -831,7 +858,8 @@ export class Guide {
    */
   says(id: string): boolean {
     if (!this.el || this.el.hidden || !this.stage) return false;
-    return !!guideSteps(this.stage, this.role, this.flags)[this.state.index]?.covers?.includes(id);
+    const step = guideSteps(this.stage, this.role, this.flags)[this.state.index];
+    return !!(this.shownWaiting ? step?.waiting : step)?.covers?.includes(id);
   }
 
   /** True if the step the guide is on (shown or waiting for its moment) covers this caption; later steps don't count. */
@@ -846,6 +874,8 @@ export class Guide {
    */
   onShow: ((key: string, p: GuidePrompt) => void) | null = null;
   private shownKey = '';
+  /** The box shows a step's `waiting` words. */
+  private shownWaiting = false;
 
   /** True while the box shows the step named `key` (a step read aloud that has gone is not read). */
   showing(key: string): boolean {
@@ -895,7 +925,9 @@ export class Guide {
     }
     const el = this.el;
     el.hidden = false;
-    const key = `${this.state.key}:${p.step}`;
+    // A waiting box has a key of its own, so the step it waits for is read aloud when it comes.
+    const key = `${this.state.key}:${p.step}${p.waiting ? ':wait' : ''}`;
+    this.shownWaiting = !!p.waiting;
     if (key !== this.shownKey) {
       this.shownKey = key;
       this.onShow?.(key, p);

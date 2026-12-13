@@ -81,5 +81,9 @@ test('Documentary view: a river bear warns with a rust-red edge toward it and a 
   await expect
     .poll(async () => page.evaluate(() => ['edge-pull', 'way-glow'].some((id) => { const e = document.getElementById(id)!; return e.classList.contains('shown') && e.dataset.kind === 'safe'; })))
     .toBe(true);
-  await expect(page.locator('#hud-captions')).toContainText(/soft green light/);
+  // The bear's line names the light. On a slow browser the swipe (and its "Go now" line) can come before a read of
+  // the screen, so the line is looked for among those shown this life (Messages.log), not only the one up now.
+  await expect
+    .poll(() => page.evaluate(() => (window.__hw!.app.messages as unknown as { log: { text: string; how: string }[] }).log.some((l) => l.how === 'shown' && /soft green light/.test(l.text))))
+    .toBe(true);
 });
