@@ -3,8 +3,12 @@
  * The sites themselves are the sim's (src/sim/stages/spawn/reddChoice.ts).
  */
 export const REDD_SITES = {
-  /** The ring sits this far outside the patch's edge, this wide, this far above the bed. */
-  outside: 0.25,
+  /**
+   * The ring sits this far outside the patch's edge (negative: inside it), this wide, this far above the bed. Inside
+   * the edge (AI first-timer round 5): a female holding E on the ring, outside the gravel, could not dig; now
+   * everywhere inside the ring is diggable.
+   */
+  outside: -0.35,
   width: 0.08,
   lift: 0.1,
   segments: 56,

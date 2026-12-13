@@ -126,13 +126,32 @@ export class MenuNav {
     // Focus on something in the screen that is not a control (a long page's heading, a panel just opened): move from it.
     const inside = !!cur && cur !== this.root && this.root.contains(cur);
     if (i < 0 && !inside) return this.focusDefault();
-    const others = i < 0 ? all : all.filter((_, j) => j !== i);
+    // Left and right keep to a row of tabs, wrapping round at its ends, and never drop into the panel or climb into the
+    // tabs from it (keyboard-and-voice playtest 5: Right from the last Settings tab went down into the panel, and a
+    // further press landed on High contrast's On, which was then pressed by mistake).
+    if (dir === 'left' || dir === 'right') {
+      const list = cur!.getAttribute('role') === 'tab' ? cur!.closest('[role="tablist"]') : null;
+      if (list) {
+        const tabs = all.filter((el) => el.getAttribute('role') === 'tab' && list.contains(el));
+        const j = tabs.indexOf(cur!);
+        const to = tabs[(j + (dir === 'right' ? 1 : -1) + tabs.length) % tabs.length];
+        to?.focus();
+        return;
+      }
+    }
+    const sideways = dir === 'left' || dir === 'right';
+    const pool = sideways ? all.filter((el, j) => j === i || el.getAttribute('role') !== 'tab') : all;
+    const at = pool.indexOf(cur!);
+    const others = at < 0 ? pool : pool.filter((_, j) => j !== at);
     const k = nearestInDirection(cur!.getBoundingClientRect(), others.map((o) => o.getBoundingClientRect()), dir);
-    const next = k >= 0 ? others[k] : i >= 0 ? all[i + (dir === 'down' || dir === 'right' ? 1 : -1)] : undefined;
+    const next = k >= 0 ? others[k] : at >= 0 ? pool[at + (dir === 'down' || dir === 'right' ? 1 : -1)] : undefined;
     // A long page (How to play, Lineages): Up and Down read through it a screenful at a time rather than jumping
     // past text to a control far off screen.
     if ((dir === 'up' || dir === 'down') && this.scrollInstead(cur!, next ?? null, dir)) return;
-    next?.focus();
+    // Up from a panel into its row of tabs lands on the open tab (the playtest's Up from "Sound on" went to Gameplay).
+    const tabList = !sideways && next?.getAttribute('role') === 'tab' && !cur!.closest('[role="tablist"]') ? next.closest('[role="tablist"]') : null;
+    const open = tabList ? all.find((el) => el.getAttribute('role') === 'tab' && tabList.contains(el) && el.getAttribute('aria-selected') === 'true') : undefined;
+    (open ?? next)?.focus();
   }
 
   /** The element that scrolls the page `el` is on: a panel with its own scroll (How to play), else #screen. */

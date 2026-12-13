@@ -179,7 +179,9 @@ describe('read captions aloud: when', () => {
   it('a warning cuts in on a science line at once', () => {
     const { s, synth, ducks } = setup();
     s.caption('egg.intro.short', {}, 'science');
-    s.caption('egg.hatch.short', {}, 'science');
+    // Gone from the screen (and past its grace) by the time the warning ends: not read (keyboard-and-voice playtest 5:
+    // a line still current follows the warning instead of being dropped by it).
+    s.caption('egg.hatch.short', {}, 'science', () => false);
     s.caption('fry.trout', {}, 'warning');
     expect(synth.cancels).toBe(1);
     expect(texts(synth)).toEqual([CAPTIONS['egg.intro.short'], narrationText('fry.trout')]);

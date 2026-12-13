@@ -97,8 +97,48 @@ export function actionFor(w: World, e: Entity): string | undefined {
   // fry was taken): near the weeds, into them (the weeds mark shows); out in open water, swim on away from it.
   if (w.stageId === 'fry' && e.kind === 'trout' && (e.state === 'warn' || e.state === 'chase')) return fryCharWay(w) === 'weeds' ? 'into the weeds' : 'swim on away';
   if (e.state === 'warn' && w.stageId === 'smolt' && e.kind === 'birdShadow' && tooShallowToDive(w)) return 'burst to deep water';
+  // At sea an orca or a salmon shark charges in a straight line at where the fish is when its warning ends (ocean.ts
+  // stepCharger): the move is to have it beside you and swim (AI first-timer round 5: "SHARK", "ORCA · ON YOUR LEFT"
+  // and a caption saying "swim across its path" left a player circling, not knowing which way across was).
+  if (w.stageId === 'ocean' && (e.kind === 'shark' || e.kind === 'orca') && e.state === 'warn') return acrossWords(w, e);
   return ACTION[w.stageId]?.[e.kind];
 }
+
+/** The sea's chargers: a turn this small (rad) or less counts as already across its path. */
+export const ACROSS = {
+  /** Within this of having the hunter square beside it (rad), the fish is already across: "swim on". */
+  done: 0.5,
+  /** Within this of the hunter straight ahead or behind (rad), either turn is as good: each hunter keeps one side (by id). */
+  tie: 0.35,
+} as const;
+
+/**
+ * Which way to turn to swim across a charger's path: put it square beside the fish (the smaller turn), or swim on if it
+ * is already there. Pure. +1 right (the steerRight key raises the yaw), -1 left, 0 swim on.
+ */
+export function acrossTurn(w: World, e: Entity): -1 | 0 | 1 {
+  const fish = w.body.pos;
+  const bearing = Math.atan2(e.pos.z - fish.z, e.pos.x - fish.x);
+  const b = wrap(bearing - w.body.yaw);
+  // Heading square to the line to the hunter: b - π/2 (turn right) or b + π/2 (turn left), as turns from now.
+  const right = wrap(b - Math.PI / 2);
+  const left = wrap(b + Math.PI / 2);
+  const best = Math.abs(right) <= Math.abs(left) ? right : left;
+  if (Math.abs(best) <= ACROSS.done) return 0;
+  const ahead = Math.abs(b) < ACROSS.tie || Math.abs(b) > Math.PI - ACROSS.tie;
+  if (ahead) return e.id % 2 ? 1 : -1;
+  return best > 0 ? 1 : -1;
+}
+
+/** The words for acrossTurn. */
+export const ACROSS_WORDS = { left: 'turn left till it is beside you, swim', right: 'turn right till it is beside you, swim', on: 'beside you: swim on across' } as const;
+
+function acrossWords(w: World, e: Entity): string {
+  const t = acrossTurn(w, e);
+  return t < 0 ? ACROSS_WORDS.left : t > 0 ? ACROSS_WORDS.right : ACROSS_WORDS.on;
+}
+
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The fish can't get below the bird's reach where it is: the bed is within it (and, on the smolt run, no cover overhead). */
 export function tooShallowToDive(w: World): boolean {

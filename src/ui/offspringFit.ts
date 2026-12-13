@@ -99,3 +99,22 @@ export function suggestOffspring(p: Params, kids: readonly Pick<FishIdentity, 's
   const reason = f.parts.find((x) => x.value > 0);
   return reason ? { index: best, reason: reason.id } : null;
 }
+
+/**
+ * The card lines for a whole brood on offer (AI first-timer round 5: all three cards said "Deep-bodied: harder work
+ * against the flow in high water", and none was Suggested, so the line told the cards apart not at all). Where every
+ * card would say the same, a card whose fish leans clearly another way this year says that instead; if they still all
+ * read alike, `alike` is set and the page says so (`offspring.fit.alike`): the bars are what tells them apart. Pure.
+ */
+export function litterLines(p: Params, kids: readonly Pick<FishIdentity, 'sex' | 'bv' | 'habitat'>[], cond: YearConditions): { lines: string[]; alike: boolean } {
+  const fits = kids.map((k) => fitFor(p, k, cond));
+  const lines = fits.map((f) => f.line);
+  if (kids.length < 2 || lines.some((l) => l !== lines[0])) return { lines, alike: false };
+  const shared = lines[0]!;
+  const rule = (id: string) => id.split('.').slice(0, 4).join('.');
+  const out = fits.map((f) => f.parts.find((x) => rule(x.id) !== rule(shared) && Math.abs(x.value) >= RECAP.fit.lineMin)?.id ?? shared);
+  // (Alike whatever line they then share: review 15, three cards that each turned to the same other line read the same
+  // with nothing said.)
+  const alike = out.every((l) => l === out[0]);
+  return { lines: out, alike };
+}

@@ -123,7 +123,7 @@ describe('the redd-site choice', () => {
         }
         quality += spawnState(w)!.quality;
         young += w.spawnResult?.relativeFitness ?? 0;
-        if (k % 6 === 5) await breathe();
+        await breathe();
       }
       return { rivals: rivals / N, quality: quality / N, young: young / N };
     };
@@ -141,7 +141,7 @@ describe('the redd-site choice', () => {
         const bot = new Bot({ ...SKILLS.novice, reddBusy: site === 'busy' ? 1 : 0, passSeason: 0 }, 700 + k);
         for (let i = 0; i < 60 * 200 && w.status === 'playing'; i++) w.step(bot.act(w));
         young += w.spawnResult?.relativeFitness ?? 0;
-        if (k % 8 === 7) await breathe();
+        await breathe();
       }
       return young / (N * 2);
     };
@@ -246,7 +246,7 @@ describe('let the season pass', () => {
             r.deadN += dead / N;
           }
         }
-        if (k % 8 === 7) await breathe();
+        await breathe();
       }
       return r;
     };

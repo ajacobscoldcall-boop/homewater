@@ -84,6 +84,10 @@ interface Line {
   rank?: number;
   /** Caption IDs (full; their short lines count too) this line must not cut: it waits for them to end (LEADS). */
   waitFor?: readonly string[];
+  /** Cut in now, even on a warning just begun (a lead-in, a cut that has waited its moment, a hunter's "Burst now!"). */
+  force?: boolean;
+  /** When it began to wait (env clock, ms): a line kept waiting long goes ahead of spoken directions (SPEECH.starveMs). */
+  since?: number;
 }
 
 /** How a line is offered, besides its words (keyboard-and-voice playtest). */
@@ -105,6 +109,10 @@ export interface SayOptions {
    * warning, when the bear had already struck).
    */
   leadInMs?: number;
+  /** Cut in at once, whatever is speaking (keyboard-and-voice playtest 5: "Burst now!" as a seal lunges). */
+  now?: boolean;
+  /** Not offered while the line speaking already says this (a Field guide step ending "…turn right."). */
+  skipIfSaying?: string;
 }
 
 const RANKS: Record<CaptionTierLike, number> = { warning: 0, guide: 1, science: 2 };
@@ -294,16 +302,21 @@ export class Speaker {
     if (!this.on || !text) return false;
     const line: Line = { key: `say|${key}`, text, kind: 'caption', warning: tier === 'warning', stillShown: opts.stillShown, rank: opts.rank ?? RANKS[tier], waitFor: opts.waitFor };
     const cur = this.current;
+    if (opts.skipIfSaying && cur?.line.text.includes(opts.skipIfSaying)) return false;
+    if (opts.now) return this.offer({ ...line, warning: true, force: true });
     if (opts.leadInMs !== undefined && cur && cur.line.kind === 'caption' && this.env && (this.env.now?.() ?? 0) - cur.at < opts.leadInMs) {
       const again = cur.line;
-      this.offer({ ...line, warning: true });
-      // The caption it cut, barely begun, follows it from its start.
-      this.held = [again, ...this.held.filter((l) => l !== again)].slice(0, SPEECH.heldMax);
+      this.offer({ ...line, warning: true, force: true });
+      // The caption it cut, barely begun, follows it from its start: in its own place among the lines waiting
+      // (keyboard-and-voice playtest 5: put first, a re-read science line kept "Now swim straight up" waiting 5 s).
+      // Beside, not in place of, a line of its rank already waiting (review 15: a warning waiting out `protectMs` behind
+      // the one cut here was dropped from the queue by its re-read, and never heard).
+      this.hold({ ...again, since: this.env.now?.() ?? 0 }, true);
       return true;
     }
     if (opts.cutAfterMs !== undefined && cur && cur.line.kind === 'caption' && this.env) {
       const heardFor = (this.env.now?.() ?? 0) - cur.at;
-      if (heardFor >= opts.cutAfterMs) return this.offer({ ...line, warning: true });
+      if (heardFor >= opts.cutAfterMs) return this.offer({ ...line, warning: true, force: true });
       // Wait the rest of the moment, then cut in if the same line is still speaking and this one still holds.
       const ok = this.offer(line);
       if (this.cutTimer !== null) this.env.clearTimer(this.cutTimer);
@@ -311,11 +324,37 @@ export class Speaker {
         this.cutTimer = null;
         if (this.current !== cur || !this.held.includes(line) || (line.stillShown && !line.stillShown())) return;
         this.held = this.held.filter((l) => l !== line);
-        this.offer({ ...line, warning: true });
+        this.offer({ ...line, warning: true, force: true });
       }, opts.cutAfterMs - heardFor);
       return ok;
     }
     return this.offer(line);
+  }
+
+  /**
+   * Put a line among those waiting: one of each rank (the newest), most important first, at most `heldMax`. `beside`:
+   * a line of the same rank already waiting stays, ahead of this one (a line re-read from its start after a lead-in cut
+   * it must not push out a newer warning waiting its turn).
+   */
+  private hold(line: Line, beside = false): void {
+    const rank = line.rank ?? 1;
+    this.held = [...this.held.filter((l) => (l.rank ?? 1) !== rank || (beside && l.key !== line.key)), line].sort((a, b) => (a.rank ?? 1) - (b.rank ?? 1)).slice(0, SPEECH.heldMax);
+  }
+
+  /** The waiting line to speak next: by rank, but one kept waiting past `starveMs` goes ahead of spoken directions. */
+  private nextHeld(): Line | undefined {
+    const now = this.env?.now?.() ?? 0;
+    const eff = (l: Line) => {
+      const r = l.rank ?? 1;
+      return l.since !== undefined && now - l.since >= SPEECH.starveMs ? Math.min(r, SPEECH.starveRank) : r;
+    };
+    let best = -1;
+    this.held.forEach((l, i) => {
+      if (best < 0 || eff(l) < eff(this.held[best]!)) best = i;
+    });
+    if (best < 0) return undefined;
+    const [l] = this.held.splice(best, 1);
+    return l;
   }
 
   /** True while the line speaking is this caption (by ID, short lines counting for their full line) or this `say` key. */
@@ -330,7 +369,7 @@ export class Speaker {
     if (!this.on || this.hooks.recorded(id, vars)) return false;
     const text = narrationText(id, vars);
     if (!text) return false;
-    return this.offer({ key: lineKey(id, vars), text, kind: 'caption', warning: true, stillShown });
+    return this.offer({ key: lineKey(id, vars), text, kind: 'caption', warning: true, force: true, stillShown });
   }
 
   /** A line written on a screen (a caption ID, or plain text under its own key): interrupts and is spoken once a life. */
@@ -393,7 +432,9 @@ export class Speaker {
     const at = this.spoken.get(key);
     const now = this.env?.now?.();
     if (tier === 'science' || at === undefined || now === undefined) return false;
-    const gap = (id ? SPEECH.repeatGapFor[id] : undefined) ?? SPEECH.repeatGapMs;
+    // A short line takes its full line's gap ("smolt.seal.short" is "smolt.seal").
+    const full = id?.endsWith('.short') ? id.slice(0, -'.short'.length) : id;
+    const gap = (id ? (SPEECH.repeatGapFor[id] ?? (full ? SPEECH.repeatGapFor[full] : undefined)) : undefined) ?? SPEECH.repeatGapMs;
     return now - at >= gap;
   }
 
@@ -425,19 +466,36 @@ export class Speaker {
     const cur = this.current?.line;
     // A line it must not cut (LEADS: "The flood passes" before the silt's warning) is let finish; this one waits.
     const leadSpeaking = !!cur?.id && !!line.waitFor?.some((x) => cur.id === x || cur.id === `${x}.short`);
+    // A caption warning does not cut another warning just begun (keyboard-and-voice playtest 5: "The flow is shifting"
+    // cut at 0-3% by the next warning, again and again): it waits until that has been heard `protectMs`, then cuts in.
+    const now = this.env?.now?.() ?? 0;
+    const heardFor = this.current ? now - this.current.at : Infinity;
+    const protect = !!cur && line.warning && !line.force && line.kind === 'caption' && cur.kind === 'caption' && (cur.rank ?? 1) === 0 && heardFor < SPEECH.protectMs && !leadSpeaking;
     if (!cur && this.gapTimer === null) {
       this.start(line, remember);
+    } else if (protect && this.env) {
+      const speaking = this.current;
+      const waiting: Line = { ...line, warning: false, rank: 0, since: now };
+      this.hold(waiting);
+      this.env.setTimer(() => {
+        if (this.current !== speaking || !this.held.includes(waiting) || (waiting.stillShown && !waiting.stillShown())) return;
+        this.held = this.held.filter((l) => l !== waiting);
+        this.offer({ ...line, force: true }, remember);
+      }, SPEECH.protectMs - heardFor);
     } else if (line.warning && !leadSpeaking) {
-      // A warning (or a screen line, or "more") cuts in. What was held is dropped, but for a direction or a Field
-      // guide step waiting behind a caption warning: they follow it, if still current (keyboard-and-voice playtest).
-      this.held = line.kind === 'screen' ? [] : this.held.filter((l) => (l.rank ?? 1) < 2 && l.key.startsWith('say|'));
+      // A warning (or a screen line, or "more") cuts in. A screen line drops what was held; behind a caption warning the
+      // lines waiting follow it, if still current (keyboard-and-voice playtest: a direction or a Field guide step;
+      // playtest 5: a caption too, which may still be read a while after it left the screen, so "The flood passes…"
+      // is no longer lost to the silt's warning).
+      this.held = line.kind === 'screen' ? [] : this.held;
       if (line.kind === 'screen') this.followers = [];
       this.cut(true);
       this.start(line, remember);
     } else {
       // Never two at once: wait for the line speaking. Of each rank only the newest waits.
-      const rank = line.rank ?? 1;
-      this.held = [...this.held.filter((l) => (l.rank ?? 1) !== rank), line].sort((a, b) => (a.rank ?? 1) - (b.rank ?? 1)).slice(0, SPEECH.heldMax);
+      // The line itself waits (a cut timer looks for it among those waiting: SayOptions.cutAfterMs).
+      line.since = now;
+      this.hold(line);
     }
     return true;
   }
@@ -476,7 +534,7 @@ export class Speaker {
     const follow = this.followers.shift();
     let next: Line | undefined = follow;
     while (!next && this.held.length) {
-      const h = this.held.shift() as Line;
+      const h = this.nextHeld() as Line;
       if (!h.stillShown || h.stillShown()) next = h;
     }
     if (next && this.env && (!next.stillShown || next.stillShown())) {

@@ -187,7 +187,10 @@ const EXPECTED: Record<string, string[]> = {
   // spawn.settleDraw, and the mating lines (spawn.matingLines) moved nothing here (the scripted female keeps swimming). Only lines and scratch moved; with WILD2_OFF it hashes exactly
   // as before (BEFORE_WILD2).
   'spawn female': ['f299d3ac', 'eb9554ee', '9a89624b', '5764bcab'],
-  'spawn female, choice and pass off': ['48c8f611', '05657f42', '4dfe09cb', '4182bdca'],
+  // Re-recorded for the fifth AI first-timer round (13 Dec): E held just off a gravel patch's edge says to move in
+  // (spawn.needGravel.rim, spawn.rimNear) instead of "no gravel here": the scripted female holds E there from its first quarter, so that
+  // line's event moved this case. With spawn.rimNear 0 it hashes as before (BEFORE_FT5 below).
+  'spawn female, choice and pass off': ['c09624d7', 'bdc640d0', 'fd2e4801', 'f0522ec0'],
   // Re-recorded for the third Wild playtest (12 Dec): a male whose female spawned with another male while he was away
   // is given another female (largeMale.ts mateLost, spawn.mateRetry.*) instead of dying at once; the scripted male here
   // and in the Wild case below loses his first in the last quarter. With WILD3_OFF both hash as before (BEFORE_WILD3).
@@ -232,7 +235,9 @@ const OFF = { ...WILD2_OFF, ...WILD3_OFF_EARLY, 'smolt.bankSlide': 0, 'smolt.cha
  * swings, no second female for a male whose female spawned with another, and river bears' warnings not lengthened for
  * a fish far from safety. With these every case hashes as EXPECTED did before them (BEFORE_WILD3).
  */
-const WILD3_OFF = WILD3_OFF_EARLY;
+const WILD3_OFF = { ...WILD3_OFF_EARLY, 'spawn.rimNear': 0 };
+/** The fifth AI first-timer round's line just off a gravel patch (spawn.rimNear), switched off: the case hashes as before. */
+const BEFORE_FT5: Record<string, string[]> = { 'spawn female, choice and pass off': ['48c8f611', '05657f42', '4dfe09cb', '4182bdca'] };
 /** The cases the third Wild playtest's changes moved, as they hashed before them. */
 const BEFORE_WILD3: Record<string, string[]> = {
   egg: ['382b45b3', '31cd5d90', 'b92fb571', '5f0fd2c5'],
@@ -286,7 +291,7 @@ describe('simulation determinism', () => {
   it('with the third Wild playtest\'s rule changes switched off, every case hashes as before them', () => {
     for (const c of CASES) {
       const { hashes } = hashCase(c, WILD3_OFF);
-      expect(hashes, c.name).toEqual(BEFORE_WILD3[c.name] ?? EXPECTED[c.name]);
+      expect(hashes, c.name).toEqual(BEFORE_WILD3[c.name] ?? BEFORE_FT5[c.name] ?? EXPECTED[c.name]);
     }
   });
 

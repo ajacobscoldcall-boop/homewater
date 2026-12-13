@@ -59,6 +59,8 @@ export const VITALS = {
      */
     round: 0.35,
     arrow: { away: 58, probe: 0.4, minPx: 6 },
+    /** Read aloud: seconds the alevin must face the flow after a turn cue before "Facing upstream" is said (kv playtest 5). */
+    facingHold: 0.6,
   },
   /**
    * The lake's bird chip (AI first-timer playtest, item 5): while a merganser is about, whether the fry is deep enough
@@ -150,6 +152,18 @@ export const MARKER_LAYOUT = {
 export const NET_GAP = {
   switchShare: 0.6,
   switchMin: 2,
+  /**
+   * Another gap takes the ring (by `switchShare` and `switchMin`) only once the fish's way has pointed nearer it for this
+   * long (s), so a short tap of a steer key never moves the ring to another gap and back (AI Wild playtest 5). 0: at
+   * once, as before.
+   */
+  switchHold: 0.8,
+  /**
+   * "gap · on course" (AI Wild playtest 5): the ring says so while the fish's way meets the line inside the gap (the
+   * sim's promise, return.ts netAhead) and its nose points within this share of the gap's half-width of its middle, so
+   * a player keeps straight instead of tapping on to put the ring dead centre (each tap overshot the gap).
+   */
+  onCourse: 0.7,
   through: 0,
   behind: 0.4,
   nextWithin: 14,
@@ -202,9 +216,16 @@ export const MARK_WORDS = {
    * AI phone playtest 4: a thing behind the camera keeps its side ("turn left") until it lies more than this share of
    * the screen's width to the other side before it is pinned (about 25-30 degrees off straight back on a phone held
    * sideways); and a side is remembered for `forget` frames after its mark last showed, so a blink doesn't reset it.
+   * 0.2 → 0.35 (about 22 → 36 degrees off straight back at 16:9; AI Wild playtest 5 and keyboard-and-voice playtest 5:
+   * the lake's weeds mark swapped "turn left" / "turn right" about every half second in a chase). While the side is
+   * held its arrow is drawn on that side (MarkWords), so arrow and words agree.
    */
-  behindHold: 0.2,
+  behindHold: 0.35,
   forget: 30,
+  /** "dive" / "rise", once said, stay until the place is within this share of `vertical` of the fish's depth. */
+  verticalKeep: 0.6,
+  /** Frames a mark's "behind" must read the other way before its label changes (keyboard-and-voice playtest 5). */
+  behindDwell: 30,
 } as const;
 
 /**

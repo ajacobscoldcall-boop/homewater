@@ -101,7 +101,9 @@ export function stepFemale(w: World, intent: Intent, dt: number, spent: boolean)
       }
     } else if (!redd) {
       // Seen from behind and above, a fish high in the water looks over gravel it is not over: send her down to it.
-      hint(w, fish.y - w.arena.floor(fish.x, fish.z) > p.get('spawn.highAboveBed') ? 'spawn.needGravel.high' : 'spawn.needGravel');
+      // Just off a patch's edge (AI first-timer round 5: at a marked site's rim E did nothing and nothing said why): in.
+      const rim = w.live('gravelPatch').some((g) => distXZ(g.pos, fish) < g.radius + p.get('spawn.rimNear'));
+      hint(w, fish.y - w.arena.floor(fish.x, fish.z) > p.get('spawn.highAboveBed') ? 'spawn.needGravel.high' : rim ? 'spawn.needGravel.rim' : 'spawn.needGravel');
     }
   }
   // E with the redd dug and no eggs yet: the wait is for a male.

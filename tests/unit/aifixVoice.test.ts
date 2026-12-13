@@ -84,8 +84,9 @@ describe('the Field guide read aloud (ranked 1)', () => {
 
   it('the steps a warning brings (pocket, sculpin, flood, silt) cut in; the others wait their turn', () => {
     const urgent = guideSteps('egg', null).filter((s) => s.urgent).map((s) => s.covers?.[0]);
-    expect(urgent).toEqual(['egg.pocket', 'egg.sculpin', 'egg.floodComing', 'egg.siltComing']);
-    for (const s of guideSteps('egg', null).filter((x) => x.urgent)) expect(s.when, 'appears with its warning').toBeTruthy();
+    // And the swim up, the call to act once the yolk is spent (keyboard-and-voice playtest 5: read 5 s late, or never).
+    expect(urgent).toEqual(['egg.pocket', 'egg.sculpin', 'egg.floodComing', 'egg.siltComing', 'egg.ready']);
+    for (const s of guideSteps('egg', null).filter((x) => x.urgent && x.covers?.[0] !== 'egg.ready')) expect(s.when, 'appears with its warning').toBeTruthy();
   });
 
   it('a covered warning is heard once: through the step that appeared with it, else on its own', () => {

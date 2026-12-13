@@ -172,6 +172,8 @@ export type FlowSide = -1 | 0 | 1;
 
 /** The caption IDs the cue shows (captions.json); a Field guide step that already says it covers them (tutorial.ts). */
 export const FLOW_CUE_IDS = { into: 'egg.cue.into', turn: 'egg.cue.turn', left: 'egg.cue.left', right: 'egg.cue.right' } as const;
+/** Said (read aloud only) once the alevin has turned to face upstream after a turn cue. */
+export const FLOW_FACING = 'egg.cue.facing';
 
 /** The caption the cue shows: "turn left (A)" / "turn right (D)", or "turn into the flow" when either way serves. */
 export function flowCueId(cue: FlowCue, side: FlowSide): string {
@@ -199,6 +201,11 @@ export interface FlowRead {
   busy: boolean;
   /** The yolk is spent: the alevin should swim up, not face the flow. */
   ready: boolean;
+  /**
+   * A surge is working the alevin loose now (a pulse, or the loosening line's bout): facing matters even once the yolk
+   * is spent (keyboard-and-voice playtest 5: the last surge of a nest washed out a ready alevin with no side said).
+   */
+  surge?: boolean;
   /** How far (rad) the alevin faces from upstream, and the tolerance it is held to right now. */
   misalign: number;
   tol: number;
@@ -214,6 +221,7 @@ export function flowRead(a: AlevinView, yaw: number, alignTol: number, floodTol:
     shifting: a.warning || a.pulse || a.flood === 'warning' || flooding,
     busy: a.threat === 'pocket' || a.threat === 'sculpin' || a.threat === 'silt',
     ready: a.ready,
+    surge: a.pulse || a.loosening,
     misalign: Math.abs(wrapAngle(yaw - upstream)),
     tol: flooding ? floodTol : alignTol,
     err: wrapAngle(upstream - yaw),
@@ -245,12 +253,13 @@ export class FlowCueWatch {
   step(r: FlowRead, dt: number): FlowCue {
     // Once the yolk is spent the alevin should swim up, whatever the flow does (AI first-timer round 2b: "Now swim
     // straight up" in the guide beside "turn right (D)" in the chip).
-    if (!r.hatched || r.ready) {
+    // A surge still matters then: it can wash the alevin out (keyboard-and-voice playtest 5).
+    if (!r.hatched || (r.ready && !r.surge)) {
       this.reset();
       return this.cue;
     }
     const away = r.misalign > (this.cue === 'turn' ? r.tol * VITALS.flow.backShare : r.tol);
-    const matters = r.shifting || !(r.busy || r.ready);
+    const matters = r.shifting || !!r.surge || !(r.busy || r.ready);
     if (away && matters) {
       // The side: kept while the error sits near straight behind, changed when it is clearly on the other side
       // (the flow swung across); a fresh "turn" takes the side the error is on.
@@ -284,6 +293,10 @@ export interface VitalsShow {
   project?: Project;
   /** A chip from the river's way cues (riverWay.ts: the bird's reach on the smolt run, the weeds, a bank), if any. */
   wayChip?: { id: string; calm: boolean; vars?: Record<string, number> } | null;
+  /** The turn the marks give toward the way on this frame (MarkWords.turnFor): the stuck chip names the same one. */
+  wayTurn?: 1 | -1 | null;
+  /** The coast's way mark (coastWay.ts) while it shows: out of the river the stuck chip turns toward it. */
+  coastWay?: { x: number; z: number } | null;
 }
 
 /**
@@ -321,8 +334,16 @@ export class Vitals {
   private flow = new FlowCueWatch();
   /** Swimming on the spot, or heading down the home river (wayCues.ts): the chip here, the upstream mark in play.ts. */
   readonly stuck = new StuckWatch();
-  /** The flow cue's caption while it says turn ('' otherwise), for the spoken direction (screens/play.ts). */
+  /**
+   * The flow cue's caption while it says turn, and "Facing upstream" once the alevin has turned to it while the flow
+   * shifts ('' otherwise), for the spoken direction (screens/play.ts). Keyboard-and-voice playtest 5: "turn right" was
+   * said, the guide showed "facing upstream" a second later, and a listener turned on past it.
+   */
   flowTurnId = '';
+  /** A turn was asked for in this shift of the flow (so "Facing upstream" may follow). */
+  private turnAsked = false;
+  /** Seconds the alevin has faced the flow since the last turn cue (said as facing only once it holds a moment). */
+  private facingFor = 0;
 
   update(hud: HudView, w: World, dt: number, playing: boolean, show: VitalsShow = { documentary: false }): void {
     const key = `${w.fish.id}|${w.stageIndex}`;
@@ -333,6 +354,8 @@ export class Vitals {
       this.holdShown = false;
       this.leapLast = null;
       this.flow.reset();
+      this.turnAsked = false;
+      this.facingFor = 0;
     }
     const rings: VitalRing[] = [];
     const alevin = alevinView(w);
@@ -386,7 +409,15 @@ export class Vitals {
     // the Field guide's step on screen says it already).
     const cue = alevin && playing ? this.flow.step(flowRead(alevin, w.body.yaw, w.p.get('alevin.alignTolerance'), w.p.get('alevin.floodTolerance')), dt) : '';
     const id = this.flow.id;
-    this.flowTurnId = cue === 'turn' && !show.documentary ? id : '';
+    if (cue === 'turn') {
+      this.turnAsked = true;
+      this.facingFor = 0;
+    } else if (cue === '') this.turnAsked = false;
+    else if (playing) this.facingFor += dt;
+    // "Facing upstream" once it has held a moment, not on a flicker at the tolerance's edge (it had chattered with
+    // "turn right" in the flood's swings).
+    const facing = cue === 'into' && this.turnAsked && this.facingFor >= VITALS.flow.facingHold;
+    this.flowTurnId = show.documentary ? '' : cue === 'turn' ? id : facing ? FLOW_FACING : '';
     let flowText = id && !show.documentary && !show.guideSays?.(id) ? (caption(id) ?? '') : '';
     let flowClass: string = cue;
     // In the silt, with no flow cue up: whether the alevin lies in still water and which way the open gap is
@@ -417,9 +448,9 @@ export class Vitals {
     // Hooked: how many more bursts tear the hook free (AI first-timer round 2: the HOOKED ring said nothing to do).
     const hook = playing ? hookChip(w) : null;
     // Swimming on the spot (AI Wild playtest 3: 70 s nose into a bank with nothing on screen while the fat ran down).
-    this.stuck.step(w, dt, playing, !!show.knownBranch);
+    this.stuck.step(w, dt, playing, !!show.knownBranch, show.coastWay ?? null);
     const stuck = playing && this.stuck.stuck && !show.documentary;
-    const chip = hook ? (caption(hook.id, hook.vars) ?? '') : stuck ? (caption(bankChipId(this.stuck.side, true)) ?? '') : bird ? (caption(bird.id, (bird as { vars?: Record<string, number> }).vars ?? {}) ?? '') : waterChip(w);
+    const chip = hook ? (caption(hook.id, hook.vars) ?? '') : stuck ? (caption(bankChipId(show.wayTurn ?? this.stuck.side, true)) ?? '') : bird ? (caption(bird.id, (bird as { vars?: Record<string, number> }).vars ?? {}) ?? '') : waterChip(w);
     hud.text('hud-water', chip);
     hud.toggle('hud-water', 'calm', !hook && !!bird?.calm);
     hud.toggle('hud-water', 'hooked', !!hook || (stuck && !hook));
@@ -481,16 +512,47 @@ export class MarkWords {
   private sides = new Map<string, number>();
   /** Frames since each remembered side was last used (kept a moment through a blink on screen or a lost frame). */
   private unseen = new Map<string, number>();
+  /** Whether each mark is shown as behind the camera, and for how many frames the other reading has held. */
+  private behindShown = new Map<string, { shown: boolean; other: number }>();
+  /** Whether each place to go said dive (-1) or rise (1) last frame. */
+  private vertical = new Map<string, number>();
+  /** The turn each place to go was given this frame, by its label (without " · behind"): `turnFor`. */
+  private turns = new Map<string, 1 | -1>();
+
+  /**
+   * The turn the marks give toward one of these places this frame (the first found), or null if none shows turn words:
+   * a chip that also says which way to turn takes it, so the two agree (keyboard-and-voice playtest 5: "against the
+   * bank: turn right (D)" beside "to the open sea · behind · turn left (A)").
+   */
+  turnFor(labels: readonly string[]): 1 | -1 | null {
+    for (const l of labels) {
+      const t = this.turns.get(l);
+      if (t) return t;
+    }
+    return null;
+  }
 
   apply<T extends ThreatMarker>(ms: T[]): T[] {
     // Keyed without " · behind" (AI phone playtest 4: a food mark crossing between behind and in front of the camera
     // started afresh and flipped "turn left" / "turn right" from one moment to the next).
-    const keys = markerKeys(ms.map((m) => ({ label: `${m.kind ?? (m.opening ? 'opening' : m.pull ? 'pull' : 'threat')}:${m.label.replace(/ · behind$|^behind$/, '')}` })));
+    const base = (m: T) => m.label.replace(/ · behind$|^behind$/, '');
+    const keys = markerKeys(ms.map((m) => ({ label: `${m.kind ?? (m.opening ? 'opening' : m.pull ? 'pull' : 'threat')}:${base(m)}` })));
     const seen = new Set<string>();
+    this.turns.clear();
     ms.forEach((m, i) => {
       const goal = !!m.opening || m.kind === 'food' || !!m.pull;
       const words: string[] = [];
       const key = keys[i]!;
+      // "Behind" holds a moment before it changes (keyboard-and-voice playtest 5: the lake's food and weeds marks went
+      // between "behind" and not from one second to the next while the fry turned in a chase).
+      const label = base(m);
+      const b = this.behindShown.get(key);
+      const now = !!m.behind;
+      if (!b) this.behindShown.set(key, { shown: now, other: 0 });
+      else if (b.shown === now) b.other = 0;
+      else if (++b.other >= MARK_WORDS.behindDwell) this.behindShown.set(key, { shown: now, other: 0 });
+      const shownBehind = this.behindShown.get(key)!.shown;
+      if (m.off && shownBehind !== now) m.label = shownBehind ? (label ? `${label} · behind` : 'behind') : label;
       // A drift back with the current needs no turn: its mark says so itself (wayCues.ts escapeMark).
       if (m.off && m.kind !== 'drift') {
         seen.add(key);
@@ -503,15 +565,31 @@ export class MarkWords {
         // Behind the camera, nearly straight back: either turn is right, so the one said is kept until the thing is
         // clearly off to the other side (AI phone playtest 4: "behind · turn left" and "behind · turn right" swapped
         // every moment while the fish turned, the arrow pinned to one side edge and then the other).
-        if (m.behind && prev !== undefined && side !== prev && m.lateral !== undefined && Math.abs(m.lateral) < MARK_WORDS.behindHold) side = prev;
+        if (m.behind && prev !== undefined && side !== prev && m.lateral !== undefined && Math.abs(m.lateral) < MARK_WORDS.behindHold) {
+          side = prev;
+          // Either turn serves for a thing nearly straight behind: the arrow is drawn on the side the words name, so
+          // the two agree (keyboard-and-voice playtest 5: "food · behind · turn right (D)" under an arrow pointing left).
+          if ((Math.cos(m.angle) < 0 ? -1 : 1) !== side) {
+            m.x = 1 - m.x;
+            m.angle = Math.PI - m.angle;
+          }
+        }
         this.sides.set(key, side);
+        if (goal) this.turns.set(label, side < 0 ? -1 : 1);
         const id = goal ? (side < 0 ? 'hud.mark.turnLeft' : 'hud.mark.turnRight') : side < 0 ? 'hud.mark.onLeft' : 'hud.mark.onRight';
         words.push(caption(id) ?? '');
       }
-      if (goal && m.dy !== undefined && Math.abs(m.dy) >= MARK_WORDS.vertical) words.push(caption(m.dy < 0 ? 'hud.mark.dive' : 'hud.mark.rise') ?? '');
+      // "dive" / "rise" hold until the place is well within reach of the fish's depth (AI Wild playtest 5: the weeds mark
+      // gained and lost "dive" and "rise" from one half second to the next in a chase).
+      const vWas = this.vertical.get(key);
+      const vNow = goal && m.dy !== undefined && Math.abs(m.dy) >= (vWas !== undefined && Math.sign(m.dy) === vWas ? MARK_WORDS.vertical * MARK_WORDS.verticalKeep : MARK_WORDS.vertical) ? Math.sign(m.dy) : 0;
+      if (vNow) this.vertical.set(key, vNow);
+      else this.vertical.delete(key);
+      if (vNow) words.push(caption(vNow < 0 ? 'hud.mark.dive' : 'hud.mark.rise') ?? '');
       const w = words.filter(Boolean);
       if (w.length) m.label = [m.label, ...w].filter(Boolean).join(' · ');
     });
+    for (const k of [...this.behindShown.keys()]) if (!keys.includes(k)) this.behindShown.delete(k);
     for (const k of [...this.sides.keys()]) {
       if (seen.has(k)) this.unseen.delete(k);
       else {
@@ -637,6 +715,9 @@ export function trackForMarks<T extends { pull: { x: number; y: number; z: numbe
   return track && net?.gap ? { ...track, pull: net.gap } : track;
 }
 
+/** The gap ring's words while the fish's way already leads through the gap (AI Wild playtest 5). */
+export const NET_GAP_ON_COURSE = 'gap · on course';
+
 /**
  * The return's coast (AI first-timer fixes). The magnetic track's pull: while the fish has lost the track, a soft
  * blue ring on the track ahead (or an arrow at the edge toward it); while it still senses the track but the track
@@ -655,7 +736,8 @@ export function returnMarkers(track: TrackView | null, net: NetPointers | null, 
     if (track.lost || p.off) out.push({ ...p, label: 'track', hot: false, pull: true });
   }
   // By way of open water first (markerLayout.ts routeToGap): the ring says so, not to look for the gap there.
-  if (net?.gap) out.push({ ...place(project, net.gap.x, net.gap.y, net.gap.z), label: net.gapVia ? 'to gap' : 'gap', hot: false, opening: true });
+  // Heading through it already (AI Wild playtest 5): the ring says so, so the player keeps straight.
+  if (net?.gap) out.push({ ...place(project, net.gap.x, net.gap.y, net.gap.z), label: net.gapVia ? 'to gap' : net.onCourse ? NET_GAP_ON_COURSE : 'gap', hot: false, opening: true });
   // The next line's gap close behind, faint, and only while it is on screen and not right behind the gap ring (crowded
   // nets): where to go once through. Lined up behind the first, it says nothing the gap ring doesn't.
   if (net?.next) {

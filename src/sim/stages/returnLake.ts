@@ -65,6 +65,8 @@ export interface LakeLayout {
   sites: LakeSite[];
   home: number;
   beach: boolean;
+  /** The plume's old course (return.lake.plumeOld, for comparison and the switched-off determinism case). */
+  plumeOld?: boolean;
 }
 
 export interface LakeState {
@@ -79,6 +81,12 @@ export interface LakeState {
   /** Seconds the fish has held still in cool water while waiting, and 0..1 how far time has sped up (pacing stream). */
   still?: number;
   rest?: number;
+  /**
+   * The time to swim past the home site's bear after a swipe that missed (AI first-timer round 5: "drop back … until it
+   * swipes" never resolved at the lake's home stream; lakeGoWindow). The bear's id, its stage-time end and its length.
+   * Set only when it opens (absent otherwise, so a crossing that never meets it hashes as before).
+   */
+  bearGo?: { id: number; until: number; total: number };
 }
 
 interface Host {
@@ -129,6 +137,7 @@ export function initLake(w: World, homeMouth: number, homeSide: 1 | -1, riverHal
     }
   }
   const layout: LakeLayout = { start, end: start + len, len, half, inletZ0, inletZ1, inflowLen: p.get('return.lake.inflowLength'), sites, home, beach };
+  if (p.get('return.lake.plumeOld') > 0) layout.plumeOld = true;
   const s: LakeState = { layout, entered: false, ripe: 0, scentTimer: 0, strayTimer: 0, lost: 0 };
   host(w).lake = s;
   return s;
@@ -230,18 +239,85 @@ export function lakeCurrent(w: World, lay: LakeLayout, pos: Vec3, riverCurrent: 
   return v3(0, 0, 0);
 }
 
-/** Where the plume of a site's water runs: from the river's mouth (t = 0) to the site (t = 1). */
+/**
+ * Where the plume of a site's water runs: from the river's mouth (t = 0) to the site (t = 1). It follows the inlet
+ * trough's centre line out into the open lake, then runs to the site with its bend, kept out of the shallows along the
+ * shore until it nears the site (AI first-timer round 5: a straight line from a point beside the trough bent toward the
+ * shore ran over land and along the coves for up to half its length in about half of all lakes, and the HOME mark and
+ * the specks led a player in and out of two dead ends). `return.lake.plumeOld` 1: the old line, for comparison.
+ */
 export function plumeAt(lay: LakeLayout, q: LakeSite, t: number, out: Vec3 = v3()): Vec3 {
-  const a = v3(lay.start + 10, 0, (lay.inletZ0 + lay.inletZ1) / 2);
   const b = siteWater(q);
-  const dx = b.x - a.x;
-  const dz = b.z - a.z;
-  const n = Math.hypot(dx, dz) || 1;
-  const bend = q.bend * Math.sin(Math.PI * t);
-  out.x = a.x + dx * t - (dz / n) * bend;
+  const zc = (lay.inletZ0 + lay.inletZ1) / 2;
+  if (lay.plumeOld) {
+    const a = v3(lay.start + 10, 0, zc);
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const n = Math.hypot(dx, dz) || 1;
+    const bend = q.bend * Math.sin(Math.PI * t);
+    out.x = a.x + dx * t - (dz / n) * bend;
+    out.y = 0;
+    out.z = a.z + dz * t + (dx / n) * bend;
+    return out;
+  }
+  // From the inlet trough's centre line (inletAt: z = zc - 0.6 zc u / INLET_TROUGH) a little past the river's end, to the
+  // site, with its bend.
+  const x0 = lay.start + PLUME_FROM;
+  const z0 = zc - 0.6 * zc * (PLUME_FROM / INLET_TROUGH);
+  const dx = b.x - x0;
+  const dz = b.z - z0;
+  const l1 = Math.hypot(dx, dz) || 1;
+  const k = t;
+  const bend = q.bend * Math.sin(Math.PI * k);
+  let x = x0 + dx * k - (dz / l1) * bend;
+  let z = z0 + dz * k + (dx / l1) * bend;
   out.y = 0;
-  out.z = a.z + dz * t + (dx / n) * bend;
+  // Out of the shore's shallows (the basin's floor, as shelfFloor): a point over shallow water or land is drawn in toward
+  // the lake's middle until the water is PLUME_WATER deep, easing off as it nears the site.
+  const half = (lay.len - NEAR) / 2;
+  const cx = lay.start + NEAR + half;
+  const du = (x - cx) / half;
+  const dzn = z / lay.half;
+  // (Not in the inlet trough, which the open lake's floor leaves out: it is the plume's own start.)
+  const hold = (1 - smooth(0.8, 1, k)) * smooth(INLET_TROUGH - 10, INLET_TROUGH, x - lay.start);
+  if (hold > 0 && -shelfFloor(du, dzn) < PLUME_WATER) {
+    let lo = 0.3;
+    let hi = 1;
+    for (let i = 0; i < 12; i++) {
+      const m = (lo + hi) / 2;
+      if (-shelfFloor(du * m, dzn * m) >= PLUME_WATER) lo = m;
+      else hi = m;
+    }
+    const f = 1 + (lo - 1) * hold;
+    x = cx + du * f * half;
+    z = dzn * f * lay.half;
+  }
+  // In the trough's reach, inside the trough (its centre line where the bend would take it over its banks).
+  const u = x - lay.start;
+  if (u < INLET_TROUGH) {
+    const at = inletAt(lay, u, z);
+    const keep = at.hw * 0.8;
+    if (at.d > at.hw) {
+      const cx2 = lay.start + INLET_TROUGH * at.t;
+      const cz2 = zc - 0.6 * zc * at.t;
+      const f = keep / at.d;
+      x = cx2 + (x - cx2) * f;
+      z = cz2 + (z - cz2) * f;
+    }
+  }
+  out.x = x;
+  out.z = z;
   return out;
+}
+
+/** The plume follows the inlet trough's centre line from this far past the river's end (u). */
+const PLUME_FROM = 10;
+/** The plume keeps over water at least this deep (u, the open lake's shelf, without troughs) until it nears the site. */
+const PLUME_WATER = 2;
+
+/** A point inside a site: up an inflow's channel past its mouth, or in a beach stretch's shallows. */
+export function siteInside(lay: LakeLayout, q: LakeSite): Vec3 {
+  return q.kind === 'inflow' ? v3(lay.end + 4, 0, q.z) : v3(q.x, 0, q.z);
 }
 
 /** A point in open water just off the site: where its plume starts. */
@@ -325,6 +401,16 @@ export function stepLake(w: World, dt: number): boolean {
     // costs fat): the rest line says resting is also the cheapest way to wait.
     w.emitOnce('caption', w.progress.fat < p.get('return.lake.lowFatSay') ? 'return.lake.restLowFat' : 'return.lake.rest');
     if (yearEffects(p, w.fish, w.conditions).temperature > 1.05 || w.conditions.flow < 0.9) w.emitOnce('caption', 'return.lake.warm');
+  }
+  // A fish resting still and deep while it waits is not carried off by the water (AI Wild playtest 5: resting "deep and
+  // still" as the chip said, 12 s later the lake's outflow had drawn the fish back down the inlet trough to the river's
+  // last bear). `return.lake.restHold` is the share of the flow it holds against; 0: none, as before.
+  const hold = p.get('return.lake.restHold');
+  if (hold > 0 && s.ripe < 1 && fish.x > lay.start && w.body.thrust < 0.1 && w.arena.surfaceY - fish.y >= p.get('return.lake.restDepth') * 0.6) {
+    const c = w.arena.current(fish);
+    const k = Math.min(1, hold * p.get('swim.drag') * dt);
+    w.body.vel.x -= c.x * k;
+    w.body.vel.z -= c.z * k;
   }
   if (s.entered) {
     // Fat runs low during the wait while the fish is not resting: say so (again after a gap while it stays so).
@@ -463,13 +549,25 @@ function stepLakeBear(w: World, s: LakeState, bear: Entity, dt: number): boolean
       const d = Math.hypot(dx, dz);
       const k = Math.min(1, p.get('return.lake.bearReach') / Math.max(1e-6, d));
       bear.home = v3(bear.pos.x + dx * k, 0, bear.pos.z + dz * k);
+      // Long enough to get out of reach, as a river bear's (AI first-timer round 5): a reaction, the fish's way running
+      // off, and the quickest way out of this swipe (lakeEscapeFrom), up to return.bearWarningMax.
+      if (p.get('return.lake.bearGo') > 0) {
+        const radius = bearRadius(w);
+        const react = p.get('return.bearReact');
+        const coast = Math.hypot(w.body.vel.x, w.body.vel.z) > 1 ? 1 / p.get('swim.drag') : 0;
+        const then = v3(fish.x + w.body.vel.x * (react + coast), fish.y, fish.z + w.body.vel.z * (react + coast));
+        if (Math.min(distXZ(bear.home, fish), distXZ(bear.home, then)) < radius && depthOf(w) < reachDepth) {
+          const out = lakeEscapeFrom(w, s, bear.home, then);
+          if (out) bear.timer = Math.max(bear.timer, Math.min(p.get('return.bearWarningMax'), react + coast + out.time));
+        }
+      }
       w.emit('warning', 'bear');
       w.emitOnce('caption', 'return.lake.bear');
     }
   } else if (bear.state === 'warn' && bear.timer <= 0) {
     bear.state = 'strike';
     bear.timer = 0.6;
-    const radius = p.get('return.bearStrikeRadius') * (0.75 + 0.35 * (w.progress.adultSize ?? 1));
+    const radius = bearRadius(w);
     if (distXZ(bear.home!, fish) < radius && depthOf(w) < reachDepth) {
       w.die('bear');
       return true;
@@ -477,10 +575,174 @@ function stepLakeBear(w: World, s: LakeState, bear: Entity, dt: number): boolean
   } else if (bear.state === 'strike' && bear.timer <= 0) {
     bear.state = 'rest';
     bear.timer = p.get('return.bearRest');
+    if (w.status === 'playing') lakeGoWindow(w, s, bear);
   } else if (bear.state === 'rest' && bear.timer <= 0) {
     bear.state = 'idle';
   }
   return false;
+}
+
+/** A bear's swipe radius for this fish (as the river's: return.ts bearReachOf). */
+function bearRadius(w: World): number {
+  return w.p.get('return.bearStrikeRadius') * (0.75 + 0.35 * (w.progress.adultSize ?? 1));
+}
+
+/** A bear's reach below the surface for this fish (as the river's). */
+function bearReachDepth(w: World): number {
+  const p = w.p;
+  return p.get('return.bearReachDepth') + p.get('return.bearDepthBodyBonus') * Math.max(0, w.fish.z.bodyDepth) + yearEffects(p, w.fish, w.conditions).bearReach;
+}
+
+/** The lake site a bear fishes: the one whose mouth or stretch of beach it stands by. */
+export function lakeBearSite(lay: LakeLayout, bear: Entity): LakeSite | null {
+  let best: LakeSite | null = null;
+  let bestD = Infinity;
+  for (const q of lay.sites) {
+    const d = q.kind === 'beach' ? (bear.value !== undefined ? Math.abs((bear.value ?? 0) - q.x) : Infinity) : Math.hypot(bear.pos.x - q.x, bear.pos.z - q.z);
+    if (d < bestD) ((bestD = d), (best = q));
+  }
+  return best;
+}
+
+/**
+ * Where a fish goes past the home site's resting bear: up the home stream past it (the stage ends 3 u up), or onto the
+ * home beach's shallows on the far side of the bear along the shore. Pure.
+ */
+function lakeGoPoint(w: World, lay: LakeLayout, q: LakeSite, bear: Entity): Vec3 {
+  const fish = w.body.pos;
+  if (q.kind === 'inflow') {
+    const x = lay.end + 4;
+    return v3(x, clamp(fish.y, w.arena.floor(x, q.z) + 0.6, w.arena.surfaceY - 0.6), q.z);
+  }
+  const x = q.x + (bear.pos.x > q.x ? -1 : 1) * q.half * 0.6;
+  return v3(x, clamp(fish.y, w.arena.floor(x, q.z) + 0.6, w.arena.surfaceY - 0.6), q.z);
+}
+
+/** A fish waiting this far (u) from the home site's bear still gets the go time once it has swiped. */
+const LAKE_GO_NEAR = 22;
+
+/**
+ * The home site's bear has swiped and missed a fish waiting off its stream mouth (or beach), as its line says to (AI
+ * first-timer round 5: held out of reach for 8-12 s, the player saw the bear warn again every 7 s, with nothing to say it
+ * had swiped and no time to get past it). Once the colours are on, the bear rests long enough for the fish to swim from
+ * where it waits to past it: `return.bearReact` plus the way at `return.bearGoSpeed`, at least `return.bearRest`, at most
+ * `return.bearRestMax`. Said (`return.bearGo`) and marked (lakeGoView), as in the river. `return.lake.bearGo` 0 switches
+ * it off. Draws nothing from the rng.
+ */
+function lakeGoWindow(w: World, s: LakeState, bear: Entity): void {
+  const p = w.p;
+  const max = p.get('return.bearRestMax');
+  if (max <= 0 || p.get('return.lake.bearGo') <= 0 || s.ripe < 1) return;
+  const q = lakeBearSite(s.layout, bear);
+  if (!q?.home) return;
+  const fish = w.body.pos;
+  if (distXZ(fish, bear.pos) > LAKE_GO_NEAR || atSite(w, s.layout, q, fish)) return;
+  const go = lakeGoPoint(w, s.layout, q, bear);
+  const rest = Math.min(max, Math.max(p.get('return.bearRest'), p.get('return.bearReact') + distXZ(fish, go) / p.get('return.bearGoSpeed')));
+  bear.timer = rest;
+  s.bearGo = { id: bear.id, until: w.stageTime + rest, total: rest };
+  w.emit('caption', 'return.bearGo');
+}
+
+/** The go mark at the lake's home site (null when none is open). Pure; the same shape as return.ts bearGoView. */
+export function lakeGoView(w: World): { at: Vec3; left: number } | null {
+  const s = lakeState(w);
+  const g = s?.bearGo;
+  if (!s || !g || w.stageTime >= g.until || w.status !== 'playing') return null;
+  const bear = w.entities.find((e) => e.id === g.id && e.alive && e.kind === 'bear');
+  if (!bear || bear.state !== 'rest') return null;
+  const q = lakeBearSite(s.layout, bear);
+  if (!q || atSite(w, s.layout, q, w.body.pos)) return null;
+  return { at: lakeGoPoint(w, s.layout, q, bear), left: Math.max(0, Math.min(1, (g.until - w.stageTime) / g.total)) };
+}
+
+/**
+ * Out of a warning lake bear's reach (AI first-timer round 5: the lake's bears had no out-of-reach mark, so "drop back
+ * out of its reach" had nothing to aim at): while a lake bear warns and its swipe, landing now, would reach the fish (or
+ * soon, the way it is going), the quickest spot clear of the swipe or deeper than its reach. Pure.
+ */
+export function lakeEscapeView(w: World): { at: Vec3; time: number; drift: boolean } | null {
+  const s = lakeState(w);
+  if (!s || w.status !== 'playing' || w.p.get('return.lake.bearGo') <= 0) return null;
+  const fish = w.body.pos;
+  const p = w.p;
+  const radius = bearRadius(w);
+  const reach = bearReachDepth(w);
+  const margin = p.get('return.escapeMargin');
+  const soon = v3(fish.x + w.body.vel.x, 0, fish.z + w.body.vel.z);
+  const bear = w.live('bear').find((b) => b.pos.x > s.layout.start && b.state === 'warn' && b.home && Math.min(distXZ(b.home, fish), distXZ(b.home, soon)) < radius + margin && depthOf(w) < reach + margin);
+  if (!bear?.home) return null;
+  // Where the fish ends up if it lets go now (its way runs off with the water's drag): a fish rushing into a stream mouth
+  // was shown a spot just ahead, kept swimming at it and overshot into the swipe, where easing off would have stopped it
+  // short (literal player, Wild). If that is out of reach, the mark is there and says to let go.
+  const drag = p.get('swim.drag');
+  const then = coastTo(w, drag);
+  const water = w.arena.surfaceY - w.arena.floor(then.x, then.z);
+  if (water >= p.get('return.escapeWater') && (distXZ(bear.home, then) > radius + margin * 0.25 || depthOf(w) > reach + margin)) {
+    return { at: v3(then.x, clamp(fish.y, w.arena.floor(then.x, then.z) + 0.7, w.arena.surfaceY - 0.6), then.z), time: COAST_FOR, drift: true };
+  }
+  return lakeEscapeFrom(w, s, bear.home, fish);
+}
+
+/** Seconds a let-go fish is followed as its way runs off (coastTo). */
+const COAST_FOR = 1.5;
+
+/** Where the fish is after COAST_FOR s with no thrust: its way running off against the water's drag, the water carrying it. */
+function coastTo(w: World, drag: number): Vec3 {
+  const at = v3(w.body.pos.x, w.body.pos.y, w.body.pos.z);
+  let vx = w.body.vel.x;
+  let vz = w.body.vel.z;
+  const dt = 0.05;
+  for (let t = 0; t < COAST_FOR; t += dt) {
+    const c = w.arena.current(at);
+    vx += -drag * (vx - c.x) * dt;
+    vz += -drag * (vz - c.z) * dt;
+    at.x += vx * dt;
+    at.z += vz * dt;
+  }
+  return at;
+}
+
+/** The quickest spot out of a lake bear's swipe aimed at `aim`: a turn and a swim, as the river's escapeFrom. Pure. */
+function lakeEscapeFrom(w: World, s: LakeState, aim: Vec3, from: Vec3): { at: Vec3; time: number; drift: boolean } | null {
+  const p = w.p;
+  const lay = s.layout;
+  const radius = bearRadius(w);
+  const reach = bearReachDepth(w);
+  const margin = p.get('return.escapeMargin');
+  const speed = p.get('return.escapeSpeed');
+  const turn = p.get('swim.turnRate');
+  let best: { at: Vec3; time: number; drift: boolean } | null = null;
+  let bestT = Infinity;
+  for (let ring = 1; ring <= 6; ring++) {
+    const r = ring * 1.6;
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const x = from.x + Math.cos(a) * r;
+      const z = from.z + Math.sin(a) * r;
+      // Not onto a beach's shallows, where the bear walks (up a stream past it is as good a way out as back into the lake:
+      // a fish already in the mouth is quicker on in than turned round).
+      if (x < lay.start + 2 || x > lay.end + lay.inflowLen - 1 || Math.abs(z) > lay.half) continue;
+      if (lay.sites.some((q) => q.kind === 'beach' && atSite(w, lay, q, v3(x, 0, z)))) continue;
+      const floor = w.arena.floor(x, z);
+      const water = w.arena.surfaceY - floor;
+      if (water < p.get('return.escapeWater')) continue;
+      // Never a spot nearer the swipe than the fish is now: swimming at one, its way carries it on into the swipe.
+      const away = distXZ(aim, v3(x, 0, z));
+      if (away < distXZ(aim, from)) continue;
+      const clear = away > radius + margin;
+      const deep = water - 0.6 > reach + margin;
+      if (!clear && !deep) continue;
+      const off = Math.abs(Math.atan2(Math.sin(a - w.body.yaw), Math.cos(a - w.body.yaw)));
+      const time = off / turn + r / speed;
+      if (time < bestT) {
+        bestT = time;
+        const y = deep && !clear ? Math.max(floor + 0.7, w.arena.surfaceY - reach - margin - 0.3) : clamp(from.y, floor + 0.7, w.arena.surfaceY - 0.6);
+        best = { at: v3(x, y, z), time, drift: false };
+      }
+    }
+  }
+  return best;
 }
 
 /**
@@ -603,12 +865,19 @@ export function lakeHomeView(w: World): LakeHomeView | null {
   const near = nearestOnPlume(s.layout, home, fish.x, fish.z);
   // Led along the plume toward home by return.lake.pullLead (AI Wild playtest 3: the nearest point lay right beside,
   // above or behind a fish near the plume, and its mark flipped from one screen edge to the other as the fish turned).
-  const at = plumeAt(s.layout, home, Math.min(1, near.t + p.get('return.lake.pullLead') / Math.max(1, plumeLen(s.layout, home))));
+  const lead = near.t + p.get('return.lake.pullLead') / Math.max(1, plumeLen(s.layout, home));
+  // At the plume's end (just off the site) the mark goes on into the site itself: up the home stream, or onto the home
+  // beach's shallows (AI first-timer round 5: the mark stopped in open water off the mouth, and nothing showed the way in).
+  const at = lead >= 1 ? siteInside(s.layout, home) : plumeAt(s.layout, home, lead);
   const blur = scentBlur(w, worldClarity(w));
   const after = p.get('return.lake.pullAfter') * (1 + blur * p.get('return.lake.pullBlurDelay'));
   const ready = s.ripe >= 1;
   const y = clamp(fish.y, w.arena.floor(at.x, at.z) + 0.8, w.arena.surfaceY - 0.8);
-  return { ready, lost: s.lost, showPull: ready && s.lost >= after, pull: v3(at.x, y, at.z) };
+  // Shown from the moment the colours are on (AI first-timer round 5: for 8 turns at a time after "Ready: go home"
+  // there were no specks in view and no mark, because the mark waited until the fish had been off the plume a while,
+  // and a fish on the plume facing away from home saw neither); `return.lake.pullAlways` 0: only once lost, as before.
+  const always = p.get('return.lake.pullAlways') > 0;
+  return { ready, lost: s.lost, showPull: ready && (always || s.lost >= after), pull: v3(at.x, y, at.z) };
 }
 
 /** Which way a lake bear faces the water along z (+1: it stands on the + side). Null for river bears. */

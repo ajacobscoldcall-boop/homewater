@@ -15,7 +15,7 @@ import { h } from './dom';
 import { mapFromRecord } from './lifeMap';
 import { lifeMap } from './lifeMapView';
 import { familyTree, recordsBlock, scoreLine, traitChart, TRAIT_LABELS, yearsStrip } from './lineageView';
-import { fitFor, shownTraits, suggestOffspring, traitScore } from './offspringFit';
+import { fitFor, litterLines, shownTraits, suggestOffspring, traitScore } from './offspringFit';
 import { pagedView } from './pages';
 import { populationRecapLine, runSection } from './populationView';
 import { RECAP } from './recapConfig';
@@ -145,10 +145,12 @@ function linePage(i: RecapInput): Node[] {
 function nextPage(i: RecapInput): Node[] {
   const { p, kids, coming } = i;
   const pick = i.suggest ? suggestOffspring(p, kids, coming) : null;
+  const litter = litterLines(p, kids, coming);
   return [
     h('p', { class: 'label', id: 'coming-year' }, `The coming year: ${yearWords(coming)}`),
     h('p', { class: 'muted' }, caption('offspring.intro') ?? ''),
-    h('div', { class: 'grid3 kid-cards' }, ...kids.map((k, n) => kidCard(i, k, n, pick?.index === n ? pick.reason : null))),
+    h('div', { class: 'grid3 kid-cards' }, ...kids.map((k, n) => kidCard(i, k, n, pick?.index === n ? pick.reason : null, litter.lines[n]))),
+    ...(litter.alike ? [h('p', { class: 'muted small', id: 'kids-alike' }, caption('offspring.fit.alike') ?? '')] : []),
   ];
 }
 
@@ -181,8 +183,9 @@ export function traitBars(p: Params, kid: Pick<FishIdentity, 'sex' | 'bv' | 'hab
   );
 }
 
-function kidCard(i: RecapInput, k: FishIdentity, n: number, suggested: string | null): HTMLElement {
-  const fit = fitFor(i.p, k, i.coming);
+function kidCard(i: RecapInput, k: FishIdentity, n: number, suggested: string | null, lineId?: string): HTMLElement {
+  const fit = { ...fitFor(i.p, k, i.coming) };
+  if (lineId) fit.line = lineId;
   const img = h('img', { class: 'kid-portrait', alt: `${k.name}, as a ${k.sex === 'F' ? 'female' : 'male'} at spawning age`, width: String(RECAP.portrait.width), height: String(RECAP.portrait.height) });
   // Draw the portrait after the page is on screen; the card works without it.
   requestAnimationFrame(() => {

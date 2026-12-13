@@ -268,7 +268,7 @@ describe('guide progression', () => {
     expect(st.index).toBe(1);
     st = advanceGuide(st, { ...female, spawn: { dig: 1, spawned: false, hiding: false, nearFemale: false, burial: 0 } }, 0.1);
     expect(st.index).toBe(2);
-    expect(guidePrompt(st, female)?.text).toMatch(/for a male/);
+    expect(guidePrompt(st, female)?.text).toMatch(/a male/);
     st = advanceGuide(st, { ...female, spawn: { dig: 1, spawned: true, hiding: false, nearFemale: false, burial: 0.5 } }, 0.1);
     expect(st.index).toBe(3);
     expect(guidePrompt(st, { ...female, spawn: { dig: 1, spawned: true, hiding: false, nearFemale: false, burial: 0.5 } })?.progress).toBe('covered 50%');

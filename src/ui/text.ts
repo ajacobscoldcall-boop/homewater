@@ -1,10 +1,12 @@
 /** Player-facing wording for traits, stages and results. */
 import captionsFile from '../data/captions.json';
+import spokenFile from '../data/spoken.json';
 import { describeZ, yearFavours } from '../sim/genetics';
 import { withKeys } from '../input/bindings';
 import type { DeathCause, FishIdentity, Habitat, StageId, TraitValues, YearConditions } from '../sim/types';
 
 const CAPTIONS = (captionsFile as { captions: Record<string, string> }).captions;
+const SPOKEN_SWAPS = (spokenFile as unknown as { replace: [string, string][] }).replace;
 
 export function caption(id: string, vars: Record<string, string | number> = {}): string | null {
   const text = CAPTIONS[id];
@@ -26,7 +28,11 @@ export function narrationText(id: string, vars: Record<string, string | number> 
 
 /** Any text with key placeholders ({key:burst}, {hold:act}) left out, as narration says it (a guide step, an objective). */
 export function spokenWords(text: string): string {
-  return text.replace(/\s*\{(key|hold):\w+\}/g, '');
+  let out = text.replace(/\s*\{(key|hold):\w+\}/g, '');
+  // Words that point at a mark on screen (keyboard-and-voice playtest 5: "(marked)" was read aloud); the mark's place
+  // is said as a spoken direction instead. The recording script makes the same swaps (src/data/spoken.json).
+  for (const [from, to] of SPOKEN_SWAPS) out = out.split(from).join(to);
+  return out;
 }
 
 /** A stage's objective as read aloud (keyboard-and-voice playtest: stage cards read it): no key names. */

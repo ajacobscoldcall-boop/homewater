@@ -24,7 +24,43 @@ export const SPEECH = {
    * Shorter repeat gaps for lines that must be said every time they come (keyboard-and-voice playtest: a second bear
    * struck the last fish of the brood in silence, its line said 23 s before), by caption ID (ms).
    */
-  repeatGapFor: { 'return.bearAgain': 3000, 'return.bear': 3000, 'return.lake.bear': 3000 } as Readonly<Record<string, number>>,
+  repeatGapFor: {
+    'return.bearAgain': 3000,
+    'return.bear': 3000,
+    'return.lake.bear': 3000,
+    // Hunters the sim warns of again with each one that comes (smolt.ts sayWarning, every 12 s): the second estuary
+    // seal's line was dropped as said 20 s before, and the seal came in silence (keyboard-and-voice playtest 5).
+    'smolt.seal': 8000,
+    'smolt.char': 8000,
+    'smolt.merganser': 8000,
+    'smolt.bird': 8000,
+    'smolt.gulls': 8000,
+    'estuary.gulls': 8000,
+    'smolt.sideChar': 8000,
+    'fry.trout': 8000,
+    'fry.merganser': 8000,
+    'ocean.seal': 8000,
+    'ocean.orca': 8000,
+    'ocean.shark': 8000,
+  } as Readonly<Record<string, number>>,
+  /**
+   * A caption warning does not cut another caption warning (or an urgent Field guide step) heard less than this long
+   * (ms): it waits that long, then cuts in (keyboard-and-voice playtest 5: in the nest "The flow is shifting" was begun
+   * 12 times and cut nearly every time, often at 0-3%, by the next warning; 29 of 293 lines were cut under 10%).
+   */
+  protectMs: 1300,
+  /**
+   * A line kept waiting longer than `starveMs` goes ahead of spoken directions (rank `starveRank`; warnings still
+   * first): the estuary's Field guide step waited 25 s behind gull warnings and "Bird to your left" said again and again.
+   */
+  starveMs: 3000,
+  starveRank: 0.4,
+  /**
+   * A guide or science caption that had to wait for the line speaking is still read if it showed within this long
+   * (ms), though it has left the screen: "This fry grew slowly this year…", the one line that explains spring's
+   * choice, showed while the spring step was being read and was never heard.
+   */
+  heldGraceMs: 12000,
   /** A warning that waited for a line it must not cut (captionConfig.ts LEADS) is still read if it showed within this long (ms). */
   warningHoldMs: 8000,
   /** At most this many lines wait for the one speaking (one per rank). */
@@ -40,6 +76,9 @@ export const SPEECH = {
    * (at most every `changeGapMs`), and again every `repeatMs` while it holds; food cues more slowly. The egg's
    * "turn left/right" cuts in on the line speaking once that has been heard `turnCutAfterMs`; a hunter's side (and
    * the turn cue) goes before a warning begun less than `leadInMs` ago, which is then read from its start.
+   * Keyboard-and-voice playtest 5: the turn cue is said again every `turnRepeatMs` while the alevin still faces away (a
+   * cut "turn right" had left 12 s of flood with no side spoken), and a hunter whose line says to burst as its ring
+   * runs out gets "Burst now!" when `nowShare` of its ring is left or it lunges.
    */
-  direction: { changeGapMs: 4000, repeatMs: 12000, foodChangeGapMs: 9000, foodRepeatMs: 20000, holdMs: 3000, turnCutAfterMs: 1500, leadInMs: 700 },
+  direction: { changeGapMs: 4000, repeatMs: 12000, foodChangeGapMs: 9000, foodRepeatMs: 20000, holdMs: 3000, turnCutAfterMs: 1500, leadInMs: 700, turnRepeatMs: 4000, flowMinGapMs: 1500, nowShare: 0.25 },
 } as const;

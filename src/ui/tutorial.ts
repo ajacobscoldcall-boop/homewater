@@ -26,7 +26,7 @@ export function guideText(text: string): string {
   return withKeys(text);
 }
 import { triggersFor } from './journal';
-import { caption, spokenWords } from './text';
+import { caption, narrationText, spokenWords } from './text';
 import { flowCueId, steerSide, type FlowSide } from './vitals';
 
 /** What the guide can see of the world in one frame. Plain data, so tests can build it. */
@@ -61,7 +61,7 @@ export interface GuideSnapshot {
   /** School-mates within a few body lengths (smolt run). */
   schoolNear: number;
   /** The smolt run's readiness for salt water against what counts as ready, and salt beyond it (null elsewhere). */
-  salt: { ready: number; done: number; over: number } | null;
+  salt: { ready: number; done: number; over: number; birds?: boolean } | null;
   /** The smolt run's choice of channel (smoltChannels.ts): in view ahead, the water the fish is in, the one chosen, where it ends. */
   channel?: { ahead: boolean; at: 'main' | 'side'; chosen: 'main' | 'side' | null; x1: number } | null;
   /** x of the coastline on the return. */
@@ -70,7 +70,7 @@ export interface GuideSnapshot {
   lake?: { entered: boolean; ready: boolean } | null;
   /** The return's practice ledge: its x range (falls.ts), for showing its step only near it. */
   practiceX?: [number, number] | null;
-  spawn: { dig: number; spawned: boolean; hiding: boolean; nearFemale: boolean; burial: number; passReady?: boolean } | null;
+  spawn: { dig: number; spawned: boolean; hiding: boolean; nearFemale: boolean; burial: number; passReady?: boolean; male?: boolean | 'coming' | 'fight' } | null;
   /** Which optional spawning features are on (params); absent means both on, as shipped. */
   flags?: GuideFlags;
   /** Heading in radians, and whether a burst is on (for the onboarding steps). */
@@ -137,10 +137,22 @@ export interface GuideStep {
    * speaking, as the warning it stands for would (keyboard-and-voice playtest).
    */
   urgent?: boolean;
+  /**
+   * Read aloud only while this holds (keyboard-and-voice playtest 5: the estuary step, "…until the salt ring fills",
+   * was read 25 s late, after the ring was full and "Ready for the sea" had been said).
+   */
+  sayWhile?: (s: GuideSnapshot) => boolean;
+  /**
+   * Words added to the step when it is read aloud, from the moment it is read (keyboard-and-voice playtest 5: the
+   * flood's step, "keep turning upstream until it passes", named no side; on screen its facing line does).
+   */
+  sayNow?: (s: GuideSnapshot) => string;
 }
 
 const n = (c: GuideCounts, ...keys: string[]) => keys.reduce((sum, k) => sum + (c[k] ?? 0), 0);
-const pct = (v: number) => `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`;
+// Rounded down, so a readout never says 100% before the thing is done (AI first-timer round 5: "covered 100%" at 99.6%;
+// the player let go of E, the eggs were still loose, and a char came for them).
+const pct = (v: number) => `${Math.floor(Math.max(0, Math.min(1, v)) * 100 + 1e-9)}%`;
 /**
  * The fry's growth against a good summer (fresh look: a bare "grown 100%" on the first day read as if the
  * stage's goal were done). Past a good summer it says so, and that more is still to be had.
@@ -180,8 +192,15 @@ const onboardingOver = (s: GuideSnapshot, c: GuideCounts) => !!s.onboarded || n(
 export const facingLine = (s: GuideSnapshot): string =>
   !s.alevin?.hatched ? '' : s.alevin.aligned ? 'facing upstream' : `not facing upstream yet: ${caption(flowCueId('turn', s.alevin.side ?? 0)) ?? 'turn into the flow'}`;
 
+/** The facing line as read aloud after a step (no key names): "You face upstream." / "Not facing upstream yet: turn right." */
+export const facingSaid = (s: GuideSnapshot): string => {
+  if (!s.alevin?.hatched) return '';
+  if (s.alevin.aligned) return 'You face upstream now: hold there.';
+  return `Not facing upstream yet: ${narrationText(flowCueId('turn', s.alevin.side ?? 0)) ?? 'turn into the flow'}.`;
+};
+
 /** The flow cue's words beside the yolk ring (vitals.ts FLOW_CUE_IDS): a step that shows the facing line says them. */
-const FLOW_LINES = ['egg.cue.into', 'egg.cue.turn', 'egg.cue.left', 'egg.cue.right'];
+const FLOW_LINES = ['egg.cue.into', 'egg.cue.turn', 'egg.cue.left', 'egg.cue.right', 'egg.cue.facing'];
 
 export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readonly<GuideFlags> = ALL_FEATURES): GuideStep[] {
   switch (stage) {
@@ -195,6 +214,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           // A first life's events can come before the first surge; then the later steps teach facing the flow.
           skipIf: (s, c) => !!s.alevin?.ready || n(c, 'warning.pocket', 'warning.sculpin', 'warning.flood', 'warning.silt') > 0,
           progress: facingLine,
+          sayNow: facingSaid,
           // The facing line says what the flow cue beside the yolk ring would (vitals.ts flowCue): not both at once.
           covers: ['egg.flow', ...FLOW_LINES],
           keys: ['steer'],
@@ -227,6 +247,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           // for the flood's warning; until then the flow cue by the yolk ring says which way to turn.
           when: (_s, c) => n(c, 'warning.flood') > 0,
           progress: facingLine,
+          sayNow: facingSaid,
           covers: ['egg.floodComing', 'egg.flood', ...FLOW_LINES],
           urgent: true,
           keys: ['steer', 'dive'],
@@ -249,7 +270,9 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           covers: ['egg.loosening', ...FLOW_LINES],
           keys: ['steer', 'dive'],
         },
-        { text: 'Now swim straight up {hold:rise}: up and away, toward the surface.', done: never, covers: ['egg.ready'], keys: ['rise'] },
+        // Read aloud it cuts in (keyboard-and-voice playtest 5: it waited 5 s behind the silt's science line, and in later
+        // nests was never heard before the stage ended).
+        { text: 'Now swim straight up {hold:rise}: up and away, toward the surface.', done: never, covers: ['egg.ready'], keys: ['rise'], urgent: true },
       ];
     case 'fry':
       // Onboarding: the first free swimming of a guided life teaches steering, depth and burst by doing.
@@ -350,7 +373,10 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
         {
           text: 'The estuary. Ease off {hold:easeOff} in the brackish water, between the fresher water on top and the salt below, until the salt ring fills. Then on to the open sea.',
           done: never,
-          progress: (s) => (!s.salt ? '' : s.salt.ready >= s.salt.done ? 'ready: swim on to the open sea (marked)' : `ready ${pct(s.salt.ready / s.salt.done)}`),
+          progress: (s) => (!s.salt ? '' : s.salt.ready >= s.salt.done ? (s.salt.birds ? 'ready, but gulls overhead: dive until they strike' : 'ready: swim on to the open sea (marked)') : `ready ${pct(s.salt.ready / s.salt.done)}`),
+          // Its "until the salt ring fills" is out of date once it has (then "Ready for the sea" says what to do).
+          sayWhile: (s) => !s.salt || s.salt.ready < s.salt.done,
+          sayNow: (s) => (s.salt && s.salt.ready < s.salt.done ? `Ready ${pct(s.salt.ready / s.salt.done)}.` : ''),
           covers: ['estuary.enter', 'estuary.edge'],
         },
       ];
@@ -416,7 +442,8 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           point: 'ledge',
         },
         {
-          text: 'Over the falls. From the foot of the pool, swim at them just under the surface and hold burst {key:burst}: you leap at the white water. A full leap ring means it will clear.',
+          // AI first-timer round 5: the step named neither of the pool's marks, which change as the fish moves (fallsWay.ts).
+          text: 'Over the falls: from the "run from here" ring, swim at the "leap here" ring just under the surface, holding burst {key:burst}. A full leap ring means it will clear.',
           done: (_s, c) => n(c, 'return.firstLeap') + n(c, 'return.chuteUp') > 0,
           skipIf: (s) => s.coast !== null && s.x > LIP_END + 1,
           covers: ['return.falls', 'return.noLeap.burst'],
@@ -436,7 +463,8 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
         },
         {
           // AI first-timer round 2: after "Ready: go home" no specks were seen for 100 s.
-          text: 'Ready: go home. Follow the pale specks of home scent across the lake. Lost them? Turn toward the blue home mark, or the light at the edge, and swim slowly until they show again.',
+          // AI first-timer round 5: the home mark now shows from the moment the colours are on, and leads into the site.
+          text: 'Ready: go home. Follow the blue home mark (or the light at the edge) and the pale specks of home scent across the lake, into home.',
           done: never,
           covers: ['return.lake.ready', 'return.lake.lostScent'],
         },
@@ -451,12 +479,23 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
                 // Where the sites lie is said from where she comes in (review 8): a lake beach has no stream to be mid- or down.
                 text: 'Choose a marked site. Further on: the best gravel, but other females come to dig at your redd. Nearer where you came in: finer and quieter, but alone when a bear looks. Stop over one and dig {hold:act}.',
                 done: (s) => (s.spawn?.dig ?? 0) > 0,
-                covers: ['spawn.female', 'spawn.needGravel', 'spawn.needGravel.high', 'spawn.reddChoice'],
+                // Not the "no gravel here" lines: they say why holding E did nothing (AI first-timer round 5: E held at
+                // the rim of a site did nothing and nothing said why, because the step covered them).
+                covers: ['spawn.female', 'spawn.reddChoice'],
                 keys: ['act'],
               }
-            : { text: 'Find gravel of medium cobble, stop over it, then dig {hold:act}.', done: (s) => (s.spawn?.dig ?? 0) > 0, covers: ['spawn.female', 'spawn.needGravel', 'spawn.needGravel.high'], keys: ['act'] },
+            : { text: 'Find gravel of medium cobble, stop over it, then dig {hold:act}.', done: (s) => (s.spawn?.dig ?? 0) > 0, covers: ['spawn.female'], keys: ['act'] },
           { text: 'Keep digging until the redd is finished.', done: (s) => (s.spawn?.dig ?? 0) >= 1 || !!s.spawn?.spawned, progress: (s) => `redd ${pct(s.spawn?.dig ?? 0)}`, keys: ['act'] },
-          { text: 'Wait over the finished redd, inside its ring, for a male. Let go of the keys: you hold your place there.', done: (s) => !!s.spawn?.spawned, covers: ['spawn.reddReady', 'spawn.waitMale', 'spawn.overRedd', 'spawn.overRedd.still'] },
+          {
+            // AI first-timer round 5: "for a male" was still the step's text after "A male has joined you"; the readout
+            // now says which it is.
+            text: 'Wait over the finished redd, inside its ring. Let go of the keys: you hold your place there, and spawn when a male is beside you.',
+            done: (s) => !!s.spawn?.spawned,
+            // Beside it only as the sim counts a mate (review 15: a male just come out of the crowd, still swimming in from
+            // across the grounds, or fighting another, read as "beside the redd").
+            progress: (s) => (s.spawn?.male === true ? 'a male is beside the redd: stay over it' : s.spawn?.male === 'fight' ? 'two males fight: you spawn with the winner' : s.spawn?.male === 'coming' ? 'a male is coming: stay over the redd' : 'no male yet: one will come'),
+            covers: ['spawn.reddReady', 'spawn.waitMale', 'spawn.overRedd', 'spawn.overRedd.still'],
+          },
           { text: 'Cover the eggs: stay over the redd and sweep gravel over them {hold:act}.', done: (s) => (s.spawn?.burial ?? 0) >= 1, progress: (s) => `covered ${pct(s.spawn?.burial ?? 0)}`, covers: ['spawn.bury', 'spawn.noBury.away'], keys: ['act'] },
           {
             text: 'Now guard the eggs: face other females and charge them off {key:burst}.',
@@ -605,7 +644,7 @@ export function observe(o: GuideObs, snap: GuideSnapshot): GuideObs {
 
 export interface GuidePrompt {
   text: string;
-  /** The step's words as read aloud: no key names (src/app/guideVoice.ts). */
+  /** The step's words as read aloud: no key names (src/app/guideVoice.ts), and what it adds from the moment (`sayNow`). */
   said: string;
   /** What the step says already (its `covers`), and whether it stands for a warning (read aloud, it cuts in). */
   covers: readonly string[];
@@ -620,7 +659,24 @@ export function guidePrompt(state: GuideState, snap: GuideSnapshot): GuidePrompt
   const steps = guideSteps(snap.stage, snap.role, snap.flags);
   const step = steps[state.index];
   if (!step || (step.when && !step.when(snap, state.counts))) return null;
-  return { text: guideText(step.text), said: spokenWords(step.text), covers: step.covers ?? [], urgent: !!step.urgent, keys: step.keys ?? [], progress: step.progress?.(snap, state.counts) ?? null, step: state.index + 1, total: steps.length };
+  const now = step.sayNow?.(snap) ?? '';
+  return { text: guideText(step.text), said: now ? `${spokenWords(step.text)} ${now}` : spokenWords(step.text), covers: step.covers ?? [], urgent: !!step.urgent, keys: step.keys ?? [], progress: step.progress?.(snap, state.counts) ?? null, step: state.index + 1, total: steps.length };
+}
+
+/**
+ * Her male, as the sim's spawning act counts one (spawn/female.ts): true while a courting male is within
+ * `spawn.mateRadius` of her redd and none contests him; 'fight' while males contest her; 'coming' while one is on his
+ * way; false with none.
+ */
+function maleAtRedd(w: World): boolean | 'coming' | 'fight' {
+  // (A beaten male fleeing, or one leaving, is no longer hers.)
+  const males = w.live('guardMale').filter((m) => m.state === 'court' || m.state === 'challenge' || m.state === 'fight');
+  if (!males.length) return false;
+  if (males.some((m) => m.state === 'challenge' || m.state === 'fight')) return 'fight';
+  const redd = w.live('redd')[0];
+  const r = w.p.get('spawn.mateRadius');
+  if (redd && males.some((m) => m.state === 'court' && Math.hypot(m.pos.x - redd.pos.x, m.pos.z - redd.pos.z) < r)) return true;
+  return 'coming';
 }
 
 /** Read what the guide needs from the world, through public helpers only. */
@@ -656,14 +712,14 @@ export function guideSnapshot(w: World): GuideSnapshot {
     onboarded: onboardedBefore(w),
     smoltSection: w.stageId === 'smolt' ? smoltSection(w) : null,
     schoolNear: w.stageId === 'smolt' ? w.live('smolt').filter((s) => dist(s.pos, body.pos) < 6).length : 0,
-    salt: ((v) => (v ? { ready: v.ready, done: v.readyDone, over: v.over } : null))(smoltView(w)),
+    salt: ((v) => (v ? { ready: v.ready, done: v.readyDone, over: v.over, birds: w.live('birdShadow').length > 0 } : null))(smoltView(w)),
     channel: ((c) => (c ? { ahead: c.ahead, at: c.at, chosen: c.chosen, x1: c.x1 } : null))(smoltView(w)?.channel ?? null),
     coast: returnLayout(w)?.coast ?? null,
     lake: ((v) => (v ? { entered: v.entered, ready: v.ripe >= 1 } : null))(lakeView(w)),
     practiceX: fallsView(w)?.practiceX ?? null,
     yaw: body.yaw,
     burst: body.burst,
-    spawn: sp ? { dig: sp.dig, spawned: sp.spawned, hiding: sp.owners.includes(0), nearFemale: !!female && dist(female.pos, body.pos) < near, burial: sp.burial, passReady: seasonPassReady(w) } : null,
+    spawn: sp ? { dig: sp.dig, spawned: sp.spawned, hiding: sp.owners.includes(0), nearFemale: !!female && dist(female.pos, body.pos) < near, burial: sp.burial, passReady: seasonPassReady(w), male: maleAtRedd(w) } : null,
     flags: guideFlags(w),
   };
 }
@@ -772,6 +828,16 @@ export class Guide {
     return !!this.el && !this.el.hidden && this.shownKey === key;
   }
 
+  /** The world as the guide last read it (for `sayable`). */
+  private lastSnap: GuideSnapshot | null = null;
+
+  /** True while the step named `key` shows and is still worth reading aloud (its `sayWhile`). */
+  sayable(key: string): boolean {
+    if (!this.showing(key) || !this.stage) return false;
+    const step = guideSteps(this.stage, this.role, this.flags)[this.state.index];
+    return !step?.sayWhile || !this.lastSnap || step.sayWhile(this.lastSnap);
+  }
+
   /** What the step on screen points at, if anything (null while the box is hidden). */
   pointing(): 'food' | 'ledge' | null {
     if (!this.el || this.el.hidden || !this.stage) return null;
@@ -786,6 +852,7 @@ export class Guide {
     }
     noteFryLessons(w);
     const snap = guideSnapshot(w);
+    this.lastSnap = snap;
     this.state = advanceGuide(this.state, snap, dt);
     const prompt = guidePrompt(this.state, snap);
     if (!prompt) {

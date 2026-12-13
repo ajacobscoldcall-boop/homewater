@@ -11,6 +11,7 @@ if (process.argv.includes('--manifest')) {
 }
 
 const { captions } = JSON.parse(readFileSync('src/data/captions.json', 'utf8'));
+const SPOKEN = JSON.parse(readFileSync('src/data/spoken.json', 'utf8')).replace;
 const STAGE = { egg: '1 Egg and alevin', fry: '2 Fry in the lake', smolt: '3 Smolt run', ocean: '4 Ocean', return: '5 The return', spawn: '6 Spawning', death: 'Deaths', end: 'End of life' };
 const WHEN = {
   intro: 'At the start of the stage',
@@ -41,7 +42,9 @@ for (const [id, raw] of entries) {
     continue;
   }
   // Key placeholders ({key:burst}, {hold:act}) show the player's key on screen only; narration leaves them out.
-  const text = raw.replace(/\s*\{(key|hold):\w+\}/g, '');
+  let text = raw.replace(/\s*\{(key|hold):\w+\}/g, '');
+  // Words that point at a mark on screen are said without it (src/data/spoken.json; src/ui/text.ts spokenWords).
+  for (const [from, to] of SPOKEN) text = text.split(from).join(to);
   const vars = [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
   if (!vars.length) rows.push({ file: `${id}.mp3`, stage, when, text });
   else if (VARIANTS[id]) for (const v of VARIANTS[id]) rows.push({ file: `${id}--${v}.mp3`, stage, when, text: text.replace(/\{\w+\}/g, v) });

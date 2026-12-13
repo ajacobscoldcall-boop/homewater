@@ -86,8 +86,7 @@ export function wayOnEdgeCue(at: { x: number; y: number; z: number } | null, pro
 }
 
 /** The out-of-reach mark while a river bear warns (null otherwise). */
-export function escapeMark(w: World, project: Project): ThreatMarker | null {
-  const e = bearEscapeView(w);
+export function escapeMark(w: World, project: Project, e: ReturnType<typeof bearEscapeView> = bearEscapeView(w)): ThreatMarker | null {
   if (!e) return null;
   // The quickest way out (return.ts escapeFrom): ahead or to one side, or, by letting go, back down with the current,
   // which needs no turn, so its mark says so instead of "turn left" (AI Wild playtest 3).
@@ -106,7 +105,9 @@ export function goMark(w: World, project: Project): ThreatMarker | null {
 export const GO_LABEL = 'go now · past the bear';
 
 /** The out-of-reach mark's words. */
-export const ESCAPE_LABELS = { swim: 'out of reach', drift: 'out of reach · let go, drift back' } as const;
+// The drift names what to do with the keys (AI Wild playtest 5: "let go" was read as "hold S", which holds the fish
+// against the current, and the bear took it).
+export const ESCAPE_LABELS = { swim: 'out of reach', drift: 'out of reach · let go of every key, drift back' } as const;
 
 /** The practice ledge's mark (shown while the guide's step about it is up). */
 export function ledgeMark(w: World, project: Project): ThreatMarker | null {
@@ -217,6 +218,15 @@ export const STUCK = {
   speed: 0.7,
   /** ...for this long (s) is stuck. */
   after: 2,
+  /**
+   * Still stuck this long (s) after the chip named a side: it names the other (AI first-timer round 5: the chip said
+   * "turn right" for 16 screen reads in a row while turning right kept the fish against the bank or a boulder).
+   */
+  retry: 2.5,
+  /** With a way-on mark showing, the chip's side follows the turn toward it, changing only past this much (rad). */
+  sideHold: 0.3,
+  /** Seconds after a bear's warning, strike or go time during which dropping back down the river says nothing. */
+  bearAfter: 6,
   /** Moving faster than this (u/s) is free again at once. */
   free: 1.2,
   /** Swimming downstream in the home river (facing within this cosine of straight down) this long (s) shows "upstream". */
@@ -263,6 +273,10 @@ export class StuckWatch {
   private furthest = -Infinity;
   private turnedT = 0;
   private leaveSaid = false;
+  /** stuckT when the chip's side was last chosen. */
+  private sideAt = 0;
+  /** Stage time a river bear last warned, struck or rested with a go time open. */
+  private bearAt = -Infinity;
   /** Swimming on the spot (the chip). */
   stuck = false;
   /** Which way to turn off the bank (riverWay.ts bankTurnSide), chosen as the chip comes and held while it stays. */
@@ -271,7 +285,7 @@ export class StuckWatch {
   leaving = false;
 
   /** `known`: the fork's other branch has been tried (BranchMemory), as the home mark is given it. */
-  step(w: World, dt: number, playing: boolean, known = false): void {
+  step(w: World, dt: number, playing: boolean, known = false, coast: { x: number; z: number } | null = null): void {
     const key = `${w.fish.id}|${w.stageIndex}`;
     if (key !== this.fish || w.stageId !== 'return' || w.challenge) {
       this.fish = key;
@@ -281,6 +295,7 @@ export class StuckWatch {
       this.furthest = -Infinity;
       this.turnedT = 0;
       this.leaveSaid = false;
+      this.bearAt = -Infinity;
     }
     this.leaving = false;
     if (w.stageId !== 'return' || w.challenge || !playing) return;
@@ -297,12 +312,34 @@ export class StuckWatch {
     const was = this.stuck;
     this.stuck = this.stuckT >= STUCK.after;
     // Where the upstream mark shows (point), the chip names the turn toward it (review 13: the two named opposite keys).
-    if (this.stuck && !was) this.side = stuckTurnSide(w, known);
+    // Where a way-on mark shows (the falls' mark, the fork's, or "upstream"), the chip keeps naming the turn toward it as
+    // the fish turns, so the two never name opposite keys (AI Wild playtest 5: "stuck: turn right (D)" beside "upstream ·
+    // turn left (A)"); it changes side only once the other turn is clearly shorter (STUCK.sideHold rad).
+    const mark = this.stuck ? (stuckMarkPoint(w, known, this) ?? coast) : null;
+    if (this.stuck && mark) {
+      const d = turnNeeded(w, mark.x, mark.z);
+      // (At both ends: nearly straight ahead, and nearly straight behind, where the shorter turn swaps sides with every
+      // wobble of the heading; review 15.)
+      if (!was || ((d > 0 ? 1 : -1) !== this.side && Math.abs(d) > STUCK.sideHold && Math.abs(d) < Math.PI - STUCK.sideHold)) this.side = d >= 0 ? 1 : -1;
+      this.sideAt = this.stuckT;
+    } else if (this.stuck && !was) {
+      this.side = stuckTurnSide(w, known, coast);
+      this.sideAt = this.stuckT;
+    } else if (this.stuck && this.stuckT - this.sideAt >= STUCK.retry) {
+      // No mark to turn toward, and the named turn has not freed it: the other way.
+      this.side = this.side > 0 ? -1 : 1;
+      this.sideAt = this.stuckT;
+    }
     // Heading down the home river (not letting go to drop back from a bear, which the out-of-reach mark shows).
     const lay = returnLayout(w);
     const inRiver = !!lay && b.pos.x > lay.coast && b.pos.x < lay.riverEnd && Math.abs(b.pos.z - lay.homeMouth) <= lay.riverHalf + 1;
     const c = Math.cos(b.yaw);
-    const fleeing = w.live('bear').some((e) => e.state === 'warn' || e.state === 'strike');
+    // A bear warning, striking, or resting after it swiped (its go time): dropping back from it, as its marks say, is on
+    // purpose, and so for a few seconds after (AI Wild playtest 5: following "out of reach · let go, drift back" brought
+    // "You are swimming back down the home river toward the sea").
+    const bearNow = w.live('bear').some((e) => e.state === 'warn' || e.state === 'strike') || !!bearGoView(w);
+    if (bearNow) this.bearAt = w.stageTime;
+    const fleeing = bearNow || w.stageTime - this.bearAt < STUCK.bearAfter;
     if (inRiver && c < STUCK.downCos && b.thrust > 0.2 && !fleeing) this.downT += dt;
     else if (c > STUCK.upCos) this.upT += dt;
     if (this.downT >= STUCK.downAfter) this.lostWay = true;
@@ -317,7 +354,7 @@ export class StuckWatch {
     if (this.turnedT >= STUCK.turnedAfter || carried) this.lostWay = true;
     // Heading back out of the home river's mouth after having been further up: say so once (again after turning back up).
     const nearMouth = !!lay && inRiver && b.pos.x < lay.coast + STUCK.mouthWarn && this.furthest > lay.coast + STUCK.mouthWarn + 4;
-    if (nearMouth && (c < STUCK.downCos || b.vel.x < -1) && !this.leaveSaid) {
+    if (nearMouth && !fleeing && (c < STUCK.downCos || b.vel.x < -1) && !this.leaveSaid) {
       this.leaveSaid = true;
       this.leaving = true;
       this.lostWay = true;
@@ -396,15 +433,31 @@ export function upstreamEdgeCue(watch: StuckWatch, w: World, project: Project, k
  * here" / "leap here": fallsWay.ts), by the fork its HOME or "back out" mark (forkWay), elsewhere in the home river the
  * upstream mark (bankTurnSide with the way on); where none shows, the side with open water. Pure.
  */
-export function stuckTurnSide(w: World, known = false): 1 | -1 {
+export function stuckTurnSide(w: World, known = false, coast: { x: number; z: number } | null = null): 1 | -1 {
   const lay = returnLayout(w);
   const f = w.body.pos;
   const inRiver = !!lay && f.x > lay.coast && f.x < lay.riverEnd && Math.abs(f.z - lay.homeMouth) <= lay.riverHalf + 1;
   if (inRiver) {
     const at = (inPlungePool(w) ? fallsWayPoint(w)?.at : null) ?? forkWay(w, known)?.at;
     if (at) return turnToward(w, at.x, at.z);
-  }
+  } else if (coast) return turnToward(w, coast.x, coast.z); // the coast's way mark (AI Wild playtest 5: the chip named the other key)
   return bankTurnSide(w, upstreamMarked(w));
+}
+
+/** The signed turn (rad, + right) that brings the heading round toward a point. */
+function turnNeeded(w: World, x: number, z: number): number {
+  const b = w.body;
+  const want = Math.atan2(z - b.pos.z, x - b.pos.x);
+  return Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw));
+}
+
+/** The way-on mark a stuck fish sees: the falls' (in the plunge pool), the fork's, or the upstream mark; else null. */
+function stuckMarkPoint(w: World, known: boolean, watch: StuckWatch): { x: number; z: number } | null {
+  const lay = returnLayout(w);
+  const f = w.body.pos;
+  const inRiver = !!lay && f.x > lay.coast && f.x < lay.riverEnd && Math.abs(f.z - lay.homeMouth) <= lay.riverHalf + 1;
+  if (!inRiver) return null;
+  return (inPlungePool(w) ? fallsWayPoint(w)?.at : null) ?? forkWay(w, known)?.at ?? watch.point(w, known)?.at ?? null;
 }
 
 /** The turn (+1 right: the steerRight key raises the yaw; -1 left) that brings the heading round toward a point. */

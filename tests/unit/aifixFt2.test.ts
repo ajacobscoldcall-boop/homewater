@@ -26,8 +26,8 @@ type ReturnScratch = { homeMouth: number; homeSide: 1 | -1; falls: { passed: boo
 const rs = (w: World) => w.stage as unknown as ReturnScratch;
 
 /** A return world with the fish in the lake, the colours on, at (u along the lake, z). */
-function inLake(seed: number, u: number, z: number, imprint = 0.6) {
-  const { w } = newWorld({ startStage: 4, seed });
+function inLake(seed: number, u: number, z: number, imprint = 0.6, set: Record<string, number> = {}) {
+  const { w } = newWorld({ startStage: 4, seed, set });
   for (const b of w.live('bear')) b.alive = false;
   for (const l of w.live('lure')) l.alive = false;
   rs(w).falls.passed = true;
@@ -42,9 +42,10 @@ function inLake(seed: number, u: number, z: number, imprint = 0.6) {
 }
 
 describe('finding home across the lake', () => {
+  // (Since the fifth AI first-timer round the mark shows at once, return.lake.pullAlways; this is the delay it switches off.)
   it('is not shown before the colours are on, and shows the plume once lost a while, later for an unclear scent', () => {
     const shownAfter = (imprint: number) => {
-      const { w, L } = inLake(3, 60, 0, imprint);
+      const { w, L } = inLake(3, 60, 0, imprint, { 'return.lake.pullAlways': 0 });
       // Off the plume: the side shore away from home.
       const home = L.layout.sites[L.layout.home]!;
       w.body.pos.z = -Math.sign(home.z || 1) * (L.layout.half - 6);

@@ -49,7 +49,7 @@ export interface ScreenRun {
 
 /** Old values of the rules and the pointer. */
 export const OLD_RULES = { 'return.netLineSpacing': 0, 'return.netGlanceTurning': 0.5, 'return.netHeadFirst': 0 } as const;
-export const OLD_TUNE: Partial<NetGapTune> = { through: 0.6, behind: -0.6, prevClear: -Infinity, nextWithin: 0, routeWithin: Infinity };
+export const OLD_TUNE: Partial<NetGapTune> = { through: 0.6, behind: -0.6, prevClear: -Infinity, nextWithin: 0, routeWithin: Infinity, switchHold: 0 };
 
 export function yearFor(p: ReturnType<typeof params>, year: NetYear) {
   const run = year === 'typical' ? 1 : year === 'crowded' ? 2.6 : 1.6;

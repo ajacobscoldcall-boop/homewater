@@ -97,7 +97,12 @@ export function layoutMarkers<T extends Placed>(ms: T[], keepOut: readonly Box[]
     const b = bounds(rs);
     return b.l >= margin && b.t >= margin && b.r <= vw - margin && b.b <= vh - margin;
   };
-  for (const [mi, m] of ms.entries()) {
+  // Rings on their targets first, then edge arrows (AI first-timer round 5: a bear's edge arrow, laid out first as a
+  // threat, sat on the "best gravel · busy" ring near the same edge, whose label could then go neither up nor down; an
+  // arrow can step along its edge, a ring can't leave its target without losing what it points at).
+  const order = [...ms.keys()].sort((a, b) => Number(!!ms[a]!.off) - Number(!!ms[b]!.off));
+  for (const mi of order) {
+    const m = ms[mi]!;
     const last = prev?.get(keys[mi]!);
     const target = { x: m.x, y: m.y, off: m.off, angle: m.angle };
     // 1. Off every control and HUD element (touch).
@@ -212,7 +217,30 @@ export function layoutMarkers<T extends Placed>(ms: T[], keepOut: readonly Box[]
         if (!ok) {
           m.labelUp = false;
           flip(false);
-          if (!clashes(markerRects({ ...m, label: '' }, vw, vh))) m.label = '';
+          // Rather than lose its words (AI first-timer round 5: the estuary's "to the open sea" ring beside two bird
+          // marks was drawn with no label), the ring steps off its target to the nearest clear spot, as an arrow
+          // pointing back at it; only where there is none is the label left out.
+          const b = bounds(rs);
+          const w0 = b.r - b.l + G.gap;
+          const h0 = b.b - b.t + G.gap;
+          const cx = m.x * vw;
+          const cy = m.y * vh;
+          let best: [number, number] | null = null;
+          let bestD = Infinity;
+          for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, -2], [0, 2]] as const) {
+            const x = cx + dx * w0;
+            const y = cy + dy * h0;
+            const trial = markerRects({ ...m, x: x / vw, y: y / vh, off: true }, vw, vh);
+            if (!inScreen(trial) || clashes(trial) || anyHit(trial, boxes, pad)) continue;
+            const d = Math.hypot(x - cx, y - cy);
+            if (d < bestD) ((bestD = d), (best = [x, y]));
+          }
+          if (best) {
+            m.angle = Math.atan2(cy - best[1], cx - best[0]);
+            m.off = true;
+            m.x = best[0] / vw;
+            m.y = best[1] / vh;
+          } else if (!clashes(markerRects({ ...m, label: '' }, vw, vh))) m.label = '';
         }
       }
       rs = markerRects(m, vw, vh);
@@ -315,6 +343,8 @@ export interface NetLines {
   range: number;
   /** The fish's way across the water (horizontal, unit), as `netAhead` reads it; used for the faint next gap. */
   way?: { x: number; z: number };
+  /** Where the fish faces (rad, the sim's yaw). With it, "on course" also needs the fish to face through the gap. */
+  yaw?: number;
 }
 
 export interface NetPointers {
@@ -326,6 +356,8 @@ export interface NetPointers {
   gapVia?: boolean;
   /** Mesh right ahead: where the fish would meet it. */
   mesh: { x: number; y: number; z: number } | null;
+  /** The fish's way already meets the line inside this gap: keep straight (AI Wild playtest 5). */
+  onCourse?: boolean;
 }
 
 /**
@@ -345,6 +377,9 @@ export class NetGapPointer {
   /** The next line's gap, shown faintly; becomes `chosen` when the ring moves on to that line. */
   private nextChosen: { x: number; z: number } | null = null;
   private meshFor = 0;
+  /** How long the fish's way has pointed clearly nearer another gap of the line (and of the next line): NET_GAP.switchHold. */
+  private switchFor = 0;
+  private switchFor2 = 0;
   private meshAt: { x: number; y: number; z: number } | null = null;
   /** Whether the gap ring and the track's pull are going by way of open water now (routeToGap's hysteresis). */
   private via = { gap: false, track: false };
@@ -354,6 +389,8 @@ export class NetGapPointer {
     this.line = null;
     this.nextChosen = null;
     this.meshFor = 0;
+    this.switchFor = 0;
+    this.switchFor2 = 0;
     this.meshAt = null;
     this.via = { gap: false, track: false };
   }
@@ -392,6 +429,7 @@ export class NetGapPointer {
     this.line = line ?? null;
     let gap: NetPointers['gap'] = null;
     let next: NetPointers['next'] = null;
+    let onCourse = false;
     if (line === undefined) {
       this.chosen = null;
       this.nextChosen = null;
@@ -403,9 +441,21 @@ export class NetGapPointer {
       const near = [...gaps].sort((a, b) => far(a) - far(b))[0];
       const kept = this.chosen && Math.abs(this.chosen.x - line) < 0.5 ? gaps.find((g) => Math.abs(g.z - this.chosen!.z) < 0.01) : undefined;
       let pick = kept ?? near;
-      if (kept && near && near !== kept && far(near) < far(kept) * this.tune.switchShare && far(kept) - far(near) > this.tune.switchMin) pick = near;
+      // Another gap clearly nearer the fish's way takes the ring only once the way has pointed there for `switchHold`
+      // s (AI Wild playtest 5: a quarter-second tap of A or D swung the way across the line and the ring jumped to the
+      // other gap and back): a tap leaves the ring where it is, a real change of heading still moves it.
+      const better = !!kept && !!near && near !== kept && far(near) < far(kept) * this.tune.switchShare && far(kept) - far(near) > this.tune.switchMin;
+      this.switchFor = better ? this.switchFor + dt : 0;
+      if (better && this.switchFor >= this.tune.switchHold) {
+        pick = near;
+        this.switchFor = 0;
+      }
       this.chosen = pick ? { x: pick.x, z: pick.z } : null;
       if (pick) gap = { x: line, y: fish.y, z: pick.z };
+      // Already on course for this gap: the fish's way meets the line inside it, well in from its edge (the sim's
+      // promise, netAhead's gap). The ring says so, so a player stops correcting (AI Wild playtest 5: taps aimed to put
+      // the ring dead centre overshot it, back and forth, though the fish had been heading through the gap).
+      if (pick && n.ahead?.gap && Math.abs(n.ahead.at.x - line) < 0.5 && Math.abs(n.ahead.at.z - pick.z) < pick.radius && facesThrough(n, line, pick)) onCourse = true;
       // The next line close behind this one: its gap nearest where the fish will come through this one, faint.
       const after = sorted.find((x) => x > line + 0.5);
       if (pick && after !== undefined && after - line <= this.tune.nextWithin) {
@@ -418,7 +468,12 @@ export class NetGapPointer {
         const near2 = [...gaps2].sort((a, b) => from(a) - from(b))[0];
         const kept2 = this.nextChosen && Math.abs(this.nextChosen.x - after) < 0.5 ? gaps2.find((g) => Math.abs(g.z - this.nextChosen!.z) < 0.01) : undefined;
         let pick2 = kept2 ?? near2;
-        if (kept2 && near2 && near2 !== kept2 && from(near2) < from(kept2) * this.tune.switchShare && from(kept2) - from(near2) > this.tune.switchMin) pick2 = near2;
+        const better2 = !!kept2 && !!near2 && near2 !== kept2 && from(near2) < from(kept2) * this.tune.switchShare && from(kept2) - from(near2) > this.tune.switchMin;
+        this.switchFor2 = better2 ? this.switchFor2 + dt : 0;
+        if (better2 && this.switchFor2 >= this.tune.switchHold) {
+          pick2 = near2;
+          this.switchFor2 = 0;
+        }
         this.nextChosen = pick2 ? { x: pick2.x, z: pick2.z } : null;
         if (pick2) next = { x: after, y: fish.y, z: pick2.z };
       } else this.nextChosen = null;
@@ -437,8 +492,17 @@ export class NetGapPointer {
     } else this.meshFor = Math.max(0, this.meshFor - dt);
     const mesh = this.meshFor > 0 ? this.meshAt : null;
     if (!mesh) this.meshAt = null;
-    return { gap, mesh, ...(gapVia ? { gapVia } : {}), ...(next ? { next } : {}) };
+    return { gap, mesh, ...(gapVia ? { gapVia } : {}), ...(next ? { next } : {}), ...(onCourse && gap && !gapVia && !mesh ? { onCourse } : {}) };
   }
+}
+
+/** The fish faces through the gap (its nose's line meets the net line inside it, well in from the edge), or no yaw given. */
+function facesThrough(n: NetLines, line: number, g: { z: number; radius: number }): boolean {
+  if (n.yaw === undefined) return true;
+  const c = Math.cos(n.yaw);
+  if (c < 0.15) return false;
+  const z = n.fish.z + (Math.sin(n.yaw) / c) * (line - n.fish.x);
+  return Math.abs(z - g.z) < g.radius * NET_GAP.onCourse;
 }
 
 /**

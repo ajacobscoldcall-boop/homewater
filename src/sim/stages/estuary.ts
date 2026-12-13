@@ -124,7 +124,10 @@ export function saltAfter(w: World, s: SaltState, dt: number): void {
     w.emitOnce('caption', 'estuary.enter');
     if (salty && s.over <= 0 && s.ready < p.get('estuary.readyDone')) w.emitOnce('caption', 'estuary.edge');
   }
-  if (!s.readyShown && s.ready >= p.get('estuary.readyDone') && estuaryFraction(p, w.body.pos.x) > -0.2) {
+  // Not while gulls are over the fish either (AI Wild playtest 5: "Ready for the sea: swim on out (W)" came with two
+  // gull marks up, and swimming on as it said, not diving, the last fish of the line was taken); it waits for them.
+  const birds = p.get('estuary.readyWaitBirds') > 0 && w.live('birdShadow').length > 0;
+  if (!s.readyShown && !birds && s.ready >= p.get('estuary.readyDone') && estuaryFraction(p, w.body.pos.x) > -0.2) {
     s.readyShown = true;
     w.emit('caption', 'estuary.ready');
   }

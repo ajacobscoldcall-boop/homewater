@@ -42,6 +42,21 @@ export interface DirCue {
   cutAfterMs?: number;
   /** Go before a caption that has only just begun (speech.ts SayOptions.leadInMs): a hunter's side, before its warning. */
   leadInMs?: number;
+  /** Said again this often while it holds, in place of the config's (the egg's turn cue: SPEECH.direction.turnRepeatMs). */
+  repeatMs?: number;
+  /** Said when it starts (or its words change) and never again while it holds ("Facing upstream", "Burst now!"). */
+  once?: boolean;
+  /** Cut in at once on whatever is speaking (speech.ts SayOptions.now): "Burst now!" as a hunter lunges. */
+  now?: boolean;
+  /**
+   * Words of the same group replace each other at once ("turn left" to "turn right": review 9); a change to another
+   * group's words waits until `minGapMs` after the last was said ("turn right" and "Facing upstream" had chattered as
+   * the flood swung, each cutting the other: keyboard-and-voice playtest 5).
+   */
+  group?: string;
+  minGapMs?: number;
+  /** Not said while the line speaking already says this (a Field guide step that ends "…turn right."). */
+  skipIfSaying?: string;
 }
 
 export interface DirSay {
@@ -52,6 +67,8 @@ export interface DirSay {
   rank: number;
   cutAfterMs?: number;
   leadInMs?: number;
+  now?: boolean;
+  skipIfSaying?: string;
 }
 
 interface CueState {
@@ -59,6 +76,7 @@ interface CueState {
   /** The caption the cue shows now, and the one last said (the egg's turn cue keeps its key while left becomes right). */
   id: string;
   saidId: string;
+  saidGroup?: string;
   saidAt: number;
   saidWhere: Where | null;
   seenAt: number;
@@ -89,20 +107,21 @@ export class DirectionVoice {
     for (const c of cues) {
       const s = this.state.get(c.key);
       const change = c.slow ? this.cfg.foodChangeGapMs : this.cfg.changeGapMs;
-      const repeat = c.slow ? this.cfg.foodRepeatMs : this.cfg.repeatMs;
+      const repeat = c.once ? Infinity : (c.repeatMs ?? (c.slow ? this.cfg.foodRepeatMs : this.cfg.repeatMs));
       let say = false;
       if (!s) say = true;
       // A different instruction under the same cue ("turn left" became "turn right" as the flood swung across) is
       // said at once: the old words are now wrong (review 9).
-      else if (c.id !== s.saidId) say = true;
-      else if (c.where !== s.saidWhere && now - s.saidAt >= change) say = true;
+      else if (c.id !== s.saidId) say = !c.minGapMs || (c.group !== undefined && c.group === s.saidGroup) || now - s.saidAt >= c.minGapMs;
+      else if (!c.once && c.where !== s.saidWhere && now - s.saidAt >= change) say = true;
       else if (now - s.saidAt >= repeat) say = true;
-      const next: CueState = { where: c.where, id: c.id, saidId: s?.saidId ?? c.id, saidAt: s?.saidAt ?? -Infinity, saidWhere: s?.saidWhere ?? null, seenAt: now };
+      const next: CueState = { where: c.where, id: c.id, saidId: s?.saidId ?? c.id, saidGroup: s?.saidGroup, saidAt: s?.saidAt ?? -Infinity, saidWhere: s?.saidWhere ?? null, seenAt: now };
       if (say) {
         next.saidAt = now;
         next.saidWhere = c.where;
         next.saidId = c.id;
-        out.push({ key: c.key, id: c.id, what: c.what, where: c.where, rank: c.rank, cutAfterMs: c.cutAfterMs, leadInMs: c.leadInMs });
+        next.saidGroup = c.group;
+        out.push({ key: c.key, id: c.id, what: c.what, where: c.where, rank: c.rank, cutAfterMs: c.cutAfterMs, leadInMs: c.leadInMs, ...(c.now ? { now: true } : {}), ...(c.skipIfSaying ? { skipIfSaying: c.skipIfSaying } : {}) });
       }
       this.state.set(c.key, next);
     }

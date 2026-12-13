@@ -37,6 +37,17 @@ export const RIVER_WAY = {
   bankAfter: 0.8,
   /** The lake: a Dolly Varden this close (u) to a fry in the weeds keeps "in the weeds: hidden" up. */
   charNear: 10,
+  /**
+   * Facing back up the river (the heading's cosine below `turnCos`), the way-on mark is not put straight downstream,
+   * behind the fish, but `turnAngle` rad off its heading on the side of the shorter turn, `turnAhead` u out (less where
+   * the water ends sooner), so it shows at one edge and says one way to turn until the fish faces down the river again
+   * (above `turnBackCos`); the side is chosen as it turns away and held (AI first-timer round 5: leaving the estuary the
+   * "to the open sea" arrow, behind the fish, read "behind · turn right" and "turn left" by turns, eight times in 5 s).
+   */
+  turnCos: -0.1,
+  turnBackCos: 0.3,
+  turnAngle: 1.75,
+  turnAhead: 8,
 } as const;
 
 /** The smolt run's way: the downstream mark (or null) and whether the fish is pushing into a bank. */
@@ -57,6 +68,8 @@ export class SmoltWayWatch {
   private bankFor = 0;
   private bankSide: 1 | -1 = 1;
   private lastTime = 0;
+  /** Facing back up the river: the side the way-on mark is put to (held while it stays turned round), or 0. */
+  private turnSide: -1 | 0 | 1 = 0;
 
   /** Call once a frame while the stage is played (`dt` 0 while paused). */
   step(w: World, dt: number): SmoltWay {
@@ -72,6 +85,7 @@ export class SmoltWayWatch {
       this.shown = false;
       this.clearFor = 0;
       this.bankFor = 0;
+      this.turnSide = 0;
     }
     this.lastTime = w.stageTime;
     const b = w.body;
@@ -109,8 +123,13 @@ export class SmoltWayWatch {
     // estuary, too, once the salt ring has filled: the way out to the open sea (it had waited for the fish to wander
     // back into fresh water).
     const v = smoltView(w);
-    const seaward = estuary && !!v && v.ready >= v.readyDone;
-    return { downstream: this.shown || bank || seaward ? downstreamMark(w, seaward || estuary) : null, bank, bankSide: this.bankSide };
+    // Not while gulls are over the fish: their mark says dive (AI Wild playtest 5: "to the open sea" beside two gull marks).
+    const seaward = estuary && !!v && v.ready >= v.readyDone && !w.live('birdShadow').length;
+    // Turned back up the river: the shorter turn round (sin of the heading > 0 is facing to the right of downstream, so
+    // the left key brings it back), held until it faces down the river again.
+    if (cos > RIVER_WAY.turnBackCos) this.turnSide = 0;
+    else if (cos < RIVER_WAY.turnCos && this.turnSide === 0) this.turnSide = Math.sin(b.yaw) > 0 ? -1 : 1;
+    return { downstream: this.shown || bank || seaward ? downstreamMark(w, seaward || estuary, this.turnSide) : null, bank, bankSide: this.bankSide };
   }
 }
 
@@ -156,15 +175,34 @@ function waterDepth(w: World, x: number, z: number): number {
 /** The bank chip's caption: which way to turn. */
 export const bankChipId = (side: 1 | -1, stuck: boolean): string => (stuck ? (side > 0 ? 'return.cue.stuckRight' : 'return.cue.stuckLeft') : side > 0 ? 'smolt.cue.bankRight' : 'smolt.cue.bankLeft');
 
-/** The "downstream" mark: down the channel the fish is in, at its depth. */
-export function downstreamMark(w: World, sea = false): ActiveThreat {
+/**
+ * The "downstream" mark: down the channel the fish is in, at its depth. `turn` (SmoltWayWatch): the fish faces back up
+ * the river, so the mark is put off its heading on that side (-1 left, +1 right), where the turn round begins.
+ */
+export function downstreamMark(w: World, sea = false, turn: -1 | 0 | 1 = 0): ActiveThreat {
   const fish = w.body.pos;
+  const label = sea ? RIVER_WAY_LABELS.sea : RIVER_WAY_LABELS.downstream;
+  if (turn !== 0) {
+    const a = w.body.yaw + turn * RIVER_WAY.turnAngle;
+    let d: number = RIVER_WAY.turnAhead;
+    // Not over the bank: only as far out as the water goes that way (at least a few lengths).
+    for (let k = 1; k <= RIVER_WAY.turnAhead; k++) {
+      if (waterDepth(w, fish.x + Math.cos(a) * k, fish.z + Math.sin(a) * k) < 0.6) {
+        d = Math.max(3, k - 1);
+        break;
+      }
+    }
+    const x = fish.x + Math.cos(a) * d;
+    const z = fish.z + Math.sin(a) * d;
+    const at = { x, y: Math.max(w.arena.floor(x, z) + 0.6, Math.min(w.arena.surfaceY - 0.4, fish.y)), z };
+    return { id: -12, kind: 'downstream', marker: at, at, label, hot: false, opening: true };
+  }
   const x = Math.min(w.arena.max.x - 1, fish.x + RIVER_WAY.ahead);
   const c = smoltView(w)?.channel;
   const side = !!c && c.at === 'side' && x > c.x0 && x < c.x1;
   const z = side ? c!.sideZ(x) : 0;
   const at = { x, y: Math.max(w.arena.floor(x, z) + 0.6, Math.min(w.arena.surfaceY - 0.4, fish.y)), z };
-  return { id: -12, kind: 'downstream', marker: at, at, label: sea ? RIVER_WAY_LABELS.sea : RIVER_WAY_LABELS.downstream, hot: false, opening: true };
+  return { id: -12, kind: 'downstream', marker: at, at, label, hot: false, opening: true };
 }
 
 /** The way-on mark's words: down the river, or out of the estuary. */

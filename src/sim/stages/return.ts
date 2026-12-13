@@ -30,7 +30,7 @@ import { stepReturnScent, type ScentLayout } from './returnScent';
 import { bearAim, bearStrike, spawnMigrants, stepMigrants } from './migrants';
 import { resetHeatToll, seedResumeToll } from './heatToll';
 import { say } from './returnSay';
-import { INLET_TROUGH, initLake, lakeCurrent, lakeFloor, spawnLakeBears, stepLake, type LakeLayout, type LakeState } from './returnLake';
+import { INLET_TROUGH, initLake, lakeCurrent, lakeEscapeView, lakeFloor, lakeGoView, spawnLakeBears, stepLake, type LakeLayout, type LakeState } from './returnLake';
 
 const COAST = 90;
 const HALF = 40;
@@ -773,7 +773,9 @@ export function bearEscapeView(w: World): BearEscape | null {
   const p = w.p;
   const fish = w.body.pos;
   const L = p.get('return.length');
-  if (fish.x < COAST || fish.x > L) return null;
+  // In the lake, its bears' own (AI first-timer round 5: no out-of-reach mark at the lake's stream mouths).
+  if (fish.x > L) return lakeEscapeView(w);
+  if (fish.x < COAST) return null;
   const { reach, radius } = bearReachOf(w);
   const margin = p.get('return.escapeMargin');
   // In reach now, or soon: a fish swimming on toward where the swipe will land (the bear aims where it is going).
@@ -795,6 +797,9 @@ export interface BearGo {
 export function bearGoView(w: World): BearGo | null {
   if (w.stageId !== 'return' || w.challenge || !w.stage || w.status !== 'playing') return null;
   const s = st(w);
+  // At the lake's home site, its bear's go time (AI first-timer round 5; returnLake.ts lakeGoWindow).
+  const lake = lakeGoView(w);
+  if (lake) return lake;
   const g = s.bearGo;
   if (!g || w.stageTime >= g.until) return null;
   const bear = w.entities.find((e) => e.id === g.id && e.alive && e.kind === 'bear');
@@ -805,6 +810,9 @@ export function bearGoView(w: World): BearGo | null {
   const past = bear.pos.x + w.p.get('return.bearGoPast') + 1;
   const x = bear.pos.x > FORK && fish.x < FORK + 1 ? Math.min(past, FORK + 4) : past;
   const z = x > FORK ? s.homeMouth + s.homeSide * RIVER_HALF * 0.5 : s.homeMouth;
+  // Level with the bear or past it, with the mark now behind it, the fish is on its way: no mark pointing back (AI Wild
+  // playtest 5: "go now · past the bear" stayed up 20 screen reads after the bear was passed, saying to turn round).
+  if (fish.x >= bear.pos.x - 1 && (x - fish.x) * Math.cos(w.body.yaw) + (z - fish.z) * Math.sin(w.body.yaw) < 0) return null;
   const y = Math.max(w.arena.floor(x, z) + 0.6, Math.min(w.arena.surfaceY - 0.5, fish.y));
   return { at: v3(x, y, z), left: Math.max(0, Math.min(1, (g.until - w.stageTime) / g.total)) };
 }
@@ -906,6 +914,9 @@ export function forkWay(w: World, known = false): ForkWay | null {
   const off = (fish.z - s.homeMouth) * s.homeSide;
   // Up the wrong branch the back-out mark shows all the way to its dead end (review 14: `return.wrongBranch` says
   // "back out (marked)" from 6 u up to the dead end 30 u up, but the mark stopped at `return.forkMarkPast`, 10 u).
+  // Not in the lake (AI first-timer round 5: past the river's end, a fish on the wrong branch's side of the home
+  // river's line was shown "back out" toward the fork from out in the lake, and swam into the lake's coves after it).
+  if (fish.x > p.get('return.length')) return null;
   const upWrong = fish.x > FORK - DIVIDE_BELOW / 2 && off < 0;
   if (fish.x < FORK - p.get('return.forkSayFrom') || (fish.x > FORK + p.get('return.forkMarkPast') && !upWrong) || Math.abs(fish.z - s.homeMouth) > RIVER_HALF) return null;
   if (!known && worldClarity(w) < p.get('imprint.confusedBelow')) return null;

@@ -92,6 +92,7 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'spawn.bearTookGuard',
   'spawn.needGravel',
   'spawn.needGravel.high',
+  'spawn.needGravel.rim',
   'spawn.overRedd',
   'spawn.overRedd.still',
   'spawn.tooFast',
@@ -192,6 +193,7 @@ export const GUIDE_CAPTIONS: readonly string[] = [
   'dry.easing',
   'dry.easingAgain',
   'dry.seep',
+  'return.mouthsLost',
 ];
 
 /** A female's lines from before the spawning act. */
@@ -208,6 +210,8 @@ export const SUPERSEDES: Readonly<Record<string, readonly string[]>> = {
   'dry.freed': ['dry.stranded', 'dry.strandedAgain'],
   // Out at the coast now: "heading back down" is past (AI Wild playtest 4).
   'return.leftHome': ['return.leavingHome'],
+  // Lost among the river mouths (AI Wild playtest 5): the way is marked now, not back toward the shimmer.
+  'return.mouthsLost': ['return.lostTrack'],
   'dry.stranded': ['dry.freed'],
   'dry.strandedAgain': ['dry.freed'],
   'dry.easing': ['dry.closed'],
@@ -260,10 +264,16 @@ Object.assign(SUPERSEDES as Record<string, readonly string[]>, {
 // ("until it swipes" had no end on screen, and the bear lines stayed up 10-20 s after its mark had gone); over the
 // falls ends the misses' and the lip bear's lines at once ("Too slow" stayed up through a leap that cleared).
 const LEAP_MISSES = ['return.leapMiss.slow', 'return.leapMiss.deep', 'return.leapMiss.close', 'return.leapMiss.spot', 'return.leapMiss.nearly'];
+/** The practice ledge's own lines: untrue once the falls' are said. */
+export const PRACTICE_LINES = ['return.practice', 'return.practiceMiss'];
 const NO_LEAPS = ['return.noLeap.deep', 'return.noLeap.slow', 'return.noLeap.heading', 'return.noLeap.tired', 'return.noLeap.burst'];
 Object.assign(SUPERSEDES as Record<string, readonly string[]>, {
-  'return.bearGo': ['return.bear', 'return.bearAgain', 'return.bearLowFat'],
-  'return.firstLeap': [...LEAP_MISSES, ...NO_LEAPS, 'return.lipBear', 'return.lipBearSwiped', 'return.sideChannel', 'return.falls'],
+  // The lake's home bear too (AI first-timer round 5: lakeGoWindow).
+  'return.bearGo': ['return.bear', 'return.bearAgain', 'return.bearLowFat', 'return.lake.bear'],
+  'return.firstLeap': [...LEAP_MISSES, ...NO_LEAPS, 'return.lipBear', 'return.lipBearSwiped', 'return.sideChannel', 'return.falls', ...PRACTICE_LINES],
+  // AI Wild playtest 5: "A low ledge by the bank… Try a hop" stayed on screen through the whole falls and the leap.
+  'return.falls': PRACTICE_LINES,
+  ...Object.fromEntries(LEAP_MISSES.map((id) => [id, PRACTICE_LINES])),
 });
 
 /**

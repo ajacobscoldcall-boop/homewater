@@ -40,6 +40,12 @@ export const FALLS_WAY = {
    */
   keepCos: 0.5,
   keepBack: -0.5,
+  /**
+   * A mark, once shown, keeps its words and place at least this long (s of game time) before another takes its place
+   * (AI first-timer round 5: "run from here", "leap here" and "falls · leap" changed from one screen read to the next, too
+   * fast to follow). A bear's warning, a leap or getting over still take it away at once.
+   */
+  hold: 1.6,
 } as const;
 
 /**
@@ -94,15 +100,44 @@ export function fallsMark(w: World, project: Project, covered: (x: number, y: nu
 export class FallsWay {
   private fish = '';
   private onRun = false;
+  /** The mark on screen: its words, where it points and since when (game time), held FALLS_WAY.hold s (round 5). */
+  private held: { label: string; at: FallsPoint['at']; since: number } | null = null;
 
   point(w: World): FallsPoint | null {
-    if (w.fish.id !== this.fish) ((this.fish = w.fish.id), (this.onRun = false));
+    if (w.fish.id !== this.fish) ((this.fish = w.fish.id), (this.onRun = false), (this.held = null));
     const u = fallsWayPoint(w, this.onRun);
     this.onRun = u?.label === FALLS_LABELS.leap;
     return u;
   }
 
   mark(w: World, project: Project, covered?: (x: number, y: number) => boolean): ThreatMarker | null {
-    return fallsMark(w, project, covered, this.point(w));
+    const u = this.point(w);
+    const m = fallsMark(w, project, covered, u);
+    if (!m || !u) {
+      this.held = null;
+      return null;
+    }
+    const h = this.held;
+    // Except when the fish has done what the held mark said and it now lies behind it (review 15: reaching the foot's
+    // "run from here" and setting off at once, the held ring stayed there behind the fish, as an edge arrow saying to
+    // turn round, until 1.6 s had passed; the next step, "leap here", shows at once).
+    const done = !!h && h.label === FALLS_LABELS.run && u.label === FALLS_LABELS.leap && (h.at.x - w.body.pos.x) * Math.cos(w.body.yaw) + (h.at.z - w.body.pos.z) * Math.sin(w.body.yaw) < 0;
+    if (h && h.label !== m.label && !done && w.time - h.since < FALLS_WAY.hold) {
+      // Another mark would take its place too soon to read: the one on screen stays where it was, with its words.
+      return { ...placeOnScreen(project(h.at.x, h.at.y, h.at.z)), label: h.label, hot: false, opening: true, dy: h.at.y - w.body.pos.y };
+    }
+    if (!h || h.label !== m.label) this.held = { label: m.label, at: u.at, since: w.time };
+    else h.at = u.at;
+    return m;
+  }
+
+  /** The mark shown last: its words and the point it marks (spoken directions, review 15), or null. */
+  shown(): { label: string; at: FallsPoint['at'] } | null {
+    return this.held ? { label: this.held.label, at: this.held.at } : null;
+  }
+
+  /** The words of the mark shown last (for the Field guide's step and tests), or null. */
+  label(): string | null {
+    return this.held?.label ?? null;
   }
 }

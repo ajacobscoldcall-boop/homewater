@@ -118,7 +118,10 @@ describe('the nets: a steady gap ring (NetGapPointer)', () => {
     p.step(lines(25, 2, aheadAt(3, 15, true)), 1 / 60);
     // Turning toward the middle between two gaps: it stays.
     for (const z of [6, 9, 11, 7]) expect(p.step(lines(25, 2, aheadAt(z, 15, false)), 1 / 60).gap!.z).toBe(4);
-    // Heading well toward the next gap: now it moves.
+    // Heading well toward the next gap: it moves once the way has pointed there for NET_GAP.switchHold (AI Wild
+    // playtest 5: not on a quick tap).
+    expect(p.step(lines(25, 2, aheadAt(17, 15, false)), 1 / 60).gap!.z).toBe(4);
+    for (let t = 0; t < NET_GAP.switchHold; t += 1 / 60) p.step(lines(25, 2, aheadAt(17, 15, false)), 1 / 60);
     expect(p.step(lines(25, 2, aheadAt(17, 15, false)), 1 / 60).gap!.z).toBe(18);
   });
 

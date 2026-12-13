@@ -218,16 +218,18 @@ export class Messages {
       const where = d.where ? (narrationText(whereId(d.where)) ?? '') : '';
       const text = narrationText(d.id, { what: d.what ?? '', where });
       if (!text) continue;
-      speech.say(`dir.${d.key}`, text, 'guide', { rank: d.rank, cutAfterMs: d.cutAfterMs, leadInMs: d.leadInMs, stillShown: () => this.directionVoice.holds(d.key, d.where, this.clock, d.id) });
+      speech.say(`dir.${d.key}`, text, 'guide', { rank: d.rank, cutAfterMs: d.cutAfterMs, leadInMs: d.leadInMs, now: d.now, skipIfSaying: d.skipIfSaying, stillShown: () => this.directionVoice.holds(d.key, d.where, this.clock, d.id) });
     }
   }
 
   /** A Field guide step appeared: read it aloud (urgent ones cut in), unless a caption just said what it says. */
   private stepShown(key: string, p: GuidePrompt): void {
-    if (!speech.on || !this.guideVoice.step(key, p.covers, this.clock)) return;
+    // Not sayable when it shows (its moment passed, e.g. the estuary's ring already full): not taken as read either, so
+    // the captions it covers are still read on their own (review 15: guideVoice took them as carried by it).
+    if (!speech.on || !this.guide.sayable(key) || !this.guideVoice.step(key, p.covers, this.clock)) return;
     const waitFor = p.covers.flatMap((id) => LEADS[id] ?? []);
     // Rank 0.9: ahead of a guide-tier caption waiting beside it (which would otherwise take its place in the wait).
-    speech.say(`guide.${key}`, p.said, p.urgent ? 'warning' : 'guide', { rank: p.urgent ? 0 : SPEECH.guide.stepRank, stillShown: () => this.guide.showing(key), waitFor });
+    speech.say(`guide.${key}`, p.said, p.urgent ? 'warning' : 'guide', { rank: p.urgent ? 0 : SPEECH.guide.stepRank, stillShown: () => this.guide.sayable(key), waitFor });
   }
 
   /** A caption the guide covers, read aloud on its own (it is not shown: the step on screen says it). */
@@ -322,7 +324,10 @@ export class Messages {
     const shownId = screenId(c.id);
     narrate(shownId, c.vars);
     // A warning that waited for a line it must not cut (LEADS) is still read once that line ends.
-    const shownUntil = () => this.queue.current === c || (c.tier === 'warning' && this.clock - c.shownAt < SPEECH.warningHoldMs);
+    // Any other line that had to wait for the one speaking is still read a while after it left the screen
+    // (keyboard-and-voice playtest 5: "This fry grew slowly this year…" showed while spring's step was read, and went
+    // unheard). Lines wait one of each rank, so this can't pile up.
+    const shownUntil = () => this.queue.current === c || this.clock - c.shownAt < (c.tier === 'warning' ? SPEECH.warningHoldMs : SPEECH.heldGraceMs);
     if (speech.caption(shownId, c.vars, c.tier, shownUntil, { waitFor: LEADS[c.id] })) this.guideVoice.voicedCaption(c.id, this.clock);
     const full = caption(c.id, c.vars) ?? c.text;
     this.addLog(c.id, full, 'shown');

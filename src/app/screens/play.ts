@@ -14,7 +14,7 @@ import type { World } from '../../sim/world';
 import { hudHint } from '../../ui/controls';
 import { h } from '../../ui/dom';
 import { HudView, type ThreatMarker } from '../../ui/hudView';
-import { caption, OBJECTIVES, sexSymbol, STAGE_TITLES } from '../../ui/text';
+import { caption, narrationText, OBJECTIVES, sexSymbol, STAGE_TITLES } from '../../ui/text';
 import { dryView } from '../../sim/challenges/dryRun';
 import { FISH_FRAME, VITALS } from '../../ui/hudConfig';
 import { heatTollBar, waterBars } from '../../ui/waterHud';
@@ -24,18 +24,18 @@ import { activeThreats, threatFocus, type ActiveThreat } from '../../render/thre
 import { whereOnScreen, type DirCue } from '../directionVoice';
 import { SPEECH } from '../../ui/speechConfig';
 import { access } from '../../ui/accessibility';
-import { behindLabels, clearOfGuide, edgeShadow, MarkWords, placeOnScreen, returnMarkers, spreadEdgeMarkers, trackForMarks, threatMarkers, trackEdgeCue, Vitals } from '../../ui/vitals';
+import { behindLabels, clearOfGuide, edgeShadow, FLOW_FACING, MarkWords, placeOnScreen, returnMarkers, spreadEdgeMarkers, trackForMarks, threatMarkers, trackEdgeCue, Vitals } from '../../ui/vitals';
 import { foodMarks } from '../../render/foodMarks';
 import { fryView } from '../../sim/stages/fry';
-import { fishWay, netAhead, trackView } from '../../sim/stages/return';
+import { bearEscapeView, bearGoView, fishWay, netAhead, trackView } from '../../sim/stages/return';
 import { layoutMarkers, layoutOffTouch, NetGapPointer, placedMemory, touchKeepOut, type Box, type EdgeBox, type NetLines } from '../../ui/markerLayout';
 import { touchActive } from '../../input/touchMode';
 import { hideMark } from '../../ui/sculpinWay';
-import { FallsWay } from '../../ui/fallsWay';
+import { FALLS_LABELS, FallsWay } from '../../ui/fallsWay';
 import { lakeFatChip } from '../../ui/lakeFat';
-import { BranchMemory, escapeMark, goMark, homeEdgeCue, homeMark, homeWay, ledgeMark, siltMark, upstreamEdgeCue, wayOnEdgeCue } from '../../ui/wayCues';
-import { bankChipId, fryCoverChip, smoltBirdChip, SmoltWayWatch } from '../../ui/riverWay';
-import { homeMouthEdgeCue, homeMouthMark, homeMouthPoint } from '../../ui/coastWay';
+import { BranchMemory, escapeMark, goMark, HOME_LABELS, homeEdgeCue, homeMark, homeWay, ledgeMark, siltMark, STUCK_LABELS, upstreamEdgeCue, wayOnEdgeCue } from '../../ui/wayCues';
+import { bankChipId, fryCoverChip, RIVER_WAY_LABELS, smoltBirdChip, SmoltWayWatch } from '../../ui/riverWay';
+import { COAST_LABELS, CoastWay, coastWayEdgeCue, coastWayMark } from '../../ui/coastWay';
 import { eggWayMark } from '../../ui/eggWay';
 import { fishFrameShift, framesFish } from '../../ui/fishFrame';
 
@@ -83,6 +83,8 @@ export class PlayHud {
   private readonly fallsWay = new FallsWay();
   /** The smolt run's way: downstream, and the bank (riverWay.ts; AI first-timer, round three). */
   private readonly smoltWay = new SmoltWayWatch();
+  /** The coast's way mark: the home river's mouth once left, or once lost among the mouths (coastWay.ts). */
+  private readonly coastWay = new CoastWay();
 
   /** Feel pass: a near miss or a fresh mark (the renderer's wound tracker) gets a sound and a short edge flash; the camera shakes (cameraRig.ts). */
   feelHits(app: App, w: World): void {
@@ -267,7 +269,12 @@ export class PlayHud {
     const knownBranch = playing && this.branches.note(w);
     // The sculpin's stone (sculpinWay.ts) and the plunge pool's one mark (fallsWay.ts: "run from here" / "leap here", or
     // "falls · leap" while the launch spot is off screen, behind or under the controls): AI Wild and phone playtests 4.
-    const way = doc || !playing ? [] : [homeMark(w, project, knownBranch), escapeMark(w, project), goMark(w, project), app.messages.guide.pointing() === 'ledge' ? ledgeMark(w, project) : null, siltMark(w, project), hideMark(w, project), this.fallsWay.mark(w, project, (x, y) => this.covered(x, y)), this.branches.mark(w, project), this.vitals.stuck.mark(w, project, knownBranch)].filter((m): m is NonNullable<typeof m> => !!m);
+    // While a bear's go time is open its mark is the way (at the lake's home stream it is the way home too: AI first-timer
+    // round 5, a HOME ring and a "go now" ring on the same mouth pushed each other's words about).
+    const go = doc || !playing ? null : goMark(w, project);
+    // (Worked out once a frame: the spoken directions below say it too.)
+    const escape = doc || !playing ? null : bearEscapeView(w);
+    const way = doc || !playing ? [] : [go ? null : homeMark(w, project, knownBranch), escapeMark(w, project, escape), go, app.messages.guide.pointing() === 'ledge' ? ledgeMark(w, project) : null, siltMark(w, project), hideMark(w, project), this.fallsWay.mark(w, project, (x, y) => this.covered(x, y)), this.branches.mark(w, project), this.vitals.stuck.mark(w, project, knownBranch)].filter((m): m is NonNullable<typeof m> => !!m);
     // The pocket's way out (eggWay.ts): AI phone playtest 4.
     if (!doc && playing) {
       const egg = eggWayMark(w, project);
@@ -275,21 +282,26 @@ export class PlayHud {
     }
     // The smolt run's downstream mark, and the coast's home-river mark once the fish has left it (AI first-timer, round three).
     const sway = this.smoltWay.step(w, playing ? frameDt : 0);
+    // The coast: the home river's mouth once left, or once lost among the mouths (AI Wild playtest 5), said once.
+    const coastMark = playing ? this.coastWay.step(w, frameDt) : null;
+    if (coastMark?.fresh && coastMark.lost) app.messages.caption('return.mouthsLost');
     if (!doc && playing) {
       if (sway.downstream) way.push(...threatMarkers([sway.downstream], project, w.body.pos));
-      const mouth = homeMouthMark(w, project);
+      const mouth = coastWayMark(coastMark, project);
       if (mouth) way.push(mouth);
     }
     const markers = [...threatMarkers(threats, project, w.body.pos), ...marks.map((m) => ({ ...placeOnScreen(project(m.x, m.y, m.z)), label: m.label, hot: false, kind: m.kind, dy: m.y - w.body.pos.y })), ...coast, ...way];
     // Edge arrows say which way to turn (and a place to go well above or below says rise or dive): AI Wild playtest 2b.
     hud.threats('threats', doc || !markers.length ? [] : this.layout(spreadEdgeMarkers(this.markWords.apply(behindLabels(markers)))));
+    // The way on, as the marks say to turn toward it: a bank chip that names a turn takes the same one (kv playtest 5).
+    const markTurn = doc || !markers.length ? null : this.markWords.turnFor(WAY_ON_LABELS);
     hud.edgeShadow('edge-shadow', doc ? edgeShadow(threats, w.body.pos, project) : null);
     this.frameFish(app, w, playing);
     // The home river's mouth too, once left (review 12: its line says it is marked).
     // And the smolt run's way on (review 13: "the way marked" in the estuary had nothing to show in Documentary view).
-    hud.edgeShadow('edge-pull', doc ? (trackEdgeCue(track, project) ?? (playing ? (homeEdgeCue(w, project, knownBranch) ?? homeMouthEdgeCue(w, project) ?? wayOnEdgeCue(sway.downstream?.marker ?? null, project) ?? upstreamEdgeCue(this.vitals.stuck, w, project, knownBranch)) : null)) : null);
-    const wayChip = smoltBirdChip(w) ?? fryCoverChip(w) ?? (sway.bank ? { id: bankChipId(sway.bankSide, false), calm: false } : null) ?? lakeFatChip(w) ?? fedChip;
-    this.vitals.update(hud, w, frameDt, playing, { documentary: doc, knownBranch, guideSays: (id) => app.messages.guide.says(id), project, wayChip });
+    hud.edgeShadow('edge-pull', doc ? (trackEdgeCue(track, project) ?? (playing ? (homeEdgeCue(w, project, knownBranch) ?? coastWayEdgeCue(coastMark, project) ?? wayOnEdgeCue(sway.downstream?.marker ?? null, project) ?? upstreamEdgeCue(this.vitals.stuck, w, project, knownBranch)) : null)) : null);
+    const wayChip = smoltBirdChip(w) ?? fryCoverChip(w) ?? (sway.bank ? { id: bankChipId(markTurn ?? sway.bankSide, false), calm: false } : null) ?? lakeFatChip(w) ?? fedChip;
+    this.vitals.update(hud, w, frameDt, playing, { documentary: doc, knownBranch, guideSays: (id) => app.messages.guide.says(id), project, wayChip, wayTurn: markTurn, coastWay: coastMark?.at ?? null });
     // Heading back out of the home river's mouth (AI Wild playtest 4: a fish lost below the falls swam down the whole
     // river and out into the nets with nothing said; wayCues.ts StuckWatch).
     if (playing && this.vitals.stuck.leaving) app.messages.caption('return.leavingHome');
@@ -302,8 +314,33 @@ export class PlayHud {
       return { x: q.x - s.x, y: q.y - s.y, behind: q.behind };
     };
     // Up the wrong branch the home mark is the way back out: said as such, not as the smell of home (review 14).
-    const said = homeWay(w, knownBranch) ?? ((at) => (at ? { at, back: false } : null))(homeMouthPoint(w));
-    if (playing && !doc) app.messages.directions(directionCues(w, threats, marks, track, this.vitals.flowTurnId, fromFish, said ? { showPull: true, pull: said.at, back: said.back } : null, sway.downstream?.marker ?? null));
+    const said = homeWay(w, knownBranch) ?? (coastMark ? { at: coastMark.at, back: coastMark.back, what: SPOKEN_MARKS.homeRiver } : null);
+    // The egg's marks, said where they are (keyboard-and-voice playtest 5: "the aqua stream … (marked)", "crawl to the
+    // marked stone" and "crawl out to where they move" had no spoken direction). Each mark projects its one point once.
+    const ways: SpokenWay[] = [];
+    if (playing && !doc) {
+      const spoken = (key: string, what: string, mark: (w: World, project: (x: number, y: number, z: number) => { x: number; y: number; behind: boolean }) => unknown) => {
+        let at: { x: number; y: number; z: number } | null = null;
+        const shown = mark(w, (x, y, z) => ((at = { x, y, z }), fromFish(x, y, z)));
+        if (shown && at) ways.push({ key, what, at, escape: true });
+      };
+      spoken('silt', 'Moving water', siltMark);
+      spoken('stone', 'The hiding stone', hideMark);
+      spoken('pocket', 'Moving water', eggWayMark);
+      // A bear's out-of-reach and go marks, and the plunge pool's mark (review 15: the bear lines read aloud lost their
+      // "(marked)" and nothing said where the marks were, the lake's new bear line among them; and the Field guide's
+      // falls step, read aloud, named rings no listener can see).
+      const esc = escape;
+      if (esc) ways.push({ key: esc.drift ? 'escape:drift' : 'escape', what: esc.drift ? SPOKEN_MARKS.drift : SPOKEN_MARKS.escape, at: esc.at, escape: true });
+      const go = bearGoView(w);
+      if (go) ways.push({ key: 'go', what: SPOKEN_MARKS.go, at: go.at, escape: true });
+      const falls = this.fallsWay.shown();
+      if (falls) ways.push({ key: `falls:${falls.label}`, what: SPOKEN_MARKS.falls[falls.label] ?? capitalise(falls.label), at: falls.at });
+    }
+    // While a bear's out-of-reach or go mark is said, not the smell of home too (in the lake it lies past the bear).
+    const bearWay = ways.some((m) => m.key.startsWith('escape') || m.key === 'go');
+    const downstream = sway.downstream ? { ...sway.downstream.marker, what: sway.downstream.label === RIVER_WAY_LABELS.sea ? 'The open sea' : 'Downstream' } : null;
+    if (playing && !doc) app.messages.directions(directionCues(w, threats, marks, track, this.vitals.flowTurnId, fromFish, said && !bearWay ? { showPull: true, pull: said.at, back: said.back, ...('what' in said ? { what: said.what } : {}) } : null, downstream, ways));
 
     // The ocean map: shown through each time skip at sea, and for the first moments of the season after it.
     if (!sea || sea.phase === 'skip') this.seaSeasonAt = sea ? Infinity : -Infinity;
@@ -337,6 +374,11 @@ export class PlayHud {
   }
 }
 
+/** The marks that show the way on (the smolt run's downstream and open sea, the home river's upstream, the fork's home). */
+// The plunge pool's marks too (review 15: there the stuck chip turned by its own reckoning, which swapped sides as the
+// mark behind the fish wobbled about straight back, while the mark's arrow kept its side).
+export const WAY_ON_LABELS: readonly string[] = [RIVER_WAY_LABELS.downstream, RIVER_WAY_LABELS.sea, STUCK_LABELS.upstream, HOME_LABELS.home, HOME_LABELS.back, COAST_LABELS.home, COAST_LABELS.back, FALLS_LABELS.run, FALLS_LABELS.leap, FALLS_LABELS.unseen];
+
 /** Seconds the sea's "eaten this season" chip stays after a bite. */
 export const FED_CHIP_SECONDS = 3.5;
 
@@ -355,6 +397,7 @@ export function netLines(w: World): NetLines {
     ahead: netAhead(w),
     range: w.p.get('return.netWarnDistance'),
     way: fishWay(w),
+    yaw: w.body.yaw,
   };
 }
 
@@ -395,6 +438,49 @@ function boxById(id: string): { left: number; top: number; right: number; bottom
 /** A weed this close counts as being in the weeds already (no direction said). */
 const IN_WEEDS = 2.5;
 
+/** A marked place to go, said where it is (rank 0.6 if it is the way out of danger, else 1.5). */
+export interface SpokenWay {
+  key: string;
+  what: string;
+  at: { x: number; y: number; z: number };
+  escape?: boolean;
+}
+
+/**
+ * The green marks the screen shows as places to go, by kind, as read aloud (keyboard-and-voice playtest 5: "out past
+ * the weeds to the deep water mark", "follow the drifting specks to the outlet" pointed at marks nobody said). `true`
+ * marks the way out of a danger, said before other directions.
+ */
+export const SPOKEN_OPENINGS: Readonly<Record<string, { what: string; escape: boolean }>> = {
+  deep: { what: 'Deep water', escape: true },
+  outlet: { what: 'The outlet', escape: false },
+  stay: { what: 'The weeds to stay in', escape: false },
+  redd: { what: 'Your redd', escape: false },
+  mate: { what: 'Your female', escape: false },
+};
+
+/** What the bear's and the plunge pool's marks are called read aloud (review 15). */
+export const SPOKEN_MARKS: { escape: string; drift: string; go: string; homeRiver: string; falls: Readonly<Record<string, string>> } = {
+  homeRiver: 'The home river',
+  escape: 'Out of reach',
+  drift: 'Let go of every key and drift back, out of reach',
+  go: 'Go now, past the bear',
+  falls: { [FALLS_LABELS.run]: 'The place to run from', [FALLS_LABELS.leap]: 'The place to leap', [FALLS_LABELS.unseen]: 'The falls, to leap' },
+};
+
+/**
+ * Hunters whose line says to burst at the moment the ring on their mark runs out or they lunge (smolt.seal,
+ * smolt.char, ocean.seal), by stage: that moment is said too, "Seal: burst now!" (keyboard-and-voice playtest 5: the
+ * seal's lunge was on screen only; its side was said 1 s late and cut by the strike).
+ */
+export const BURST_NOW: Readonly<Partial<Record<string, readonly string[]>>> = { smolt: ['seal', 'trout'], ocean: ['seal'] };
+
+/** The moment to burst against this hunter: its warning ring nearly run out, or the attack itself under way. */
+export function burstMoment(w: World, t: ActiveThreat, share: number = SPEECH.direction.nowShare): boolean {
+  if (!BURST_NOW[w.stageId]?.includes(t.kind) || t.opening || t.tell) return false;
+  return t.hot || (t.left !== undefined && t.left <= share);
+}
+
 /**
  * The directions to say this frame (keyboard-and-voice playtest, ranked 2), from the same projection the markers use:
  * which way to turn in the gravel, where the most pressing hunter is, which way the weeds are while a Dolly Varden
@@ -407,19 +493,38 @@ export function directionCues(
   track: { lost: boolean; pull: { x: number; y: number; z: number } } | null,
   flowTurnId: string,
   project: (x: number, y: number, z: number) => { x: number; y: number; behind: boolean },
-  home: { showPull: boolean; pull: { x: number; y: number; z: number }; back?: boolean } | null = null,
-  downstream: { x: number; y: number; z: number } | null = null,
+  home: { showPull: boolean; pull: { x: number; y: number; z: number }; back?: boolean; what?: string } | null = null,
+  downstream: { x: number; y: number; z: number; what?: string } | null = null,
+  ways: readonly SpokenWay[] = [],
 ): DirCue[] {
   const out: DirCue[] = [];
   const fish = w.body.pos;
-  if (flowTurnId) out.push({ key: 'flow', id: flowTurnId, where: null, rank: 1.2, cutAfterMs: SPEECH.direction.turnCutAfterMs, leadInMs: SPEECH.direction.leadInMs });
+  // The turn cue is said again every few seconds while the alevin still faces away; "Facing upstream" once, when it
+  // has turned (keyboard-and-voice playtest 5: nothing said when to stop turning).
+  if (flowTurnId) {
+    const facing = flowTurnId === FLOW_FACING;
+    // "turn right" and "Facing upstream" don't cut each other back and forth as the flood swings (minGapMs); left to
+    // right still at once. Not said over a Field guide step that is saying it already.
+    // "Facing upstream" never goes before a line just begun (it had cut "Now swim straight up" at 15%): it waits a moment.
+    const common = { key: 'flow', id: flowTurnId, where: null, rank: 1.2, cutAfterMs: SPEECH.direction.turnCutAfterMs, minGapMs: SPEECH.direction.flowMinGapMs };
+    out.push(facing ? { ...common, once: true, group: 'facing', skipIfSaying: 'face upstream now' } : { ...common, leadInMs: SPEECH.direction.leadInMs, repeatMs: SPEECH.direction.turnRepeatMs, group: 'turn', skipIfSaying: narrationText(flowTurnId) ?? undefined });
+  }
   const focus = threatFocus(threats, fish);
   if (focus) {
     const t = focus.threat;
     // The hunter's name only: a marker's label may carry what to do ("bird · dive"), which read as "Bird · dive ahead"
     // (bug hunt 8); the warning line says what to do.
-    out.push({ key: `threat:${t.kind}:${t.id}`, id: 'hud.cue.threat', what: capitalise(t.label.split(' · ')[0] ?? t.label), where: whereOnScreen(project(t.marker.x, t.marker.y, t.marker.z)), rank: 0.5, leadInMs: SPEECH.direction.leadInMs });
+    const name = capitalise(t.label.split(' · ')[0] ?? t.label);
+    out.push({ key: `threat:${t.kind}:${t.id}`, id: 'hud.cue.threat', what: name, where: whereOnScreen(project(t.marker.x, t.marker.y, t.marker.z)), rank: 0.5, leadInMs: SPEECH.direction.leadInMs });
+    // The moment to act, said as it comes (keyboard-and-voice playtest 5).
+    if (burstMoment(w, t)) out.push({ key: `now:${t.kind}:${t.id}`, id: 'hud.cue.burstNow', what: name, where: null, rank: 0, once: true, now: true });
   }
+  // The places marked to go, said where they are: the way out first (keyboard-and-voice playtest 5).
+  for (const t of threats) {
+    const o = t.opening ? SPOKEN_OPENINGS[t.kind] : undefined;
+    if (o) out.push({ key: `open:${t.kind}:${t.id}`, id: 'hud.cue.threat', what: o.what, where: whereOnScreen(project(t.marker.x, t.marker.y, t.marker.z)), rank: o.escape ? 0.6 : 1.5 });
+  }
+  for (const m of ways) out.push({ key: `way:${m.key}`, id: 'hud.cue.threat', what: m.what, where: whereOnScreen(project(m.at.x, m.at.y, m.at.z)), rank: m.escape ? 0.6 : 1.5 });
   if (w.stageId === 'fry' && threats.some((t) => t.kind === 'trout' && !t.tell)) {
     let best: { x: number; y: number; z: number } | null = null;
     let bestD = Infinity;
@@ -430,17 +535,22 @@ export function directionCues(
         best = e.pos;
       }
     }
-    if (best && bestD > IN_WEEDS) out.push({ key: 'weeds', id: 'fry.cue.weeds', where: whereOnScreen(project(best.x, best.y, best.z)), rank: 1.5 });
+    // Where the screen's "weeds" mark is, if it shows (threats.ts fryEscapes), so the words and the mark agree; it is the
+    // way out, said right after the hunter (it had waited 8 s behind other lines in the lesson).
+    const mark = threats.find((t) => t.kind === 'weeds' && t.opening)?.marker ?? best;
+    if (mark && best && bestD > IN_WEEDS) out.push({ key: 'weeds', id: 'fry.cue.weeds', where: whereOnScreen(project(mark.x, mark.y, mark.z)), rank: 0.6 });
   }
   if (track?.lost) out.push({ key: 'track', id: 'return.cue.track', where: whereOnScreen(project(track.pull.x, track.pull.y, track.pull.z)), rank: 1.5 });
   // The home water: the home branch at the fork, or the lake's plume once lost (AI first-timer round 2; wayCues.ts).
   // Up the wrong branch at the fork it is the way back out ("Back out behind you"), not where home's smell is.
   if (home?.showPull) {
     const where = whereOnScreen(project(home.pull.x, home.pull.y, home.pull.z));
-    out.push(home.back ? { key: 'backOut', id: 'hud.cue.threat', what: 'Back out', where, rank: 1.5 } : { key: 'home', id: 'return.cue.home', where, rank: 1.5 });
+    // A mark that is not the smell of home says what it marks (review 15: the coast's "home river" mark, shown to a
+    // stray whose scent smells of every river alike, was read as "The smell of home is ahead").
+    out.push(home.back ? { key: 'backOut', id: 'hud.cue.threat', what: 'Back out', where, rank: 1.5 } : home.what ? { key: 'home', id: 'hud.cue.threat', what: home.what, where, rank: 1.5 } : { key: 'home', id: 'return.cue.home', where, rank: 1.5 });
   }
   // The smolt run's way to the sea, once lost (riverWay.ts; AI first-timer, round three).
-  if (downstream) out.push({ key: 'downstream', id: 'hud.cue.threat', what: 'Downstream', where: whereOnScreen(project(downstream.x, downstream.y, downstream.z)), rank: 1.5 });
+  if (downstream) out.push({ key: 'downstream', id: 'hud.cue.threat', what: downstream.what ?? 'Downstream', where: whereOnScreen(project(downstream.x, downstream.y, downstream.z)), rank: 1.5 });
   if (!focus) for (const m of marks) if (m.kind === 'food') out.push({ key: `food:${m.label}`, id: 'hud.cue.food', what: capitalise(m.label), where: whereOnScreen(project(m.x, m.y, m.z)), slow: true, rank: 1.5 });
   return out;
 }

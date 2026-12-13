@@ -1,0 +1,15 @@
+{
+  "notes": "Words on screen that point at a mark, and what narration (recordings and Read captions aloud) says in their place: a listener cannot see the mark, and its place is said as a spoken direction instead (src/app/screens/play.ts directionCues). Applied in order after key placeholders are left out, by src/ui/text.ts spokenWords and scripts/recording-script.mjs.",
+  "replace": [
+    [", the way marked", ""],
+    [" (marked)", ""],
+    ["the deep water mark", "deep water"],
+    ["follow the HOME mark", "follow the smell of home"],
+    ["to the marked stone", "to the stone"],
+    [", at the food mark", ""],
+    ["the \"run from here\" ring", "the place to run from"],
+    ["the \"leap here\" ring", "the place to leap"],
+    ["the blue home mark (or the light at the edge) and the pale specks of home scent", "the smell of home"],
+    ["The way home is marked now:", "The way home now:"]
+  ]
+}
