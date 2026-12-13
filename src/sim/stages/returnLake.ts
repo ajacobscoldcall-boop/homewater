@@ -321,10 +321,14 @@ export function stepLake(w: World, dt: number): boolean {
     w.setCheckpoint(3);
     w.emit('caption', lay.beach ? 'return.lake.enterBeach' : 'return.lake.enter');
     w.emit('caption', 'return.lake.wait');
-    w.emitOnce('caption', 'return.lake.rest');
+    // Low on fat (AI Wild playtest 4: a fish came in with 14% and swam about through the wait, which never said that it
+    // costs fat): the rest line says resting is also the cheapest way to wait.
+    w.emitOnce('caption', w.progress.fat < p.get('return.lake.lowFatSay') ? 'return.lake.restLowFat' : 'return.lake.rest');
     if (yearEffects(p, w.fish, w.conditions).temperature > 1.05 || w.conditions.flow < 0.9) w.emitOnce('caption', 'return.lake.warm');
   }
   if (s.entered) {
+    // Fat runs low during the wait while the fish is not resting: say so (again after a gap while it stays so).
+    if (s.ripe < 1 && inLake(lay, fish.x)) say(w, 'return.lake.restLowFat', w.progress.fat < p.get('return.lake.lowFatSay') && (s.rest ?? 0) < 0.5 && (s.still ?? 0) <= 0, p.get('return.sayAgainGap'));
     const before = s.ripe;
     s.ripe = Math.min(1, s.ripe + (dt * restRate(w, s, dt)) / Math.max(1, ripenTime(w)));
     if (before < 1 && s.ripe >= 1) w.emit('caption', 'return.lake.ready');

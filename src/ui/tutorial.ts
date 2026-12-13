@@ -207,7 +207,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           // Not every nest has a pocket (a later-life nest, or a Wild sibling's shorter one: eggThreats.ts planThreats):
           // the step shows only once it has come, so it never tells the alevin to crawl out of still water that isn't there.
           when: (_s, c) => n(c, 'warning.pocket') > 0,
-          covers: ['egg.pocket', 'egg.gasping'],
+          covers: ['egg.pocket', 'egg.gasping', 'egg.cue.pocketOut'],
           urgent: true,
           keys: ['forward', 'steer'],
         },
@@ -216,7 +216,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           done: (_s, c) => n(c, 'egg.sculpinGone') > 0,
           skipIf: (_s, c) => n(c, 'warning.flood', 'warning.silt') > 0,
           when: (_s, c) => n(c, 'warning.sculpin') > 0,
-          covers: ['egg.sculpin', 'egg.sculpinNear'],
+          covers: ['egg.sculpin', 'egg.sculpinNear', 'egg.cue.hidden', 'egg.cue.down', 'egg.cue.open', 'egg.cue.freeze'],
           urgent: true,
           keys: ['dive'],
         },
@@ -283,7 +283,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           text: 'Live the lake days. By day, go deep {key:dive} into dark, cold open water; if a Dolly Varden chases there, swim on away into the dark. At dusk and dawn, rise {key:rise} to the gold swarms to feed. A bird on the surface: swim out over deep water, then dive.',
           done: (s) => s.fryPhase === 'winter' || s.fryPhase === 'decide' || s.fryPhase === 'second',
           progress: (s) => (s.fryTod ? `${s.fryTod}, ${growthLine(s)}` : growthLine(s)),
-          covers: ['fry.day', 'fry.dayAgain', 'fry.dusk', 'fry.dawn', 'fry.night', 'fry.merganser', 'fry.charDeep', 'fry.charLost', 'fry.controls', 'fry.trout', 'fry.cue.shallow', 'fry.warm'],
+          covers: ['fry.day', 'fry.dayAgain', 'fry.dusk', 'fry.dawn', 'fry.night', 'fry.merganser', 'fry.charDeep', 'fry.charLost', 'fry.controls', 'fry.trout', 'fry.cue.shallow', 'fry.cue.charAway', 'fry.warm'],
           keys: ['dive', 'rise'],
           point: 'food',
         },
@@ -306,7 +306,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           text: 'A second summer, bigger now. As before: deep {key:dive} by day, up {key:rise} to the gold swarms at dusk and dawn. A bird on the surface: swim out over deep water, then dive.',
           done: never,
           progress: (s) => (s.fryTod ? `${s.fryTod}, ${growthLine(s)}` : growthLine(s)),
-          covers: ['fry.second', 'fry.secondSummer', 'fry.controls', 'fry.day', 'fry.dayAgain', 'fry.dusk', 'fry.dawn', 'fry.night', 'fry.merganser', 'fry.charDeep', 'fry.charLost', 'fry.cue.shallow', 'fry.warm'],
+          covers: ['fry.second', 'fry.secondSummer', 'fry.controls', 'fry.day', 'fry.dayAgain', 'fry.dusk', 'fry.dawn', 'fry.night', 'fry.merganser', 'fry.charDeep', 'fry.charLost', 'fry.cue.shallow', 'fry.cue.charAway', 'fry.warm'],
           keys: ['dive', 'rise'],
           point: 'food',
         },
@@ -350,19 +350,22 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
         {
           text: 'The estuary. Ease off {hold:easeOff} in the brackish water, between the fresher water on top and the salt below, until the salt ring fills. Then on to the open sea.',
           done: never,
-          progress: (s) => (!s.salt ? '' : s.salt.ready >= s.salt.done ? 'ready for the sea' : `ready ${pct(s.salt.ready / s.salt.done)}`),
+          progress: (s) => (!s.salt ? '' : s.salt.ready >= s.salt.done ? 'ready: swim on to the open sea (marked)' : `ready ${pct(s.salt.ready / s.salt.done)}`),
           covers: ['estuary.enter', 'estuary.edge'],
         },
       ];
     case 'ocean':
       return [
         {
-          text: 'Feed: swim through the swarm of food.',
+          text: 'Feed: chase the bites of food circling in the swarm, at the food mark.',
           done: (_s, c) => n(c, 'eat') >= EAT_GOAL,
           // Passed over once the first season is over too (AI first-timer, round three: "0 / 5 eaten" stayed up through
           // a whole year at sea, then the guide jumped to its last step).
           skipIf: (_s, c) => n(c, 'warning.seal') + n(c, 'warning.orca') + n(c, 'ocean.shelf') > 0,
           progress: (_s, c) => `${Math.min(EAT_GOAL, n(c, 'eat'))} / ${EAT_GOAL} eaten`,
+          // The nearest bite is marked (AI first-timer round 4: the food circles the patch's middle, and a fish waiting
+          // there ate nothing all season).
+          point: 'food',
         },
         {
           text: 'Each season has a rich patch of food and a thin one. Hunters come where the food is thickest: feed there to grow, or keep to the thin patch and stay safer.',
@@ -371,7 +374,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           covers: ['ocean.huntZone'],
         },
         {
-          text: 'When a hunter charges, swim across its path, not away from it. A seal aims ahead of you: keep your distance, and as it lunges, turn hard and burst {key:burst}.',
+          text: 'When a hunter charges, swim across its path, not away from it. A seal: burst {key:burst} as it lunges, as at the river mouth; out here it aims ahead of you, so keep your distance and turn hard as you burst.',
           done: (_s, c) => n(c, 'ocean.orcaGone') + n(c, 'ocean.sharkGone') + n(c, 'ocean.sealGone') > 0,
           covers: ['ocean.orca', 'ocean.shark', 'ocean.seal'],
           keys: ['steer', 'burst'],
@@ -422,14 +425,14 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
         {
           // AI first-timer round 2: above the falls the guide said only "on past the fork", and nothing said which way.
           // The fork's own line (which branch, or how to choose) still shows beside it, so it isn't covered.
-          text: 'Upstream to the fork, then up the branch the pale specks of home scent come down (or the home mark). Where they thin out, turn round for the other branch.',
+          text: 'On to the fork, then up whichever side the home scent specks come down. Where they thin out, turn round (marked) for the other.',
           done: (s) => !!s.lake?.entered,
           covers: ['return.wrongBranch'],
         },
         {
           text: 'The lake. Wait out in open water until the colours ring is full: rest deep and still, where it is cool, and the time goes faster.',
           done: (s) => !!s.lake?.ready,
-          covers: ['return.lake.wait', 'return.lake.rest', 'return.lake.warm'],
+          covers: ['return.lake.wait', 'return.lake.rest', 'return.lake.warm', 'return.lake.restLowFat', 'return.cue.lakeRest', 'return.cue.lakeResting'],
         },
         {
           // AI first-timer round 2: after "Ready: go home" no specks were seen for 100 s.

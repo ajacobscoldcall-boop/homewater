@@ -93,6 +93,9 @@ export function actionFor(w: World, e: Entity): string | undefined {
   if (w.stageId === 'smolt' && e.kind === 'birdShadow' && smoltView(w)?.section === 'estuary') return 'dive, then up';
   if (w.stageId === 'smolt' && e.kind === 'seal' && e.state === 'lunge') return 'lunging: burst';
   if (e.state === 'warn' && w.stageId === 'fry' && e.kind === 'merganser' && tooShallowToDive(w)) return 'out to deep water';
+  // A Dolly Varden hunting the fry (AI first-timer round 4: in the deep by day an unlabelled mark turned red and the
+  // fry was taken): near the weeds, into them (the weeds mark shows); out in open water, swim on away from it.
+  if (w.stageId === 'fry' && e.kind === 'trout' && (e.state === 'warn' || e.state === 'chase')) return fryCharWay(w) === 'weeds' ? 'into the weeds' : 'swim on away';
   if (e.state === 'warn' && w.stageId === 'smolt' && e.kind === 'birdShadow' && tooShallowToDive(w)) return 'burst to deep water';
   return ACTION[w.stageId]?.[e.kind];
 }
@@ -286,9 +289,7 @@ export function fryEscapes(w: World): ActiveThreat[] {
       out.push({ id: -4, kind: 'deep', marker: at, at, label: 'deep water · swim out', hot: false, opening: true });
     }
   }
-  const char = w.live('trout').some((t) => t.state === 'warn' || t.state === 'chase');
-  // In the weed-edge lesson always (its char never loses a fry by distance: the weeds are the way out), else near them.
-  if (char && !v.inWeeds && (v.phase === 'lesson' || fish.x < v.weedEdge + FRY_ESCAPE.weedsNear)) {
+  if (fryCharWay(w) === 'weeds') {
     // Well inside the weed bed (AI first-timer, round three: 1.5 u in, the ring sat on a fry at the edge and could not
     // say where the weeds were), down among the weeds where the fry is above them, never above the water.
     // Across from the fry, but where the weed bed is deep enough to swim into: toward the lake's corners the shelf
@@ -302,6 +303,18 @@ export function fryEscapes(w: World): ActiveThreat[] {
     out.push({ id: -5, kind: 'weeds', marker: at, at, label: 'weeds', hot: false, opening: true });
   }
   return out;
+}
+
+/**
+ * The way from a Dolly Varden hunting the fry: 'weeds' in the weed-edge lesson (its char never loses a fry by distance)
+ * or near the weeds, 'away' out in open water (it loses a fry in dim water: fry.chaseSight), null with none hunting or
+ * the fry already in the weeds.
+ */
+export function fryCharWay(w: World): 'weeds' | 'away' | null {
+  const v = fryView(w);
+  if (!v || v.inWeeds || (v.phase !== 'summer' && v.phase !== 'second' && v.phase !== 'lesson')) return null;
+  if (!w.live('trout').some((t) => t.state === 'warn' || t.state === 'chase')) return null;
+  return v.phase === 'lesson' || w.body.pos.x < v.weedEdge + FRY_ESCAPE.weedsNear ? 'weeds' : 'away';
 }
 
 /**

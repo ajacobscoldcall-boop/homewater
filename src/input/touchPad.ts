@@ -39,7 +39,7 @@ export const STICK_REST: Readonly<StickRead> = Object.freeze({ turn: 0, forward:
  * axes: y grows downward). Pushing up swims; the angle steers, like the
  * gamepad's left stick through feel.ts; pulling straight back eases off.
  */
-export function readStick(dx: number, dy: number, radius: number = TOUCH.stickRadius, cfg = TOUCH): StickRead {
+export function readStick(dx: number, dy: number, radius: number = TOUCH.stickRadius, cfg = TOUCH, egg = false): StickRead {
   const len = Math.hypot(dx, dy);
   if (!(len > 0) || !(radius > 0)) return { ...STICK_REST };
   const m = Math.min(1, len / radius);
@@ -49,10 +49,18 @@ export function readStick(dx: number, dy: number, radius: number = TOUCH.stickRa
   const live = (m - cfg.deadzone) / (1 - cfg.deadzone);
   // Angle from straight up, 0..180 degrees.
   const angle = (Math.acos(Math.max(-1, Math.min(1, -dy / len))) * 180) / Math.PI;
-  const forward = angle <= cfg.forwardArc ? live : 0;
   const easeOff = angle >= 180 - cfg.easeOffArc && m >= cfg.easeOffMin;
   // Steering follows the sideways share of the push, rescaled past the dead zone.
   const side = dx / len;
+  if (egg) {
+    // The alevin turns on the spot (AI phone playtest 4: 90 degrees took three or four nudges, a part push turning at
+    // half speed through the curve, and a push to the side crawled it forward too). Its turn is linear and full by
+    // `eggTurnFull` of a push to the side, as fast as a held key; it crawls only for a push within `eggForwardArc` of up.
+    const forward = angle <= cfg.eggForwardArc ? live : 0;
+    const turn = easeOff ? 0 : Math.max(-1, Math.min(1, (side * live) / cfg.eggTurnFull));
+    return { turn, forward, easeOff, x, y };
+  }
+  const forward = angle <= cfg.forwardArc ? live : 0;
   const turn = easeOff ? 0 : stickCurve(Math.max(-1, Math.min(1, side * live)));
   return { turn, forward, easeOff, x, y };
 }
@@ -69,6 +77,9 @@ interface Finger {
 export class TouchPad {
   private readonly fingers = new Map<number, Finger>();
   private lastEaseOff = false;
+
+  /** The alevin in the gravel: the stick turns it on the spot (readStick's `egg`); App sets it each frame. */
+  egg = false;
 
   constructor(private readonly radius: number = TOUCH.stickRadius) {}
 
@@ -115,7 +126,7 @@ export class TouchPad {
   /** The stick's reading (at rest when no finger is on it). */
   stick(): StickRead {
     const f = this.stickFinger();
-    return f ? readStick(f.x - f.cx, f.y - f.cy, this.radius) : { ...STICK_REST };
+    return f ? readStick(f.x - f.cx, f.y - f.cy, this.radius, TOUCH, this.egg) : { ...STICK_REST };
   }
 
   /** The stick's centre while a finger holds it (for drawing). */

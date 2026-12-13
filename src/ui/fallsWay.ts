@@ -1,0 +1,108 @@
+/**
+ * The plunge pool below the falls, read from the screen. Two playtests met here and are merged into one mark:
+ *
+ * - AI Wild playtest 4: four tries at the falls cost one fish 21% of its fat; the leap ring showed only once the fish
+ *   was already in its run-up, so it could not be used to line up, and after a miss the fish was turned round in the
+ *   white water with nothing to say where to go. In the pool, before the falls are passed: a "leap here" mark on the
+ *   launch spot (the standing wave in front of the low step, where a run-up leaps best: falls.ts leapParts), and while
+ *   the fish is up in the pool and not already running (a miss drops it there) or still below it, a "run from here"
+ *   mark at the foot of the pool first.
+ * - AI phone playtest 4: on a phone held sideways the white water sat under Rise, Dive and Burst, or behind the camera
+ *   with the fish facing back down the river, and turning to face it took eight tries. When the launch spot is off
+ *   screen, behind the camera or under a control or HUD box, its mark names the falls ("falls · leap"), as an edge
+ *   arrow that MarkWords gives its turn words, or moved off the box by the marker layout.
+ *
+ * One mark at a time, never two on the same spot. None while a river bear warns or strikes (then the out-of-reach
+ * mark, or the leap ring's "wait: bear", says what to do), in the air, or once over. Pure.
+ */
+import { fallsView, isLipBear } from '../sim/stages/falls';
+import { returnLayout } from '../sim/stages/return';
+import type { World } from '../sim/world';
+import type { ThreatMarker } from './hudView';
+import { placeOnScreen } from './vitals';
+
+type Project = (x: number, y: number, z: number) => { x: number; y: number; behind: boolean };
+
+export const FALLS_WAY = {
+  /** The marks show from this far below the pool's foot (u) up to the face. */
+  below: 4,
+  /** The run's start lies this far into the pool from its foot (u), and the fish has reached it within `reach` u. */
+  runIn: 1,
+  reach: 1.8,
+  /** Both marks lie this far under the surface (u): a leap starts near it (return.leapDepth). */
+  depth: 1,
+  /** Moving upstream faster than this (u/s) counts as a run-up under way: the mark stays on the launch spot. */
+  running: 4,
+  /**
+   * Once "leap here" has shown at the foot, it stays while the fish keeps heading upstream (cos of its heading above
+   * `keepCos`, not carried back faster than `keepBack` u/s), at any speed (review 14: a fish that swam at the ring
+   * rather than bursting was told "run from here" after about 2 u, turned back, and the two marks took turns).
+   */
+  keepCos: 0.5,
+  keepBack: -0.5,
+} as const;
+
+/**
+ * The marks' words: in the pool, and the launch spot's while it can't be seen as it is (off screen, behind the camera
+ * or under a control or HUD box; the phone's "falls" mark).
+ */
+export const FALLS_LABELS = { leap: 'leap here', run: 'run from here', unseen: 'falls · leap' } as const;
+
+export interface FallsPoint {
+  at: { x: number; y: number; z: number };
+  label: string;
+}
+
+/**
+ * Where to go in the plunge pool now, or null. `onRun`: "leap here" was shown from the foot and the fish set off
+ * toward it (FallsWay keeps this), so it counts as running while it keeps heading upstream.
+ */
+export function fallsWayPoint(w: World, onRun = false): FallsPoint | null {
+  const f = fallsView(w);
+  const lay = returnLayout(w);
+  if (!f || !lay || f.passed || f.leapT !== null || w.status !== 'playing') return null;
+  // Not while a river bear warns or strikes: then the out-of-reach mark, or the leap ring's "wait: bear", says what to do.
+  if (w.live('bear').some((e) => (e.state === 'warn' || e.state === 'strike') && (isLipBear(e) || Math.abs(e.pos.x - w.body.pos.x) < 20))) return null;
+  const b = w.body;
+  if (b.pos.x < f.poolStart - FALLS_WAY.below || b.pos.x > f.face || Math.abs(b.pos.z - lay.homeMouth) > lay.riverHalf) return null;
+  const y = w.arena.surfaceY - FALLS_WAY.depth;
+  const runX = f.poolStart + FALLS_WAY.runIn;
+  // Away from the foot of the pool and not running (after a miss the falling water drops the fish up in the pool, or
+  // the current carries it below): to the foot first; a run from mid-pool is too short to leap ("too slow", "too close").
+  const running = b.vel.x > FALLS_WAY.running || (onRun && Math.cos(b.yaw) > FALLS_WAY.keepCos && b.vel.x > FALLS_WAY.keepBack);
+  if (Math.abs(b.pos.x - runX) > FALLS_WAY.reach && !running) return { at: { x: runX, y, z: f.notchZ }, label: FALLS_LABELS.run };
+  return { at: { x: f.waveX, y, z: f.notchZ }, label: FALLS_LABELS.leap };
+}
+
+/**
+ * The one falls mark, or null. `covered` says whether a point on screen (shares of the window) lies under a control or
+ * HUD box; the launch spot there, off screen or behind the camera reads "falls · leap" (pointing to it) instead of
+ * "leap here", so the player turns to the falls rather than looking for a ring that can't be seen.
+ */
+export function fallsMark(w: World, project: Project, covered: (x: number, y: number) => boolean = () => false, u: FallsPoint | null = fallsWayPoint(w)): ThreatMarker | null {
+  if (!u) return null;
+  const place = placeOnScreen(project(u.at.x, u.at.y, u.at.z));
+  const unseen = place.off || covered(place.x, place.y);
+  const label = u.label === FALLS_LABELS.leap && unseen ? FALLS_LABELS.unseen : u.label;
+  return { ...place, label, hot: false, opening: true, dy: u.at.y - w.body.pos.y };
+}
+
+/**
+ * The same, as the play HUD and the Wild tests hold it, remembering a run begun from the foot (review 14): "leap here"
+ * stays on the launch spot while the fish keeps heading upstream toward it, whether it bursts or swims.
+ */
+export class FallsWay {
+  private fish = '';
+  private onRun = false;
+
+  point(w: World): FallsPoint | null {
+    if (w.fish.id !== this.fish) ((this.fish = w.fish.id), (this.onRun = false));
+    const u = fallsWayPoint(w, this.onRun);
+    this.onRun = u?.label === FALLS_LABELS.leap;
+    return u;
+  }
+
+  mark(w: World, project: Project, covered?: (x: number, y: number) => boolean): ThreatMarker | null {
+    return fallsMark(w, project, covered, this.point(w));
+  }
+}

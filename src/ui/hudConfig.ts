@@ -113,6 +113,8 @@ export const MARKER_LAYOUT = {
   ringSmall: 30,
   arrow: 22,
   arrowSmall: 16,
+  /** The warning clock's pie beside an edge arrow (styles.css `.threat.clock.off .pie`). */
+  pie: 20,
   labelHeight: 15,
   labelGap: 2,
   charWidth: 8,
@@ -153,6 +155,12 @@ export const NET_GAP = {
   nextWithin: 14,
   /** The faint ring is left out while it sits within this share of the screen's width of the gap ring (lined up). */
   nextApart: 0.06,
+  /**
+   * Nor while it would sit within `nextClear` of the gap ring anywhere on screen (distance in shares of the width, with
+   * heights scaled by `nextAspect` for a wide window): two rings on one spot read as one (AI Wild playtest 4).
+   */
+  nextClear: 0.07,
+  nextAspect: 0.5625,
   meshAhead: 5,
   meshHold: 0.8,
   /**
@@ -187,4 +195,50 @@ export const NET_GAP = {
  * is within `hold` of the middle of the screen's width, so it doesn't flip as the fish turns; a place to go this many
  * world units above or below the fish also says rise or dive.
  */
-export const MARK_WORDS = { hold: 0.22, vertical: 2 } as const;
+export const MARK_WORDS = {
+  hold: 0.22,
+  vertical: 2,
+  /**
+   * AI phone playtest 4: a thing behind the camera keeps its side ("turn left") until it lies more than this share of
+   * the screen's width to the other side before it is pinned (about 25-30 degrees off straight back on a phone held
+   * sideways); and a side is remembered for `forget` frames after its mark last showed, so a blink doesn't reset it.
+   */
+  behindHold: 0.2,
+  forget: 30,
+} as const;
+
+/**
+ * The egg's pocket by sight (ui/eggWay.ts; AI phone playtest 4). The pocket counts once its stillness has reached
+ * `pocketFrom`; the way out is `pocketOut` u past its edge (tried at `pocketTries` angles, `stoneClear` u off a stone's
+ * surface); the alevin is in moving water above `stillBelow` (as the silt's chip). The sculpin's stone and chip are
+ * sculpinWay.ts's (SCULPIN_WAY).
+ */
+export const EGG_WAY = {
+  pocketFrom: 0.3,
+  pocketOut: 0.2,
+  pocketTries: 16,
+  stoneClear: 0.08,
+  stillBelow: 0.5,
+  pocketLabel: 'moving water',
+} as const;
+
+/**
+ * Framing the fish on a short touch screen (ui/fishFrame.ts; AI phone playtest 4). Windows up to `maxHeight` px tall.
+ * The fish is kept clear by a circle of `radius` × the window's height plus `pad` px (the "this is you" ring), inside
+ * the screen by `margin` px; the picture may shift up to `maxX` of the width and `maxY` of the height, tried every
+ * `step` px. Each pixel of overlap counts `overlapWeight` px of shift; moving away from the last shift costs `keep` ×
+ * the distance. The Renderer eases toward the shift (cameraConfig.ts FRAME_SHIFT).
+ */
+export const FISH_FRAME = {
+  maxHeight: 520,
+  radius: 0.13,
+  pad: 6,
+  margin: 4,
+  maxX: 0.22,
+  maxY: 0.22,
+  step: 6,
+  overlapWeight: 6,
+  keep: 0.5,
+  /** Least ms between searches while only the fish moves on screen (play.ts frameFish; review 13: per-frame cost). */
+  every: 100,
+} as const;

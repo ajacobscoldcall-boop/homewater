@@ -16,6 +16,14 @@ export const TOUCH = {
    * thumb pushed hard to one side keeps swimming while it turns, as a fish does.
    */
   forwardArc: 115,
+  /**
+   * The alevin in the gravel (AI phone playtest 4): turning on the spot is its main move, so the stick's turn is linear
+   * and full (a held key's full turn) at this share of a push to the side past the dead zone (about 60% of the stick's
+   * radius), and it crawls only for a push within `eggForwardArc` degrees of straight up (a push to the side had
+   * crawled it forward as it turned).
+   */
+  eggTurnFull: 0.5,
+  eggForwardArc: 40,
   /** Degrees either side of straight down that ease off (hold against the current). */
   easeOffArc: 40,
   /** Deflection needed before pulling down eases off. */

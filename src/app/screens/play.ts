@@ -16,7 +16,7 @@ import { h } from '../../ui/dom';
 import { HudView, type ThreatMarker } from '../../ui/hudView';
 import { caption, OBJECTIVES, sexSymbol, STAGE_TITLES } from '../../ui/text';
 import { dryView } from '../../sim/challenges/dryRun';
-import { VITALS } from '../../ui/hudConfig';
+import { FISH_FRAME, VITALS } from '../../ui/hudConfig';
 import { heatTollBar, waterBars } from '../../ui/waterHud';
 import { groundsHeat } from '../../sim/stages/heatToll';
 import type { App } from '../App';
@@ -24,15 +24,20 @@ import { activeThreats, threatFocus, type ActiveThreat } from '../../render/thre
 import { whereOnScreen, type DirCue } from '../directionVoice';
 import { SPEECH } from '../../ui/speechConfig';
 import { access } from '../../ui/accessibility';
-import { behindLabels, clearOfGuide, edgeShadow, MarkWords, placeOnScreen, returnMarkers, spreadEdgeMarkers, threatMarkers, trackEdgeCue, Vitals } from '../../ui/vitals';
+import { behindLabels, clearOfGuide, edgeShadow, MarkWords, placeOnScreen, returnMarkers, spreadEdgeMarkers, trackForMarks, threatMarkers, trackEdgeCue, Vitals } from '../../ui/vitals';
 import { foodMarks } from '../../render/foodMarks';
 import { fryView } from '../../sim/stages/fry';
 import { fishWay, netAhead, trackView } from '../../sim/stages/return';
 import { layoutMarkers, layoutOffTouch, NetGapPointer, placedMemory, touchKeepOut, type Box, type EdgeBox, type NetLines } from '../../ui/markerLayout';
 import { touchActive } from '../../input/touchMode';
-import { BranchMemory, escapeMark, homeEdgeCue, homeMark, homePoint, ledgeMark, siltMark } from '../../ui/wayCues';
-import { fryCoverChip, smoltBirdChip, SmoltWayWatch } from '../../ui/riverWay';
+import { hideMark } from '../../ui/sculpinWay';
+import { FallsWay } from '../../ui/fallsWay';
+import { lakeFatChip } from '../../ui/lakeFat';
+import { BranchMemory, escapeMark, goMark, homeEdgeCue, homeMark, homeWay, ledgeMark, siltMark, upstreamEdgeCue, wayOnEdgeCue } from '../../ui/wayCues';
+import { bankChipId, fryCoverChip, smoltBirdChip, SmoltWayWatch } from '../../ui/riverWay';
 import { homeMouthEdgeCue, homeMouthMark, homeMouthPoint } from '../../ui/coastWay';
+import { eggWayMark } from '../../ui/eggWay';
+import { fishFrameShift, framesFish } from '../../ui/fishFrame';
 
 /** How often (ms) the touch HUD's boxes are measured for the markers to keep off (a measure forces a layout). */
 const KEEP_OUT_EVERY = 250;
@@ -57,6 +62,9 @@ export class PlayHud {
   private objKey = '';
   private objFrom = 0;
   private markSeasonAt = 0;
+  /** At sea: this season's bites as last seen, and when the last came (AI first-timer round 4: no sign of eating). */
+  private seaBites = 0;
+  private seaBiteAt = 0;
   /** The return's nets: which gap to point at, and the mesh warning (markerLayout.ts). */
   private readonly nets = new NetGapPointer();
   private readonly markWords = new MarkWords();
@@ -72,6 +80,7 @@ export class PlayHud {
   private barsAt: EdgeBox | null = null;
   /** The fork's branch already tried (wayCues.ts). */
   private readonly branches = new BranchMemory();
+  private readonly fallsWay = new FallsWay();
   /** The smolt run's way: downstream, and the bank (riverWay.ts; AI first-timer, round three). */
   private readonly smoltWay = new SmoltWayWatch();
 
@@ -105,6 +114,16 @@ export class PlayHud {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const touch = touchActive();
+    this.measure(touch);
+    // Off touch the ocean map is kept clear too (AI first-timer round 2: "thick food" was drawn over it); on touch it is
+    // one of the keep-out boxes already.
+    const out = touch ? layoutMarkers(ms, this.keepOut, vw, vh, this.lastPlaced) : layoutOffTouch(clearOfGuide(ms, this.mapAt), this.guideAt, this.captionAt, vw, vh, this.lastPlaced, this.objectiveAt, [this.barsAt]);
+    this.lastPlaced = placedMemory(out);
+    return out;
+  }
+
+  /** The HUD's boxes, measured a few times a second (a measure forces a layout). */
+  private measure(touch: boolean): void {
     // Measured a few times a second on every screen (review 9: off touch the guide's and the caption's boxes were read
     // every frame, each a forced layout right after the HUD's writes).
     const now = performance.now();
@@ -118,11 +137,48 @@ export class PlayHud {
       this.mapAt = touch ? null : boxById('hud-oceanmap');
       this.barsAt = touch ? null : boxOf(document.getElementById('hud-bars'));
     }
-    // Off touch the ocean map is kept clear too (AI first-timer round 2: "thick food" was drawn over it); on touch it is
-    // one of the keep-out boxes already.
-    const out = touch ? layoutMarkers(ms, this.keepOut, vw, vh, this.lastPlaced) : layoutOffTouch(clearOfGuide(ms, this.mapAt), this.guideAt, this.captionAt, vw, vh, this.lastPlaced, this.objectiveAt, [this.barsAt]);
-    this.lastPlaced = placedMemory(out);
-    return out;
+  }
+
+  /**
+   * A short touch screen: the picture is shifted so the fish sits clear of the controls and the HUD (AI phone playtest
+   * 4: under the guide box at night, at the top edge in the estuary). Elsewhere, no shift.
+   */
+  private frameFish(app: App, w: World, playing: boolean): void {
+    const vh = window.innerHeight;
+    const touch = touchActive();
+    if (!framesFish(touch, vh) || app.renderer.cameraMode === 'first') {
+      this.frameAt = { x: 0, y: 0 };
+      app.renderer.setFrameTarget(0, 0);
+      return;
+    }
+    // Paused, or a card or menu up: the picture keeps the shift it has (the Renderer drops it for a death beat itself).
+    if (!playing) return;
+    this.measure(touch);
+    const p = app.renderer.project(w.body.pos.x, w.body.pos.y, w.body.pos.z);
+    if (p.behind) return;
+    const now = app.renderer.frameShift;
+    const fx = p.x - now.x;
+    const fy = p.y - now.y;
+    // The search tries some 2,000 shifts against every box (0.7 ms a call on a desktop CPU, several on a phone; review
+    // 13): it runs again only when the boxes were measured afresh, the window changed, or the fish has moved on screen
+    // by half a step of the search and FISH_FRAME.every ms have passed. The picture eases toward it over FRAME_SHIFT.ease.
+    const vw = window.innerWidth;
+    const t = performance.now();
+    const m = this.frameMemo;
+    const moved = Math.abs(fx - m.fx) * vw >= FISH_FRAME.step / 2 || Math.abs(fy - m.fy) * vh >= FISH_FRAME.step / 2;
+    if (m.boxes !== this.keepOut || m.vw !== vw || m.vh !== vh || (moved && t - m.at >= FISH_FRAME.every)) {
+      this.frameAt = fishFrameShift({ x: fx, y: fy }, this.keepOut, vw, vh, this.frameAt);
+      this.frameMemo = { boxes: this.keepOut, vw, vh, fx, fy, at: t };
+    }
+    app.renderer.setFrameTarget(this.frameAt.x, this.frameAt.y);
+  }
+  private frameAt = { x: 0, y: 0 };
+  /** What the last framing search saw (frameFish runs it again only when something it reads has changed). */
+  private frameMemo: { boxes: Box[] | null; vw: number; vh: number; fx: number; fy: number; at: number } = { boxes: null, vw: 0, vh: 0, fx: NaN, fy: NaN, at: -Infinity };
+  /** Whether a point on screen (shares of the window) lies under one of the touch HUD's boxes as last measured. */
+  private covered(x: number, y: number): boolean {
+    // The name line's full-width row is left out: a spot just under the top of the screen is still seen.
+    return this.keepOut.some((b) => !(b.x0 === 0 && b.x1 === 1 && b.y0 === 0) && x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1);
   }
   /** Where the markers were drawn last frame (the layout's memory: a marker moved off a box doesn't swap places; bug hunt 8). */
   private lastPlaced = new Map<string, { x: number; y: number }>();
@@ -182,7 +238,18 @@ export class PlayHud {
       this.markSeasonAt = w.stageTime;
     }
     const seasonAge = sea0?.phase === 'season' ? w.stageTime - this.markSeasonAt : Infinity;
-    const marks = playing ? foodMarks(w, { pointFood, day: tod === 'day', seasonAge }) : [];
+    if (seasonAge === 0 || !sea0 || (sea0.bites ?? 0) < this.seaBites) {
+      this.seaBites = sea0?.bites ?? 0;
+      this.seaBiteAt = w.stageTime;
+    } else if (sea0.bites > this.seaBites) {
+      this.seaBites = sea0.bites;
+      this.seaBiteAt = w.stageTime;
+    }
+    const sinceBite = w.stageTime - this.seaBiteAt;
+    const marks = playing ? foodMarks(w, { pointFood, day: tod === 'day', seasonAge, sinceBite }) : [];
+    // At sea, a moment after each bite: how many this season (AI first-timer round 4: two years at sea with no sign of
+    // having eaten anything).
+    const fedChip = sea0?.phase === 'season' && this.seaBites > 0 && sinceBite < FED_CHIP_SECONDS ? { id: 'ocean.cue.fed', calm: true, vars: { n: this.seaBites } } : null;
     // The sound hears what is marked, drawn or not (Documentary view): a hunter's clock, ways out, food, redd sites.
     app.audio.marks(w.time, threats, marks);
     // The return's coast: the magnetic track's pull and the gillnet ahead (AI first-timer fixes; vitals.ts).
@@ -190,11 +257,22 @@ export class PlayHud {
     const lines = playing && w.stageId === 'return' && !w.challenge ? netLines(w) : null;
     const nets = this.nets.step(lines, frameDt);
     // Both pointers lead to a gap only through open water, never across mesh (AI Wild playtest 2).
-    const track = this.nets.routeTrack(playing ? trackView(w) : null, lines);
+    // While a gap ring shows, the track's pull is that gap (AI Wild playtest 4: TRACK pointed into the mesh on one side
+    // while GAP pointed the other way; trackView takes the gap nearest the track, the ring the gap nearest the fish's way).
+    const track = trackForMarks(this.nets.routeTrack(playing ? trackView(w) : null, lines), nets);
     const coast = doc ? [] : returnMarkers(track, nets, project);
     // Where to go (AI first-timer round 2; wayCues.ts): the lake's home water once lost, out of a warning bear's reach,
     // the practice ledge while the guide's step about it is up, and the silt's open gap in the egg.
-    const way = doc || !playing ? [] : [homeMark(w, project), escapeMark(w, project), app.messages.guide.pointing() === 'ledge' ? ledgeMark(w, project) : null, siltMark(w, project), this.branches.mark(w, project), this.vitals.stuck.mark(w, project)].filter((m): m is NonNullable<typeof m> => !!m);
+    // Once the fork's other branch has been tried, home is known by elimination whatever the scent (AI Wild playtest 4).
+    const knownBranch = playing && this.branches.note(w);
+    // The sculpin's stone (sculpinWay.ts) and the plunge pool's one mark (fallsWay.ts: "run from here" / "leap here", or
+    // "falls · leap" while the launch spot is off screen, behind or under the controls): AI Wild and phone playtests 4.
+    const way = doc || !playing ? [] : [homeMark(w, project, knownBranch), escapeMark(w, project), goMark(w, project), app.messages.guide.pointing() === 'ledge' ? ledgeMark(w, project) : null, siltMark(w, project), hideMark(w, project), this.fallsWay.mark(w, project, (x, y) => this.covered(x, y)), this.branches.mark(w, project), this.vitals.stuck.mark(w, project, knownBranch)].filter((m): m is NonNullable<typeof m> => !!m);
+    // The pocket's way out (eggWay.ts): AI phone playtest 4.
+    if (!doc && playing) {
+      const egg = eggWayMark(w, project);
+      if (egg) way.push(egg);
+    }
     // The smolt run's downstream mark, and the coast's home-river mark once the fish has left it (AI first-timer, round three).
     const sway = this.smoltWay.step(w, playing ? frameDt : 0);
     if (!doc && playing) {
@@ -206,12 +284,26 @@ export class PlayHud {
     // Edge arrows say which way to turn (and a place to go well above or below says rise or dive): AI Wild playtest 2b.
     hud.threats('threats', doc || !markers.length ? [] : this.layout(spreadEdgeMarkers(this.markWords.apply(behindLabels(markers)))));
     hud.edgeShadow('edge-shadow', doc ? edgeShadow(threats, w.body.pos, project) : null);
+    this.frameFish(app, w, playing);
     // The home river's mouth too, once left (review 12: its line says it is marked).
-    hud.edgeShadow('edge-pull', doc ? (trackEdgeCue(track, project) ?? (playing ? (homeEdgeCue(w, project) ?? homeMouthEdgeCue(w, project)) : null)) : null);
-    const wayChip = smoltBirdChip(w) ?? fryCoverChip(w) ?? (sway.bank ? { id: 'smolt.cue.bank', calm: false } : null);
-    this.vitals.update(hud, w, frameDt, playing, { documentary: doc, guideSays: (id) => app.messages.guide.says(id), project, wayChip });
+    // And the smolt run's way on (review 13: "the way marked" in the estuary had nothing to show in Documentary view).
+    hud.edgeShadow('edge-pull', doc ? (trackEdgeCue(track, project) ?? (playing ? (homeEdgeCue(w, project, knownBranch) ?? homeMouthEdgeCue(w, project) ?? wayOnEdgeCue(sway.downstream?.marker ?? null, project) ?? upstreamEdgeCue(this.vitals.stuck, w, project, knownBranch)) : null)) : null);
+    const wayChip = smoltBirdChip(w) ?? fryCoverChip(w) ?? (sway.bank ? { id: bankChipId(sway.bankSide, false), calm: false } : null) ?? lakeFatChip(w) ?? fedChip;
+    this.vitals.update(hud, w, frameDt, playing, { documentary: doc, knownBranch, guideSays: (id) => app.messages.guide.says(id), project, wayChip });
+    // Heading back out of the home river's mouth (AI Wild playtest 4: a fish lost below the falls swam down the whole
+    // river and out into the nets with nothing said; wayCues.ts StuckWatch).
+    if (playing && this.vitals.stuck.leaving) app.messages.caption('return.leavingHome');
     // Read captions aloud: what the markers and chips show by place, said in words (directionVoice.ts).
-    if (playing && !doc) app.messages.directions(directionCues(w, threats, marks, track, this.vitals.flowTurnId, project, ((at) => (at ? { showPull: true, pull: at } : null))(homePoint(w) ?? homeMouthPoint(w)), sway.downstream?.marker ?? null));
+    // Said from where things lie round the fish, not where a short touch screen's shifted picture draws them (review 13:
+    // shifted up to a fifth of the width, a thing straight ahead of the fish was read as "to your right").
+    const fromFish = (x: number, y: number, z: number) => {
+      const q = app.renderer.project(x, y, z);
+      const s = app.renderer.frameShift;
+      return { x: q.x - s.x, y: q.y - s.y, behind: q.behind };
+    };
+    // Up the wrong branch the home mark is the way back out: said as such, not as the smell of home (review 14).
+    const said = homeWay(w, knownBranch) ?? ((at) => (at ? { at, back: false } : null))(homeMouthPoint(w));
+    if (playing && !doc) app.messages.directions(directionCues(w, threats, marks, track, this.vitals.flowTurnId, fromFish, said ? { showPull: true, pull: said.at, back: said.back } : null, sway.downstream?.marker ?? null));
 
     // The ocean map: shown through each time skip at sea, and for the first moments of the season after it.
     if (!sea || sea.phase === 'skip') this.seaSeasonAt = sea ? Infinity : -Infinity;
@@ -244,6 +336,9 @@ export class PlayHud {
     }
   }
 }
+
+/** Seconds the sea's "eaten this season" chip stays after a bite. */
+export const FED_CHIP_SECONDS = 3.5;
 
 /** The alevin faces upstream within the sim's tolerance (the flood's tighter one while it runs), as the guide reads it. */
 export function facingUpstream(w: World, a: NonNullable<ReturnType<typeof alevinView>>): boolean {
@@ -312,7 +407,7 @@ export function directionCues(
   track: { lost: boolean; pull: { x: number; y: number; z: number } } | null,
   flowTurnId: string,
   project: (x: number, y: number, z: number) => { x: number; y: number; behind: boolean },
-  home: { showPull: boolean; pull: { x: number; y: number; z: number } } | null = null,
+  home: { showPull: boolean; pull: { x: number; y: number; z: number }; back?: boolean } | null = null,
   downstream: { x: number; y: number; z: number } | null = null,
 ): DirCue[] {
   const out: DirCue[] = [];
@@ -339,7 +434,11 @@ export function directionCues(
   }
   if (track?.lost) out.push({ key: 'track', id: 'return.cue.track', where: whereOnScreen(project(track.pull.x, track.pull.y, track.pull.z)), rank: 1.5 });
   // The home water: the home branch at the fork, or the lake's plume once lost (AI first-timer round 2; wayCues.ts).
-  if (home?.showPull) out.push({ key: 'home', id: 'return.cue.home', where: whereOnScreen(project(home.pull.x, home.pull.y, home.pull.z)), rank: 1.5 });
+  // Up the wrong branch at the fork it is the way back out ("Back out behind you"), not where home's smell is.
+  if (home?.showPull) {
+    const where = whereOnScreen(project(home.pull.x, home.pull.y, home.pull.z));
+    out.push(home.back ? { key: 'backOut', id: 'hud.cue.threat', what: 'Back out', where, rank: 1.5 } : { key: 'home', id: 'return.cue.home', where, rank: 1.5 });
+  }
   // The smolt run's way to the sea, once lost (riverWay.ts; AI first-timer, round three).
   if (downstream) out.push({ key: 'downstream', id: 'hud.cue.threat', what: 'Downstream', where: whereOnScreen(project(downstream.x, downstream.y, downstream.z)), rank: 1.5 });
   if (!focus) for (const m of marks) if (m.kind === 'food') out.push({ key: `food:${m.label}`, id: 'hud.cue.food', what: capitalise(m.label), where: whereOnScreen(project(m.x, m.y, m.z)), slow: true, rank: 1.5 });

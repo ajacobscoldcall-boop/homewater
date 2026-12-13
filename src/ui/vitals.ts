@@ -30,6 +30,9 @@ import { EDGE_SHADOW, MARK_WORDS, MARKER_CAP, MARKER_EDGE, NET_GAP, RETURN_HINTS
 
 // Where-to-go chips (AI first-timer round 2): hooked, and the egg's silt.
 import { StuckWatch, hookChip, siltChipId } from './wayCues';
+import { eggWayCalm, eggWayChipId } from './eggWay';
+import { bankChipId } from './riverWay';
+import { sculpinChipId } from './sculpinWay';
 type Project = (x: number, y: number, z: number) => { x: number; y: number; behind: boolean };
 
 export type FatLevel = 'ok' | 'low' | 'critical';
@@ -273,12 +276,14 @@ export class FlowCueWatch {
 /** How the HUD is shown this frame, besides the world: Documentary view, and what the Field guide box says. */
 export interface VitalsShow {
   documentary: boolean;
+  /** The fork's other branch has been tried (wayCues.ts BranchMemory): the stuck chip turns toward the fork's mark. */
+  knownBranch?: boolean;
   /** True if the Field guide step on screen already says this caption (its `covers`). */
   guideSays?: (id: string) => boolean;
   /** World to screen (0..1), for the egg's flow arrow; without it no arrow is drawn. */
   project?: Project;
   /** A chip from the river's way cues (riverWay.ts: the bird's reach on the smolt run, the weeds, a bank), if any. */
-  wayChip?: { id: string; calm: boolean } | null;
+  wayChip?: { id: string; calm: boolean; vars?: Record<string, number> } | null;
 }
 
 /**
@@ -391,6 +396,14 @@ export class Vitals {
       if (silt) {
         flowText = caption(silt) ?? '';
         flowClass = silt === 'egg.cue.stream' ? 'into' : 'turn';
+      } else {
+        // The pocket (AI phone playtest 4; eggWay.ts), and a sculpin about: hidden against a stone, in the open, or in
+        // the open with it probing right there (AI Wild playtest 4; sculpinWay.ts). One chip at a time.
+        const way = eggWayChipId(w) || sculpinChipId(w);
+        if (way) {
+          flowText = caption(way) ?? '';
+          flowClass = eggWayCalm(way) ? 'into' : 'turn';
+        }
       }
     }
     hud.children('hud-flow', `${flowClass}|${flowText}`, () => (flowText ? [h('span', { class: `flow-${flowClass}` }, flowText)] : []));
@@ -404,9 +417,9 @@ export class Vitals {
     // Hooked: how many more bursts tear the hook free (AI first-timer round 2: the HOOKED ring said nothing to do).
     const hook = playing ? hookChip(w) : null;
     // Swimming on the spot (AI Wild playtest 3: 70 s nose into a bank with nothing on screen while the fat ran down).
-    this.stuck.step(w, dt, playing);
+    this.stuck.step(w, dt, playing, !!show.knownBranch);
     const stuck = playing && this.stuck.stuck && !show.documentary;
-    const chip = hook ? (caption(hook.id, hook.vars) ?? '') : stuck ? (caption('return.cue.stuck') ?? '') : bird ? (caption(bird.id) ?? '') : waterChip(w);
+    const chip = hook ? (caption(hook.id, hook.vars) ?? '') : stuck ? (caption(bankChipId(this.stuck.side, true)) ?? '') : bird ? (caption(bird.id, (bird as { vars?: Record<string, number> }).vars ?? {}) ?? '') : waterChip(w);
     hud.text('hud-water', chip);
     hud.toggle('hud-water', 'calm', !hook && !!bird?.calm);
     hud.toggle('hud-water', 'hooked', !!hook || (stuck && !hook));
@@ -423,7 +436,7 @@ function place(project: Project, px: number, py: number, pz: number): { x: numbe
  * A projected point's marker position: on the point if on screen, else pinned to a box inside the edge
  * (`MARKER_EDGE`: clear of the captions and key hints at the bottom), pointing at it.
  */
-export function placeOnScreen(s: { x: number; y: number; behind: boolean }): { x: number; y: number; off: boolean; angle: number; behind: boolean } {
+export function placeOnScreen(s: { x: number; y: number; behind: boolean }): { x: number; y: number; off: boolean; angle: number; behind: boolean; lateral: number } {
   let x = s.x;
   let y = s.y;
   if (s.behind) {
@@ -439,7 +452,9 @@ export function placeOnScreen(s: { x: number; y: number; behind: boolean }): { x
     x = 0.5 + dx * k;
     y = 0.5 + dy * k;
   }
-  return { x, y, off, angle: Math.atan2(dy, dx), behind: s.behind };
+  // How far to one side the point is before it is pinned to an edge (shares of the width; MarkWords' hold for a thing
+  // behind the camera, which is pinned to whichever edge its small sideways offset points at).
+  return { x, y, off, angle: Math.atan2(dy, dx), behind: s.behind, lateral: dx };
 }
 
 /**
@@ -464,9 +479,13 @@ export function behindLabels<T extends { label: string; behind?: boolean }>(ms: 
  */
 export class MarkWords {
   private sides = new Map<string, number>();
+  /** Frames since each remembered side was last used (kept a moment through a blink on screen or a lost frame). */
+  private unseen = new Map<string, number>();
 
   apply<T extends ThreatMarker>(ms: T[]): T[] {
-    const keys = markerKeys(ms.map((m) => ({ label: `${m.kind ?? (m.opening ? 'opening' : m.pull ? 'pull' : 'threat')}:${m.label}` })));
+    // Keyed without " · behind" (AI phone playtest 4: a food mark crossing between behind and in front of the camera
+    // started afresh and flipped "turn left" / "turn right" from one moment to the next).
+    const keys = markerKeys(ms.map((m) => ({ label: `${m.kind ?? (m.opening ? 'opening' : m.pull ? 'pull' : 'threat')}:${m.label.replace(/ · behind$|^behind$/, '')}` })));
     const seen = new Set<string>();
     ms.forEach((m, i) => {
       const goal = !!m.opening || m.kind === 'food' || !!m.pull;
@@ -481,6 +500,10 @@ export class MarkWords {
         const prev = this.sides.get(key);
         let side = dx < 0 ? -1 : 1;
         if (prev !== undefined && side !== prev && Math.abs(dx) < MARK_WORDS.hold) side = prev;
+        // Behind the camera, nearly straight back: either turn is right, so the one said is kept until the thing is
+        // clearly off to the other side (AI phone playtest 4: "behind · turn left" and "behind · turn right" swapped
+        // every moment while the fish turned, the arrow pinned to one side edge and then the other).
+        if (m.behind && prev !== undefined && side !== prev && m.lateral !== undefined && Math.abs(m.lateral) < MARK_WORDS.behindHold) side = prev;
         this.sides.set(key, side);
         const id = goal ? (side < 0 ? 'hud.mark.turnLeft' : 'hud.mark.turnRight') : side < 0 ? 'hud.mark.onLeft' : 'hud.mark.onRight';
         words.push(caption(id) ?? '');
@@ -489,7 +512,16 @@ export class MarkWords {
       const w = words.filter(Boolean);
       if (w.length) m.label = [m.label, ...w].filter(Boolean).join(' · ');
     });
-    for (const k of [...this.sides.keys()]) if (!seen.has(k)) this.sides.delete(k);
+    for (const k of [...this.sides.keys()]) {
+      if (seen.has(k)) this.unseen.delete(k);
+      else {
+        const n = (this.unseen.get(k) ?? 0) + 1;
+        if (n > MARK_WORDS.forget) {
+          this.sides.delete(k);
+          this.unseen.delete(k);
+        } else this.unseen.set(k, n);
+      }
+    }
     return ms;
   }
 }
@@ -597,6 +629,15 @@ export function spreadEdgeMarkers<T extends { x: number; y: number; off: boolean
 }
 
 /**
+ * The track's pull as the HUD shows it: while a gap ring shows, the gap itself (AI Wild playtest 4: TRACK pointed into
+ * the mesh on one side while GAP pointed the other way; the track's own gap is the one nearest the track, the ring's
+ * the one nearest the fish's way, and the ring is what to follow at the line). Pure.
+ */
+export function trackForMarks<T extends { pull: { x: number; y: number; z: number } }>(track: T | null, net: NetPointers | null): T | null {
+  return track && net?.gap ? { ...track, pull: net.gap } : track;
+}
+
+/**
  * The return's coast (AI first-timer fixes). The magnetic track's pull: while the fish has lost the track, a soft
  * blue ring on the track ahead (or an arrow at the edge toward it); while it still senses the track but the track
  * ahead is out of view, the arrow. The nets (AI phone playtest): a steady green "gap" ring on the gap to swim for in
@@ -621,7 +662,11 @@ export function returnMarkers(track: TrackView | null, net: NetPointers | null, 
     const p = place(project, net.next.x, net.next.y, net.next.z);
     const g = net.gap ? place(project, net.gap.x, net.gap.y, net.gap.z) : null;
     const behindRing = !!g && !g.off && Math.abs(p.x - g.x) < NET_GAP.nextApart && Math.abs(p.y - g.y) < NET_GAP.nextApart * 2;
-    if (!p.off && !behindRing) out.push({ ...p, label: 'next gap', hot: false, opening: true, kind: 'next' });
+    // Never while mesh is right ahead (AI Wild playtest 4: the faint ring sat on the red NET ring, and the only thing
+    // to do then is make for this line's gap), nor on top of the NET ring or the gap ring wherever they are.
+    const m = net.mesh ? place(project, net.mesh.x, net.mesh.y, net.mesh.z) : null;
+    const onRing = (q: { x: number; y: number; off: boolean } | null) => !!q && !q.off && Math.hypot(p.x - q.x, (p.y - q.y) * NET_GAP.nextAspect) < NET_GAP.nextClear;
+    if (!p.off && !behindRing && !m && !onRing(g)) out.push({ ...p, label: 'next gap', hot: false, opening: true, kind: 'next' });
   }
   return out;
 }

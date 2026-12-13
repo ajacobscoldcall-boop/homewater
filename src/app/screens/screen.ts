@@ -72,7 +72,10 @@ let watched: HTMLElement | null = null;
 function updateMore(): void {
   const el = watched;
   if (!moreEl || !el) return;
-  moreEl.hidden = el.childElementCount === 0 || !moreBelow(el, !!el.querySelector('.sticky-actions'));
+  // A stage card says so above its pinned button (AI phone playtest 4: its objective was under it, nothing said so).
+  const card = !!el.querySelector('.stage-card');
+  moreEl.hidden = el.childElementCount === 0 || !moreBelow(el, !card && !!el.querySelector('.sticky-actions'));
+  moreEl.classList.toggle('over-pinned', card);
 }
 
 /**

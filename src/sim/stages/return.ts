@@ -89,6 +89,11 @@ interface ReturnState {
   riverHalf: number;
   /** The nursery lake at the head of the home branch (returnLake.ts); read through lakeView(). */
   lake?: LakeState;
+  /**
+   * A river bear's swipe has just missed this fish while it waited below: the time to swim past while the bear
+   * rests (AI first-timer round 4; bearGoView). The bear's id, its stage-time end and its length (s).
+   */
+  bearGo?: { id: number; until: number; total: number };
 }
 
 const st = (w: World) => w.stage as unknown as ReturnState;
@@ -305,6 +310,37 @@ function stepLures(w: World, intent: { burst: boolean; actionPressed: boolean; b
   }
 }
 
+/**
+ * A river bear has swiped and missed a fish waiting below it, as its line says to (AI first-timer round 4: "drop back
+ * … until it swipes" never resolved on screen, and a fish that then swam on met the bear fishing again before it was
+ * past, 35 of 60 times on Field guide). The bear rests long enough for the fish to swim past it from where it waits:
+ * a reaction and the way to `return.bearGoPast` u above the bear at `return.bearGoSpeed`, at least `return.bearRest`,
+ * at most `return.bearRestMax` (0: the plain rest, as before). The moment is said (`return.bearGo`) and marked
+ * (bearGoView). Draws nothing from the rng.
+ */
+function goWindow(w: World, bear: Entity, sameBranch: boolean): void {
+  const p = w.p;
+  const max = p.get('return.bearRestMax');
+  const fish = w.body.pos;
+  // Past the fork a bear works one branch: a fish below the fork, or up that branch, has it in its way.
+  if (max <= 0 || (!sameBranch && fish.x > FORK) || isLipBear(bear)) return;
+  const s = st(w);
+  // Below the bear, in its stretch of river (the fish it warned at, perhaps dropped well back as its line says).
+  const below = bear.pos.x + RIVER_WARN_AHEAD - fish.x;
+  if (below <= 0 || below > RIVER_WARN_REACH + GO_BACK || Math.abs(fish.z - s.homeMouth) > RIVER_HALF + 1) return;
+  const way = bear.pos.x + p.get('return.bearGoPast') - fish.x;
+  const rest = Math.min(max, Math.max(p.get('return.bearRest'), p.get('return.bearReact') + way / p.get('return.bearGoSpeed')));
+  bear.timer = rest;
+  s.bearGo = { id: bear.id, until: w.stageTime + rest, total: rest };
+  w.emit('caption', 'return.bearGo');
+}
+
+/** A river bear warns at a fish within this many u of it along the river, and not more than RIVER_WARN_AHEAD above it. */
+const RIVER_WARN_REACH = 12;
+const RIVER_WARN_AHEAD = 4;
+/** A fish that dropped back this much (u) beyond the bear's warning reach still gets the go time. */
+const GO_BACK = 10;
+
 function stepBear(w: World, bear: Entity, dt: number): void {
   const p = w.p;
   const fish = w.body.pos;
@@ -317,7 +353,7 @@ function stepBear(w: World, bear: Entity, dt: number): void {
     // The lip bear holds off on Field guide's first tries at the falls, and warns longer on Wild (falls.ts).
     // Only a fish in the home river: a bear does not warn at a fish up a wrong river across the land (instruction audit).
     const inHome = Math.abs(fish.z - s.homeMouth) <= RIVER_HALF + 1;
-    if (inHome && Math.abs(fish.x - bear.pos.x) < 12 && fish.x < bear.pos.x + 4 && sameBranch && !lipBearHolds(w, bear)) {
+    if (inHome && Math.abs(fish.x - bear.pos.x) < RIVER_WARN_REACH && fish.x < bear.pos.x + RIVER_WARN_AHEAD && sameBranch && !lipBearHolds(w, bear)) {
       const warn = p.get('return.bearWarning') * lipBearWarnScale(w, bear);
       bear.state = 'warn';
       bear.timer = warn;
@@ -357,6 +393,7 @@ function stepBear(w: World, bear: Entity, dt: number): void {
     bear.timer = w.p.get('return.bearRest');
     // The lip bear has swiped and missed: the moment to leap (AI Wild playtest 3: nothing said when it was safe to go).
     if (isLipBear(bear) && s.falls && !s.falls.passed && w.status === 'playing' && leapPower(w) !== null) w.emit('caption', 'return.lipBearSwiped');
+    else if (w.status === 'playing') goWindow(w, bear, sameBranch);
   } else if (bear.state === 'rest' && bear.timer <= 0) {
     bear.state = 'idle';
   }
@@ -746,6 +783,32 @@ export function bearEscapeView(w: World): BearEscape | null {
   return escapeFrom(w, bear.home, bear.pos.x > FORK ? Math.sign(bear.pos.z - s.homeMouth) : 0);
 }
 
+/** The time to swim past a river bear that has swiped and missed (goWindow): where to go and the share of it left. */
+export interface BearGo {
+  /** Past the bear, mid-river at the fish's depth. */
+  at: Vec3;
+  /** 1 as the rest begins, 0 as the bear fishes again. */
+  left: number;
+}
+
+/** The go mark, while it is open and the fish is not yet past the bear (null otherwise). Pure. */
+export function bearGoView(w: World): BearGo | null {
+  if (w.stageId !== 'return' || w.challenge || !w.stage || w.status !== 'playing') return null;
+  const s = st(w);
+  const g = s.bearGo;
+  if (!g || w.stageTime >= g.until) return null;
+  const bear = w.entities.find((e) => e.id === g.id && e.alive && e.kind === 'bear');
+  if (!bear || bear.state !== 'rest') return null;
+  const fish = w.body.pos;
+  if (fish.x > bear.pos.x + RIVER_WARN_AHEAD) return null;
+  // Past the bear; for a bear up a branch and a fish still below the fork, first into that branch, clear of the divider.
+  const past = bear.pos.x + w.p.get('return.bearGoPast') + 1;
+  const x = bear.pos.x > FORK && fish.x < FORK + 1 ? Math.min(past, FORK + 4) : past;
+  const z = x > FORK ? s.homeMouth + s.homeSide * RIVER_HALF * 0.5 : s.homeMouth;
+  const y = Math.max(w.arena.floor(x, z) + 0.6, Math.min(w.arena.surfaceY - 0.5, fish.y));
+  return { at: v3(x, y, z), left: Math.max(0, Math.min(1, (g.until - w.stageTime) / g.total)) };
+}
+
 /** Seconds ahead along its way a fish counts as heading into a swipe (bearEscapeView). */
 const ESCAPE_LOOK = 1;
 
@@ -809,21 +872,62 @@ export function escapeFrom(w: World, aim: Vec3, branch: number, from: Vec3 = w.b
   return best;
 }
 
+/** A fish this far out from the river's middle (u) is clear of the divider's end on its side (walls(): it is 1 u either side). */
+const DIVIDE_CLEAR = 1.6;
+/** The "round the divide" point lies this far below the divider's end (u); the back-out point a little further. */
+const DIVIDE_BELOW = 1.5;
+const BACK_OUT_BELOW = 3;
+
+/** Where the fork's home mark points, and whether it is the way back out of the wrong branch. */
+export interface ForkWay {
+  at: Vec3;
+  /** In the wrong branch: the point is the way back out below the divider, not home itself. */
+  back: boolean;
+}
+
 /**
- * The home branch at the fork above the falls, for the HUD's "home" mark (AI first-timer round 2): while the fish is
- * near the fork in the home river and its scent is clear enough to say which branch (the line returnScent.ts says),
- * a point just up the home branch. Null for an unclear scent, which only says to try one. Pure.
+ * The way home at the fork above the falls, for the HUD's marks (AI first-timer round 2; AI Wild playtest 4): while the
+ * fish is near the fork in the home river and knows which branch is home (a clear enough scent, the line
+ * returnScent.ts says, or `known`: the other branch has been tried), a point it can swim straight to without meeting
+ * the divider between the branches:
+ * - on the home side of the river, or already up the home branch: a point just up the home branch;
+ * - below the fork on the other side: just below the divider's end on the home side (the mark had sat up the home
+ *   branch, so a fish arriving on the wrong side steered straight at it slid along the divider into the wrong branch,
+ *   and the mark then sat across the divider over the bank);
+ * - up the wrong branch: back down out of it below the divider (`back`).
+ * Null for an unclear scent with no branch tried, which only says to try one. Pure.
  */
-export function forkHome(w: World): Vec3 | null {
+export function forkWay(w: World, known = false): ForkWay | null {
   if (w.stageId !== 'return' || w.challenge || !w.stage) return null;
   const s = st(w);
   if (s.homeMouth === undefined) return null;
   const p = w.p;
   const fish = w.body.pos;
-  if (fish.x < FORK - p.get('return.forkSayFrom') || fish.x > FORK + p.get('return.forkMarkPast') || Math.abs(fish.z - s.homeMouth) > RIVER_HALF) return null;
-  if (worldClarity(w) < p.get('imprint.confusedBelow')) return null;
+  const off = (fish.z - s.homeMouth) * s.homeSide;
+  // Up the wrong branch the back-out mark shows all the way to its dead end (review 14: `return.wrongBranch` says
+  // "back out (marked)" from 6 u up to the dead end 30 u up, but the mark stopped at `return.forkMarkPast`, 10 u).
+  const upWrong = fish.x > FORK - DIVIDE_BELOW / 2 && off < 0;
+  if (fish.x < FORK - p.get('return.forkSayFrom') || (fish.x > FORK + p.get('return.forkMarkPast') && !upWrong) || Math.abs(fish.z - s.homeMouth) > RIVER_HALF) return null;
+  if (!known && worldClarity(w) < p.get('imprint.confusedBelow')) return null;
+  const depth = (x: number, z: number) => clamp(fish.y, w.arena.floor(x, z) + 0.8, -0.8);
+  const homeZ = s.homeMouth + s.homeSide * RIVER_HALF * 0.5;
+  if (upWrong) {
+    // Up the wrong branch (or at the divider's end on its side): back out below it, on the side it is on.
+    const x = FORK - BACK_OUT_BELOW;
+    const z = s.homeMouth - s.homeSide * Math.max(DIVIDE_CLEAR, Math.min(RIVER_HALF * 0.5, -off));
+    return { at: v3(x, depth(x, z), z), back: true };
+  }
+  if (fish.x < FORK && off < DIVIDE_CLEAR) {
+    const x = Math.min(FORK - DIVIDE_BELOW, fish.x + 4);
+    return { at: v3(x, depth(x, homeZ), homeZ), back: false };
+  }
   const x = Math.max(FORK + 4, fish.x + 5);
-  return v3(x, clamp(fish.y, w.arena.floor(x, s.homeMouth) + 0.8, -0.8), s.homeMouth + s.homeSide * RIVER_HALF * 0.5);
+  return { at: v3(x, depth(x, homeZ), homeZ), back: false };
+}
+
+/** The fork's home mark's point (forkWay), for a fish that knows which branch is home by its scent. Pure. */
+export function forkHome(w: World): Vec3 | null {
+  return forkWay(w)?.at ?? null;
 }
 
 export interface NetAhead {

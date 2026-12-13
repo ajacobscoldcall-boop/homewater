@@ -43,6 +43,8 @@ export interface ThreatMarker {
   left?: number;
   /** Behind the camera (vitals.ts placeOnScreen): pinned to an edge, its label says "behind" (behindLabels). */
   behind?: boolean;
+  /** How far to one side it lies before being pinned to an edge (vitals.ts placeOnScreen; MarkWords' behind hold). */
+  lateral?: number;
   /** How far above (+) or below (-) the fish the marked thing is, in world units, where known (vitals.ts MarkWords). */
   dy?: number;
 }

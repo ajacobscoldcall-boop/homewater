@@ -14,7 +14,7 @@
 import { fryView } from '../sim/stages/fry';
 import { smoltBirdCover, smoltSection, smoltView } from '../sim/stages/smolt';
 import type { World } from '../sim/world';
-import { tooShallowToDive, type ActiveThreat } from '../render/threats';
+import { fryCharWay, tooShallowToDive, type ActiveThreat } from '../render/threats';
 
 export const RIVER_WAY = {
   /** Seconds heading upstream (swimming) before the downstream mark shows. */
@@ -43,6 +43,8 @@ export const RIVER_WAY = {
 export interface SmoltWay {
   downstream: ActiveThreat | null;
   bank: boolean;
+  /** Which way to turn off the bank (bankTurnSide), held while the fish stays against it. */
+  bankSide: 1 | -1;
 }
 
 export class SmoltWayWatch {
@@ -53,11 +55,12 @@ export class SmoltWayWatch {
   private shown = false;
   private clearFor = 0;
   private bankFor = 0;
+  private bankSide: 1 | -1 = 1;
   private lastTime = 0;
 
   /** Call once a frame while the stage is played (`dt` 0 while paused). */
   step(w: World, dt: number): SmoltWay {
-    const none: SmoltWay = { downstream: null, bank: false };
+    const none: SmoltWay = { downstream: null, bank: false, bankSide: 1 };
     if (w.stageId !== 'smolt' || w.status !== 'playing') return none;
     const key = `${w.fish.id}|${w.stageIndex}`;
     // A new fish or stage, or the stage begun again (its clock went back: a playtest jump).
@@ -97,21 +100,75 @@ export class SmoltWayWatch {
     const az = fish.z + Math.sin(b.yaw) * RIVER_WAY.bankProbe;
     const a = w.arena;
     const land = az < a.min.z + r || az > a.max.z - r || a.floor(ax, az) + r > a.surfaceY - r;
+    const was = this.bankFor >= RIVER_WAY.bankAfter;
     this.bankFor = swimming && land ? this.bankFor + dt : 0;
-    return { downstream: this.shown ? downstreamMark(w) : null, bank: this.bankFor >= RIVER_WAY.bankAfter };
+    const bank = this.bankFor >= RIVER_WAY.bankAfter;
+    // The side is chosen as the chip comes and held while it stays, so it doesn't flip as the fish slides along.
+    if (bank && !was) this.bankSide = bankTurnSide(w, true);
+    // Nose-on to a bank the screen shows only the bank: the way on is marked as well (AI first-timer round 4). In the
+    // estuary, too, once the salt ring has filled: the way out to the open sea (it had waited for the fish to wander
+    // back into fresh water).
+    const v = smoltView(w);
+    const seaward = estuary && !!v && v.ready >= v.readyDone;
+    return { downstream: this.shown || bank || seaward ? downstreamMark(w, seaward || estuary) : null, bank, bankSide: this.bankSide };
   }
 }
 
+/**
+ * Which way to turn away from a bank the fish is pressed against (AI first-timer round 4: "turn away from it" said
+ * neither left nor right, and nose-on to a bank the screen showed only the bank), +1 right (the steerRight key raises
+ * the yaw), -1 left. Where the screen marks the way on (`wayOn`: the smolt run's downstream mark, the home river's
+ * upstream mark), the turn toward it (+x: downstream on the smolt run, upstream on the return) while the river goes on
+ * that way, so the chip and the mark's own turn words name the same key (review 13: nosed into a bank facing a little
+ * back the way it came, the chip named the turn back up the smolt river and the downstream mark beside it the other
+ * key). Otherwise, and where the river ends that way, the side with more open water within a few lengths; nearly even,
+ * the turn toward +x. Pure.
+ */
+export function bankTurnSide(w: World, wayOn = false): 1 | -1 {
+  const b = w.body;
+  const len = Math.max(0.6, b.scale);
+  const onWay: 1 | -1 = Math.cos(b.yaw + 1) >= Math.cos(b.yaw - 1) ? 1 : -1;
+  if (wayOn && BANK_TURN.reach.some((d) => waterDepth(w, b.pos.x + d * len, b.pos.z) > 0)) return onWay;
+  let right = 0;
+  let left = 0;
+  for (const a of BANK_TURN.angles) {
+    for (const d of BANK_TURN.reach) {
+      right += waterDepth(w, b.pos.x + Math.cos(b.yaw + a) * d * len, b.pos.z + Math.sin(b.yaw + a) * d * len);
+      left += waterDepth(w, b.pos.x + Math.cos(b.yaw - a) * d * len, b.pos.z + Math.sin(b.yaw - a) * d * len);
+    }
+  }
+  const total = right + left;
+  if (total > 0 && Math.abs(right - left) > BANK_TURN.even * total) return right > left ? 1 : -1;
+  return onWay;
+}
+
+/** bankTurnSide's probes: angles off the heading (rad) and distances (× the fish's length, at least 0.6 u). */
+export const BANK_TURN = { angles: [0.6, 1.1, 1.6], reach: [1.2, 2.5, 4], even: 0.15 } as const;
+
+/** Water depth at a point (0 on land, in a wall or out of the arena). */
+function waterDepth(w: World, x: number, z: number): number {
+  const a = w.arena;
+  if (x < a.min.x || x > a.max.x || z < a.min.z || z > a.max.z) return 0;
+  if (a.walls?.some((q) => x >= q.min.x && x <= q.max.x && z >= q.min.z && z <= q.max.z)) return 0;
+  return Math.max(0, a.surfaceY - a.floor(x, z));
+}
+
+/** The bank chip's caption: which way to turn. */
+export const bankChipId = (side: 1 | -1, stuck: boolean): string => (stuck ? (side > 0 ? 'return.cue.stuckRight' : 'return.cue.stuckLeft') : side > 0 ? 'smolt.cue.bankRight' : 'smolt.cue.bankLeft');
+
 /** The "downstream" mark: down the channel the fish is in, at its depth. */
-export function downstreamMark(w: World): ActiveThreat {
+export function downstreamMark(w: World, sea = false): ActiveThreat {
   const fish = w.body.pos;
   const x = Math.min(w.arena.max.x - 1, fish.x + RIVER_WAY.ahead);
   const c = smoltView(w)?.channel;
   const side = !!c && c.at === 'side' && x > c.x0 && x < c.x1;
   const z = side ? c!.sideZ(x) : 0;
   const at = { x, y: Math.max(w.arena.floor(x, z) + 0.6, Math.min(w.arena.surfaceY - 0.4, fish.y)), z };
-  return { id: -12, kind: 'downstream', marker: at, at, label: 'downstream · to the sea', hot: false, opening: true };
+  return { id: -12, kind: 'downstream', marker: at, at, label: sea ? RIVER_WAY_LABELS.sea : RIVER_WAY_LABELS.downstream, hot: false, opening: true };
 }
+
+/** The way-on mark's words: down the river, or out of the estuary. */
+export const RIVER_WAY_LABELS = { downstream: 'downstream · to the sea', sea: 'to the open sea' } as const;
 
 /**
  * The smolt run's bird chip while a bird's shadow warns (null otherwise, and under cover): below its reach, within it
@@ -129,6 +186,9 @@ export function smoltBirdChip(w: World): { id: string; calm: boolean } | null {
  * (a char that loses a fry in the weeds turns back at once, so "while it chases" would show for a frame).
  */
 export function fryCoverChip(w: World): { id: string; calm: boolean } | null {
+  // Out in open water, a Dolly Varden hunting the fry (AI first-timer round 4: in the deep by day the guide's step
+  // covered the char's line, and nothing said one had begun to hunt): swim on away from it.
+  if (fryCharWay(w) === 'away') return { id: 'fry.cue.charAway', calm: false };
   const v = fryView(w);
   if (!v || !v.inWeeds || (v.phase !== 'lesson' && v.phase !== 'summer' && v.phase !== 'second')) return null;
   const fish = w.body.pos;

@@ -32,7 +32,7 @@
 #touch .t-details { font-style: italic; font-family: var(--f-display) !important; font-size: 20px !important; }
 
 /* The HUD on a touch screen: rings and details top left, captions bottom middle, the keyboard hint gone. */
-:root[data-touch='on'] #hud-top { right: 130px; }
+:root[data-touch='on'] #hud-top { right: 130px; align-items: flex-start; }
 :root[data-touch='on'] #hud-vitals-wrap { bottom: auto; top: 54px; }
 :root[data-touch='on'] #hud-bars { bottom: auto; top: 112px; }
 :root[data-touch='on'] #guide { top: 112px; width: min(340px, 40%); }
@@ -78,6 +78,15 @@ body.paused #journal-chip { visibility: hidden; }
   :root[data-touch='on'] #guide .controls-picture { display: none; }
   :root[data-touch='on'] #journal-chip { top: 64px; }
   :root[data-touch='on'] #hud-objective { font-size: 12px; }
+  /* Details (i) on a phone (AI phone playtest 4: its rows drew under the Field guide's box, and the objective ran as
+     bare text into the i button). While Details is open its rows take the guide's place (the guide comes back when it
+     closes), on a dark panel; the objective is boxed, clear of Details and Pause. */
+  :root[data-touch='on'] #hud:has(#hud-bars:not([hidden])) #guide { visibility: hidden; }
+  :root[data-touch='on'] #app:has(#hud-bars:not([hidden])) #journal-chip { visibility: hidden; }
+  :root[data-touch='on'] #hud-bars { gap: 3px; padding: 6px 10px; background: rgba(8, 26, 30, 0.82); border-radius: 4px; font-size: 11px; }
+  :root[data-touch='on'] #hud-bars .bar { grid-template-columns: 82px 110px; gap: 6px; }
+  :root[data-touch='on'] #hud-top { right: 136px; }
+  :root[data-touch='on'] #hud-objective:not(:empty) { max-width: min(42ch, 34vw); padding: 5px 9px; background: rgba(8, 26, 30, 0.78); border-radius: 4px; text-align: left; text-shadow: none; }
 }
 
 /* Portrait phone: ask for landscape. */

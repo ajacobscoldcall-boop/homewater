@@ -68,8 +68,8 @@ import { ReddSiteRings } from './reddSites';
 import { buildGillnet } from './gillnet';
 import { plantView } from './env/kit';
 import { BROOD_TINT } from './youGlowConfig';
-import { PLANT_NEAR, CAMERA, LENS } from './cameraConfig';
-import { lensFade, lensFadeOn } from './lensFade';
+import { PLANT_NEAR, CAMERA, LENS, FRAME_SHIFT } from './cameraConfig';
+import { lensCone, lensFade, lensFadeOn, lensFish } from './lensFade';
 import { bodyCapsule } from './hunterBody';
 import type { Capsule } from './hunterLens';
 import { SceneryProbe } from './sceneryProbe';
@@ -407,6 +407,42 @@ export class Renderer {
     this.camera.updateProjectionMatrix();
   }
 
+  /**
+   * The picture's shift on a short touch screen (shares of the window: + moves the scene right, + down), as drawn now,
+   * and the one asked for (ui/fishFrame.ts; AI phone playtest 4: the fish was framed under the Field guide box and the
+   * controls). A shift of the camera's view window: the camera and everything it reads stay where they are.
+   */
+  readonly frameShift = { x: 0, y: 0 };
+  private frameTarget = { x: 0, y: 0 };
+
+  setFrameTarget(x: number, y: number): void {
+    this.frameTarget.x = x;
+    this.frameTarget.y = y;
+  }
+
+  private applyFrameShift(dt: number, none: boolean): void {
+    const s = this.frameShift;
+    const tx = none ? 0 : this.frameTarget.x;
+    const ty = none ? 0 : this.frameTarget.y;
+    const k = dt <= 0 ? (none ? 1 : 0) : 1 - Math.exp(-dt / FRAME_SHIFT.ease);
+    s.x += (tx - s.x) * k;
+    s.y += (ty - s.y) * k;
+    if (Math.abs(s.x) < 1e-4 && Math.abs(s.y) < 1e-4) {
+      s.x = 0;
+      s.y = 0;
+    }
+    const cam = this.camera;
+    if (s.x === 0 && s.y === 0) {
+      if (cam.view?.enabled) cam.clearViewOffset();
+      return;
+    }
+    const fh = 1000;
+    const fw = fh * cam.aspect;
+    const v = cam.view;
+    if (v?.enabled && v.fullWidth === fw && v.offsetX === -s.x * fw && v.offsetY === -s.y * fh) return;
+    cam.setViewOffset(fw, fh, -s.x * fw, -s.y * fh, fw, fh);
+  }
+
   /** Screen position (0..1) of a world point, and whether it is behind the camera. */
   project(x: number, y: number, z: number): { x: number; y: number; behind: boolean } {
     // Called for every threat marker every frame: reuse vectors.
@@ -463,9 +499,14 @@ export class Renderer {
     if (photo) {
       plantView.fish.value.w = 0;
       lensFade.value.x = 0;
+      lensFish.value.w = 0;
+      this.applyFrameShift(0, true);
       this.photo.place(this.camera, w, this.player);
     }
-    else this.updateCamera(w, frameDt);
+    else {
+      this.updateCamera(w, frameDt);
+      this.applyFrameShift(frameDt, this.cameraMode === 'first' || !!this.cinematics.active || w.status !== 'playing');
+    }
     this.player?.updateMatrixWorld();
     this.youGlow.update(w, this.player, photo || this.cues.doc);
     this.gore.update(w, frameDt, this.player, this.objects, this.camera, { wide: this.lensCare && this.cameraMode !== 'first' && !photo, reducedMotion: access().reducedMotion, probe: this.cameraProbe(w) });
@@ -1726,6 +1767,15 @@ export class Renderer {
     );
     // Hunters' parts right by the lens dither out too (lensFade.ts); not in first person or photo mode.
     lensFade.value.set(on && this.lensCare ? 1 : 0, d * LENS.fade.gone, d * LENS.fade.full);
+    // ...and their parts between the camera and the fish, so a hunter at the lens never hides the fish whole (AI phone
+    // playtest 4). The cone's size follows the fish's ring on screen; not in a death beat, which frames the killer.
+    const cam = this.camera;
+    cam.updateMatrixWorld();
+    const fv = camFish.applyMatrix4(cam.matrixWorldInverse);
+    lensFish.value.set(fv.x, fv.y, fv.z, on && this.lensCare && w.status === 'playing' ? 1 : 0);
+    const C = LENS.cone;
+    const a = Math.atan(C.size * 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
+    lensCone.value.set(Math.cos(a * C.outer), Math.cos(a * C.inner), C.share, 0);
   }
 }
 

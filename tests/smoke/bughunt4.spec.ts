@@ -26,7 +26,10 @@ test('the ocean map clears the guide, and a sibling in the lake is told where it
     window.__hw!.step(10);
   });
   await expect(page.locator('#hud-oceanmap')).not.toHaveAttribute('hidden', '');
-  const [map, guide] = await Promise.all([page.locator('#hud-oceanmap').boundingBox(), page.locator('#guide').boundingBox()]);
+  // Both boxes are laid out a frame or two after the skip begins; on a slow machine wait for them rather than read once.
+  const boxes = () => Promise.all([page.locator('#hud-oceanmap').boundingBox(), page.locator('#guide').boundingBox()]);
+  await expect.poll(async () => (await boxes()).every((b) => b && b.width > 0)).toBe(true);
+  const [map, guide] = await boxes();
   expect(map && guide).toBeTruthy();
   const overlap = map!.x < guide!.x + guide!.width && guide!.x < map!.x + map!.width && map!.y < guide!.y + guide!.height && guide!.y < map!.y + map!.height;
   expect(overlap).toBe(false);
@@ -43,7 +46,10 @@ test('the ocean map clears the guide, and a sibling in the lake is told where it
   // The death beat plays in wall time and the screens fade over each other: wait for the sibling screen first, with
   // the time the other tests allow on a slow runner (life.spec, playlog.spec).
   await expect(page.locator('#screen')).toContainText('A sibling carries on', { timeout: 30_000 });
-  await page.click('#btn-accept-name', { timeout: 30_000 });
+  // Past the egg the game may hold pointer lock, which takes Playwright's mouse clicks (CLAUDE.md: click through the
+  // DOM there); the button must be there and enabled first.
+  await expect(page.locator('#btn-accept-name')).toBeEnabled();
+  await page.evaluate(() => document.getElementById('btn-accept-name')?.click());
   await expect(page.locator('#card-place')).toContainText('into the lake');
   await page.evaluate(() => document.getElementById('btn-play')?.click());
   await page.evaluate(() => window.__hw?.step(60 * 4));

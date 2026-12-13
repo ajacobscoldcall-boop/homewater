@@ -2,12 +2,16 @@
  * Where to go, shown on screen (AI first-timer round 2, docs/aiplay/fixes-firsttimer2.md). Pure, given the world and a
  * projection; screens/play.ts adds the marks to the threat markers and vitals.ts the chips.
  *
- * - The fork above the falls: for a clear home scent, a soft blue "home" ring up the home branch (return.ts forkHome).
+ * - The fork above the falls: for a clear home scent (or once the other branch has been tried), a soft blue "home" ring
+ *   the fish can swim straight to without meeting the divider: up the home branch, or first round the divider's end
+ *   on the home side; up the wrong branch a "back out" ring below the divider instead (return.ts forkWay).
  * - The lake's home water: once the colours are on and the fish has lost the home plume for a while (longer for an
  *   unclear scent), a soft blue "home" ring on the nearest point of the plume, or an arrow at the edge toward it
  *   (returnLake.ts lakeHomeView). In Documentary view a blue light at the edge instead, as for the magnetic track.
  * - A warning river bear: a green "out of reach" mark on the nearest spot its swipe would not reach (return.ts
  *   bearEscape), so "drop back into the pool below" is findable.
+ * - A river bear that has swiped and missed (AI first-timer round 4): a green "go now · past the bear" mark past it,
+ *   with a pie that empties as its rest runs out (return.ts bearGoView), so "until it swipes" has an end on screen.
  * - The practice ledge: an "ledge · hop" mark while the Field guide's step about it is up.
  * - Hooked: how many more bursts tear the hook free (return.ts hookView).
  * - Silt in the egg: the nearest stone's open gap, marked "moving water", and a chip by the yolk ring while the alevin
@@ -15,8 +19,10 @@
  */
 import { alevinView } from '../sim/stages/egg';
 import { fallsView } from '../sim/stages/falls';
-import { bearEscapeView, forkHome, hookView, returnLayout } from '../sim/stages/return';
+import { bearEscapeView, bearGoView, forkWay, hookView, returnLayout } from '../sim/stages/return';
 import { lakeHomeView } from '../sim/stages/returnLake';
+import { bankTurnSide } from './riverWay';
+import { FALLS_WAY, fallsWayPoint } from './fallsWay';
 import type { World } from '../sim/world';
 import type { ThreatMarker } from './hudView';
 import { placeOnScreen } from './vitals';
@@ -37,23 +43,43 @@ export const WAY_CUES = {
   homeEdge: 0.55,
 } as const;
 
-/** The home water's mark in the lake (null unless the fish has lost it long enough). */
-export function homeMark(w: World, project: Project): ThreatMarker | null {
-  const at = homePoint(w);
-  if (!at) return null;
-  return { ...placeOnScreen(project(at.x, at.y, at.z)), label: 'home', hot: false, pull: true };
+/** The home water's mark: the fork's way home (or back out of the wrong branch), or the lake's home water once lost. */
+export function homeMark(w: World, project: Project, known = false): ThreatMarker | null {
+  const way = homeWay(w, known);
+  if (!way) return null;
+  const at = way.at;
+  return { ...placeOnScreen(project(at.x, at.y, at.z)), label: way.back ? HOME_LABELS.back : HOME_LABELS.home, hot: false, pull: true };
 }
 
-/** Where the home mark points: the home branch at the fork (a clear scent), or the lake's home plume once lost. */
-export function homePoint(w: World): { x: number; y: number; z: number } | null {
+/** The home marks' words (AI Wild playtest 4: up the wrong branch the HOME ring sat across the divider). */
+export const HOME_LABELS = { home: 'home', back: 'back out' } as const;
+
+/** Where the home mark points, and whether that is the way back out of the wrong branch at the fork. */
+export function homeWay(w: World, known = false): { at: { x: number; y: number; z: number }; back: boolean } | null {
   const v = lakeHomeView(w);
-  if (v?.showPull) return v.pull;
-  return forkHome(w);
+  if (v?.showPull) return { at: v.pull, back: false };
+  return forkWay(w, known);
+}
+
+/** Where the home mark points (`known`: the fork's other branch has been tried, so home is known by elimination). */
+export function homePoint(w: World, known = false): { x: number; y: number; z: number } | null {
+  return homeWay(w, known)?.at ?? null;
 }
 
 /** Documentary view: the edge light toward the home water while it is off screen. */
-export function homeEdgeCue(w: World, project: Project): { angle: number; strength: number } | null {
-  const at = homePoint(w);
+export function homeEdgeCue(w: World, project: Project, known = false): { angle: number; strength: number } | null {
+  const at = homePoint(w, known);
+  if (!at) return null;
+  const p = placeOnScreen(project(at.x, at.y, at.z));
+  return p.off ? { angle: p.angle, strength: WAY_CUES.homeEdge } : null;
+}
+
+/**
+ * Documentary view: the smolt run's way on (riverWay.ts downstreamMark: down the river, or out to the open sea once ready
+ * in the estuary) as a light at the edge while it is off screen (review 13: `estuary.ready` says "the way marked", and
+ * Documentary view drew no mark).
+ */
+export function wayOnEdgeCue(at: { x: number; y: number; z: number } | null, project: Project): { angle: number; strength: number } | null {
   if (!at) return null;
   const p = placeOnScreen(project(at.x, at.y, at.z));
   return p.off ? { angle: p.angle, strength: WAY_CUES.homeEdge } : null;
@@ -68,6 +94,16 @@ export function escapeMark(w: World, project: Project): ThreatMarker | null {
   const at = e.at;
   return { ...placeOnScreen(project(at.x, at.y, at.z)), label: e.drift ? ESCAPE_LABELS.drift : ESCAPE_LABELS.swim, hot: false, opening: true, ...(e.drift ? { kind: 'drift' as const } : {}) };
 }
+
+/** The go mark while a river bear rests after a swipe that missed (null otherwise). */
+export function goMark(w: World, project: Project): ThreatMarker | null {
+  const g = bearGoView(w);
+  if (!g) return null;
+  return { ...placeOnScreen(project(g.at.x, g.at.y, g.at.z)), label: GO_LABEL, hot: false, opening: true, left: g.left, dy: g.at.y - w.body.pos.y };
+}
+
+/** The go mark's words. */
+export const GO_LABEL = 'go now · past the bear';
 
 /** The out-of-reach mark's words. */
 export const ESCAPE_LABELS = { swim: 'out of reach', drift: 'out of reach · let go, drift back' } as const;
@@ -134,8 +170,9 @@ export function siltChipId(w: World): string {
 
 /**
  * The fork's branch already tried (AI first-timer round 2b: "This branch is not home" came twice for the same branch,
- * which looks just like the other from inside): once the fish has been up the other branch, a pale "tried · not home"
- * mark at its mouth while the fish is near the fork. Remembered per fish.
+ * which looks just like the other from inside): once the fish has been up the other branch, a pale "wrong branch ·
+ * tried" mark at its mouth while the fish is near the fork (AI Wild playtest 4: "tried · not home" read as a target
+ * named home). Remembered per fish; once tried, the home mark shows the other branch whatever the scent.
  */
 export class BranchMemory {
   private fish = '';
@@ -161,11 +198,16 @@ export class BranchMemory {
     if (!lay) return null;
     const f = w.body.pos;
     if (f.x < lay.fork - WAY_CUES.branchNear || f.x > lay.fork + WAY_CUES.branchNear || Math.abs(f.z - lay.homeMouth) > lay.riverHalf) return null;
+    // Not while the fish is up that branch: the "back out" mark leads out of it (AI Wild playtest 4).
+    if (f.x > lay.fork && Math.sign(f.z - lay.homeMouth) === -lay.homeSide) return null;
     const x = lay.fork + WAY_CUES.branchIn;
     const z = lay.homeMouth - lay.homeSide * lay.riverHalf * 0.5;
-    return { ...placeOnScreen(project(x, Math.min(-0.8, f.y), z)), label: 'tried · not home', hot: false, kind: 'sighting' };
+    return { ...placeOnScreen(project(x, Math.min(-0.8, f.y), z)), label: TRIED_LABEL, hot: false, kind: 'sighting' };
   }
 }
+
+/** The tried branch's mark. */
+export const TRIED_LABEL = 'wrong branch · tried';
 
 /** Tuning for the stuck and upstream cues (AI Wild playtest 3). */
 export const STUCK = {
@@ -189,6 +231,18 @@ export const STUCK = {
   bankWater: 0.9,
   /** The upstream mark lies this far (u) up the river from the fish. */
   lead: 9,
+  /**
+   * Sooner (AI Wild playtest 4: after a bear wait or a missed leap the current had turned the fish round, and one swam
+   * back down the whole river and out into the coast's nets with nothing on screen): facing downstream in the home
+   * river for `turnedAfter` s, swimming or not, or carried or swimming back `driftBack` u below the furthest it had
+   * reached (moving or facing downstream), also shows the upstream mark. Not in the plunge pool below the falls, whose
+   * own marks say where to go (fallsWay.ts).
+   */
+  turnedAfter: 1.5,
+  driftBack: 6,
+  forkClear: 12,
+  /** Heading down the home river within `mouthWarn` u of its mouth, after having been further up: a line says so. */
+  mouthWarn: 18,
 } as const;
 
 /**
@@ -206,17 +260,29 @@ export class StuckWatch {
   private downT = 0;
   private upT = 0;
   private lostWay = false;
+  private furthest = -Infinity;
+  private turnedT = 0;
+  private leaveSaid = false;
   /** Swimming on the spot (the chip). */
   stuck = false;
+  /** Which way to turn off the bank (riverWay.ts bankTurnSide), chosen as the chip comes and held while it stays. */
+  side: 1 | -1 = 1;
+  /** Heading back out of the home river's mouth: true for one frame, when its line should be said. */
+  leaving = false;
 
-  step(w: World, dt: number, playing: boolean): void {
+  /** `known`: the fork's other branch has been tried (BranchMemory), as the home mark is given it. */
+  step(w: World, dt: number, playing: boolean, known = false): void {
     const key = `${w.fish.id}|${w.stageIndex}`;
     if (key !== this.fish || w.stageId !== 'return' || w.challenge) {
       this.fish = key;
       this.stuckT = this.downT = this.upT = 0;
       this.lostWay = false;
       this.stuck = false;
+      this.furthest = -Infinity;
+      this.turnedT = 0;
+      this.leaveSaid = false;
     }
+    this.leaving = false;
     if (w.stageId !== 'return' || w.challenge || !playing) return;
     const b = w.body;
     const ground = Math.hypot(b.vel.x, b.vel.z);
@@ -228,7 +294,10 @@ export class StuckWatch {
     const nowhere = along < STUCK.speed && (bankAhead || ground < STUCK.speed);
     if (b.thrust >= STUCK.pushing && nowhere && !atFalls) this.stuckT += dt;
     else if (along > STUCK.free || b.thrust < STUCK.pushing) this.stuckT = 0;
+    const was = this.stuck;
     this.stuck = this.stuckT >= STUCK.after;
+    // Where the upstream mark shows (point), the chip names the turn toward it (review 13: the two named opposite keys).
+    if (this.stuck && !was) this.side = stuckTurnSide(w, known);
     // Heading down the home river (not letting go to drop back from a bear, which the out-of-reach mark shows).
     const lay = returnLayout(w);
     const inRiver = !!lay && b.pos.x > lay.coast && b.pos.x < lay.riverEnd && Math.abs(b.pos.z - lay.homeMouth) <= lay.riverHalf + 1;
@@ -237,6 +306,23 @@ export class StuckWatch {
     if (inRiver && c < STUCK.downCos && b.thrust > 0.2 && !fleeing) this.downT += dt;
     else if (c > STUCK.upCos) this.upT += dt;
     if (this.downT >= STUCK.downAfter) this.lostWay = true;
+    // Sooner, outside the plunge pool (whose marks say where to go): turned downstream a moment, or carried back.
+    // Not in the plunge pool, nor by the fork, where the fork's marks say which way (a fish backing out of the wrong
+    // branch, as its line says, is going downstream on purpose).
+    const pool = inPlungePool(w) || (!!lay && b.pos.x > lay.fork - STUCK.forkClear);
+    if (inRiver) this.furthest = Math.max(this.furthest, b.pos.x);
+    if (inRiver && !pool && !fleeing && c < STUCK.downCos) this.turnedT += dt;
+    else this.turnedT = 0;
+    const carried = inRiver && !pool && !fleeing && b.pos.x < this.furthest - STUCK.driftBack && (b.vel.x < -0.3 || c < 0);
+    if (this.turnedT >= STUCK.turnedAfter || carried) this.lostWay = true;
+    // Heading back out of the home river's mouth after having been further up: say so once (again after turning back up).
+    const nearMouth = !!lay && inRiver && b.pos.x < lay.coast + STUCK.mouthWarn && this.furthest > lay.coast + STUCK.mouthWarn + 4;
+    if (nearMouth && (c < STUCK.downCos || b.vel.x < -1) && !this.leaveSaid) {
+      this.leaveSaid = true;
+      this.leaving = true;
+      this.lostWay = true;
+    }
+    if (lay && b.pos.x > lay.coast + STUCK.mouthWarn + 4) this.leaveSaid = false;
     if (this.upT >= STUCK.upAfter) {
       this.lostWay = false;
       this.downT = 0;
@@ -245,13 +331,20 @@ export class StuckWatch {
     if (c <= STUCK.upCos) this.upT = 0;
   }
 
-  /** Where "upstream" points, or null (world units). */
-  point(w: World): { at: { x: number; y: number; z: number }; label: string } | null {
+  /**
+   * Where "upstream" points, or null (world units). `known`: the fork's other branch has been tried (BranchMemory), as
+   * the home mark is given it.
+   */
+  point(w: World, known = false): { at: { x: number; y: number; z: number }; label: string } | null {
     const lay = returnLayout(w);
     if (!lay) return null;
     const f = w.body.pos;
     const inRiver = f.x > lay.coast && f.x < lay.riverEnd && Math.abs(f.z - lay.homeMouth) <= lay.riverHalf + 1;
     if (inRiver && (this.stuck || this.lostWay)) {
+      // One mark per place (merge of the phone, first-timer and Wild fixes of 13 Dec): in the plunge pool the falls'
+      // own mark leads (fallsWay.ts), and by the fork its HOME or "back out" mark does (forkWay), so "upstream" never
+      // sits on or beside them.
+      if (inPlungePool(w) || forkWay(w, known)) return null;
       // Up the wrong branch past the fork there is no upstream to point to: it dead-ends, and "back out and try the
       // other" is what its line says (review 12: the mark pointed on up the wrong branch while the fish backed out as
       // told, and into the dead end's wall while it was pressed against it).
@@ -268,11 +361,70 @@ export class StuckWatch {
   }
 
   /** The mark (soft blue, as the track's pull), or null. */
-  mark(w: World, project: Project): ThreatMarker | null {
-    const u = this.point(w);
+  mark(w: World, project: Project, known = false): ThreatMarker | null {
+    const u = this.point(w, known);
     if (!u) return null;
     return { ...placeOnScreen(project(u.at.x, u.at.y, u.at.z)), label: u.label, hot: false, pull: true, dy: u.at.y - w.body.pos.y };
   }
+}
+
+/**
+ * In the plunge pool below the falls, or just below it, not yet over them: wherever the falls' own marks show
+ * (fallsWay.ts, from `FALLS_WAY.below` u below the pool's foot). Review 14: from 1 u below it, so a fish carried out
+ * of the pool after a miss had "upstream" and "run from here" both on screen for a second or so.
+ */
+function inPlungePool(w: World): boolean {
+  const f = fallsView(w);
+  const x = w.body.pos.x;
+  return !!f && !f.passed && x > f.poolStart - FALLS_WAY.below && x < f.lipEnd;
+}
+
+/**
+ * Documentary view: the edge light toward the upstream mark while it is off screen (review 14: `return.leavingHome`
+ * says "home is upstream (marked)", and Documentary view draws no marks). Null when the mark would not show.
+ */
+export function upstreamEdgeCue(watch: StuckWatch, w: World, project: Project, known = false): { angle: number; strength: number } | null {
+  const u = watch.point(w, known);
+  if (!u) return null;
+  const p = placeOnScreen(project(u.at.x, u.at.y, u.at.z));
+  return p.off ? { angle: p.angle, strength: WAY_CUES.homeEdge } : null;
+}
+
+/**
+ * Which way the stuck chip says to turn (review 13's rule with the Wild round-four marks): toward whichever way-on mark
+ * shows, so the chip and the mark's own turn words name the same key. In the plunge pool the falls' mark ("run from
+ * here" / "leap here": fallsWay.ts), by the fork its HOME or "back out" mark (forkWay), elsewhere in the home river the
+ * upstream mark (bankTurnSide with the way on); where none shows, the side with open water. Pure.
+ */
+export function stuckTurnSide(w: World, known = false): 1 | -1 {
+  const lay = returnLayout(w);
+  const f = w.body.pos;
+  const inRiver = !!lay && f.x > lay.coast && f.x < lay.riverEnd && Math.abs(f.z - lay.homeMouth) <= lay.riverHalf + 1;
+  if (inRiver) {
+    const at = (inPlungePool(w) ? fallsWayPoint(w)?.at : null) ?? forkWay(w, known)?.at;
+    if (at) return turnToward(w, at.x, at.z);
+  }
+  return bankTurnSide(w, upstreamMarked(w));
+}
+
+/** The turn (+1 right: the steerRight key raises the yaw; -1 left) that brings the heading round toward a point. */
+function turnToward(w: World, x: number, z: number): 1 | -1 {
+  const b = w.body;
+  const want = Math.atan2(z - b.pos.z, x - b.pos.x);
+  const d = Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw));
+  return d >= 0 ? 1 : -1;
+}
+
+/**
+ * Whether a stuck fish here gets the upstream mark (StuckWatch.point): in the home river, not up its wrong branch, and
+ * not in the plunge pool, where the falls' mark leads (stuckTurnSide asks the fork's mark first).
+ */
+function upstreamMarked(w: World): boolean {
+  const lay = returnLayout(w);
+  if (!lay || inPlungePool(w)) return false;
+  const f = w.body.pos;
+  const inRiver = f.x > lay.coast && f.x < lay.riverEnd && Math.abs(f.z - lay.homeMouth) <= lay.riverHalf + 1;
+  return inRiver && !(f.x > lay.fork && Math.sign(f.z - lay.homeMouth) !== lay.homeSide);
 }
 
 /** Water too shallow for the fish (or out of the arena) just ahead of its nose: the bank. */

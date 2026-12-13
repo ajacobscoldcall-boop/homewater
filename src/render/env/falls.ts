@@ -69,6 +69,8 @@ export function buildFalls(w: World, detail: Detail): FallsParts | null {
   const pillars = instanced(tall, rockMat, tallStones);
   if (pillars) {
     pillars.userData.cameraPass = true;
+    // ...but never stops inside one (AI phone playtest 4: in the plunge pool the camera rested inside a boulder).
+    pillars.userData.cameraNoRest = true;
     group.add(pillars);
   }
   // The foot of the falls: big stones fallen from the step, clear of the launch area under the low step.

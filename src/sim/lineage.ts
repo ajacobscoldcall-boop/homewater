@@ -98,10 +98,19 @@ export const lineageName = (l: Lineage): string => l.usedNames[0] ?? l.records[0
 /** Every name a line has used (its named fish, its records and its current fish), so a stray founding a new line in the same river is offered fresh names (bug hunt 7). */
 export const namesTaken = (l: Pick<Lineage, 'usedNames' | 'records' | 'current'>): string[] => [...new Set([...l.usedNames, ...l.records.map((r) => r.name), l.current.name])];
 
+/**
+ * Names that are also words the game uses for a danger or an instruction, never suggested (AI first-timer round 4: a
+ * first fish called "Silt" in a nest where "silt" is a hazard on screen). They stay in NAMES, so a player may still
+ * type one; the naming screen's suggestions and the offspring's names leave them out (review 13: the offspring were
+ * still named from the whole list, and the naming screen keeps a chosen offspring's name).
+ */
+export const HAZARD_NAMES: ReadonlySet<string> = new Set(['Silt', 'Drift', 'Rush', 'Eddy']);
+const SUGGESTED: readonly string[] = NAMES.filter((n) => !HAZARD_NAMES.has(n));
+
 export function suggestName(rng: Rng, used: readonly string[]): string {
-  const free = NAMES.filter((n) => !used.includes(n));
+  const free = SUGGESTED.filter((n) => !used.includes(n));
   if (free.length) return rng.pick(free);
-  return `${rng.pick(NAMES)} ${['II', 'III', 'IV', 'V'][rng.int(0, 4)] ?? 'II'}`;
+  return `${rng.pick(SUGGESTED)} ${['II', 'III', 'IV', 'V'][rng.int(0, 4)] ?? 'II'}`;
 }
 
 export interface FoundOptions {

@@ -520,6 +520,22 @@ body.title-backdrop #screen { background: radial-gradient(ellipse 50% 70% at 50%
   .panel.title h1 { font-size: 54px; }
   .panel.title .title-head > p:not(.label) { font-size: 14px; line-height: 1.45; }
 }
+/* A stage card on a short window (AI phone playtest 4: the objective faded out behind the pinned Continue button and the
+   journal chip sat over the card's first line). What to do comes right after the place line, the year and the line
+   carried from the last stage after it; the card is tighter; the journal chip waits off the card; and "More below"
+   shows above the pinned button while the card scrolls on (screens/screen.ts). */
+@media (max-height: 520px) {
+  .panel.stage-card { gap: 8px; padding-top: 14px; }
+  .panel.stage-card h2 { margin: 0; }
+  .panel.stage-card > #card-objective { order: 1; font-size: 14px; line-height: 1.4; padding: 5px 10px; }
+  .panel.stage-card > #card-guided { order: 1; }
+  .panel.stage-card > #card-year, .panel.stage-card > #year-effects { order: 2; }
+  .panel.stage-card > #stage-note { order: 3; font-size: 14px; }
+  .panel.stage-card > .stage-card-map { order: 4; }
+  .panel.stage-card > .sticky-actions { order: 5; }
+  #app:has(#screen > .panel) #journal-chip { visibility: hidden; }
+  #screen-more.over-pinned { bottom: 14px; }
+}
 /* The pause menu on a short window: its five choices on one screen, the controls line below them. */
 @media (max-height: 520px) {
   .panel.pause { gap: 10px; padding: 18px 24px; }

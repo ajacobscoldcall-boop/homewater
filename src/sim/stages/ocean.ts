@@ -549,6 +549,8 @@ export interface OceanView {
   patches: { x: number; y: number; z: number; shallow: boolean; left: number; rich: boolean }[];
   /** The fish is where this season's predator hunts. */
   exposed: boolean;
+  /** Food eaten this season (AI first-timer round 4: at sea nothing showed whether the fish had eaten). */
+  bites: number;
 }
 
 export function oceanView(w: World): OceanView | null {
@@ -582,6 +584,7 @@ export function oceanView(w: World): OceanView | null {
     crowded: crowdedYear(w),
     patches: ((rich) => s.patches.map((pa) => ({ ...pa.center, shallow: pa.shallow, left: pa.budget, rich: pa === rich })))(s.patches.length ? richPatch(w) : null),
     exposed: inHuntZone(w),
+    bites: s.seasonBites,
   };
 }
 

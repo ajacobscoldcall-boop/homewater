@@ -24,6 +24,14 @@ export const FOOD_MARKS = {
   thickOver: 1.15,
   /** Fry: by day, food above this depth (u below the surface) is passed over if there is deeper food. */
   fryDayDepth: 3.5,
+  /**
+   * At sea (AI first-timer round 4: a fish that swam to the marked patch and stayed at its middle ate nothing in a
+   * season, 0.4 bites against 4-5 for one that chased them, because the food circles the patch's middle): within
+   * `seaNear` u of a patch, while the guide asks to feed or the fish has eaten nothing for `seaHungry` s, the nearest
+   * bite there is marked "food".
+   */
+  seaNear: 12,
+  seaHungry: 4,
 } as const;
 
 export type MarkKind = 'food' | 'sighting';
@@ -82,7 +90,7 @@ const HUNTER_LABEL: Record<string, string> = { seal: 'seal passing', orca: 'orca
  * The marks to show now. `pointFood`: the guide's step asks to feed (fry). `seasonAge`: seconds since this season at
  * sea began (Infinity outside a season).
  */
-export function foodMarks(w: World, o: { pointFood: boolean; day: boolean; seasonAge: number }): Mark[] {
+export function foodMarks(w: World, o: { pointFood: boolean; day: boolean; seasonAge: number; sinceBite?: number }): Mark[] {
   const out: Mark[] = [];
   const fish = w.body.pos;
   if (w.stageId === 'fry' && o.pointFood) {
@@ -101,6 +109,12 @@ export function foodMarks(w: World, o: { pointFood: boolean; day: boolean; seaso
     const far = patches.every((p) => Math.hypot(p.x - fish.x, p.y - fish.y, p.z - fish.z) > FOOD_MARKS.seaFar);
     if (patches.length && (o.seasonAge < FOOD_MARKS.seaShow || far)) {
       for (const p of patches) out.push({ x: p.x, y: p.y, z: p.z, label: p.rich ? 'thick food' : 'thin food', kind: 'food' });
+    }
+    // At a patch: the nearest bite, while the guide asks to feed or the fish has gone a while without one.
+    const near = patches.find((p) => Math.hypot(p.x - fish.x, p.y - fish.y, p.z - fish.z) < FOOD_MARKS.seaNear);
+    if (near && (o.pointFood || (o.sinceBite ?? 0) >= FOOD_MARKS.seaHungry)) {
+      const bite = nearestFryFood(w.live('herring').filter((e) => e.home && Math.hypot(e.home.x - near.x, e.home.z - near.z) < 0.01), fish, w.arena.surfaceY, false);
+      if (bite) out.push({ x: bite.pos.x, y: bite.pos.y, z: bite.pos.z, label: 'food', kind: 'food' });
     }
   }
   return out;

@@ -23,6 +23,34 @@ export function skipHint(touch: boolean = touchActive()): string {
   return touch ? 'Tap to skip' : 'Any key to skip';
 }
 
+/**
+ * After a key skips a wait: its keypress and auto-repeats are dropped until it is let go, and for `SKIP_SWALLOW_MS`
+ * after, so the press that skipped (Enter above all, which presses a focused button on keypress) never also acts on
+ * the screen the wait gives way to. Any other key still works at once.
+ */
+export const SKIP_SWALLOW_MS = 250;
+let swallowing: { code: string; until: number } | null = null;
+function swallowKey(code: string): void {
+  swallowing = { code, until: Infinity };
+}
+if (typeof window !== 'undefined') {
+  const drop = (e: KeyboardEvent) => {
+    if (!swallowing || e.code !== swallowing.code) return;
+    if (e.type === 'keyup') {
+      swallowing.until = performance.now() + SKIP_SWALLOW_MS;
+    } else if (e.type === 'keydown' && !e.repeat && performance.now() > swallowing.until) {
+      swallowing = null;
+      return;
+    }
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  };
+  window.addEventListener('keypress', drop, true);
+  window.addEventListener('keyup', drop, true);
+  window.addEventListener('keydown', drop, true);
+  window.addEventListener('blur', () => (swallowing = null));
+}
+
 /** Wait, or stop early on a fresh key press or a click. Resolves true if skipped. */
 function skippableWait(ms: number, signal: { skipped: boolean }): Promise<boolean> {
   return new Promise((resolve) => {
@@ -42,6 +70,12 @@ function skippableWait(ms: number, signal: { skipped: boolean }): Promise<boolea
     const onSkip = (e: Event) => {
       if (e instanceof KeyboardEvent && (e.repeat || heldAtStart.has(e.code))) return;
       e.stopPropagation();
+      if (e instanceof KeyboardEvent) {
+        // The key that skipped must not act on the screen after (AI first-timer round 4: one Enter skipped the death
+        // beat and its keypress pressed Accept on the naming screen that had just come up, past the death screen).
+        e.preventDefault();
+        swallowKey(e.code);
+      }
       done(true);
     };
     // Once a held key is let go, pressing it again is a real skip.

@@ -12,6 +12,15 @@ import * as THREE from 'three';
 /** x: 1 on, 0 off (first person, photo mode); y: nearer the lens than this (units) is gone; z: drawn whole from here (both × the material's switch value). */
 export const lensFade = { value: new THREE.Vector3(0, 0, 0) };
 
+/**
+ * Hunters between the camera and the fish (AI phone playtest 4: a Dolly Varden filling the screen hid the fry it was
+ * chasing, two moments before the fry was taken): xyz, the fish in the camera's view space; w, 1 on. Parts of a hunter
+ * inside a narrow cone round the line to the fish and nearer than the fish dither out by `lensCone`'s share.
+ */
+export const lensFish = { value: new THREE.Vector4(0, 0, 0, 0) };
+/** x, y: cosines of the cone's outer and inner half-angles; z: the share of the hunter's pixels left out inside it. */
+export const lensCone = { value: new THREE.Vector4(0.97, 0.99, 0.7, 0) };
+
 /** The per-material switch: add to the material's own uniforms. */
 export const lensUniform = (): { value: number } => ({ value: 0 });
 
@@ -19,12 +28,16 @@ export const lensUniform = (): { value: number } => ({ value: 0 });
 export function injectLensFade(shader: THREE.WebGLProgramParametersWithUniforms, on: { value: number }): void {
   shader.uniforms.uLensFade = lensFade;
   shader.uniforms.uLensOn = on;
+  shader.uniforms.uLensFish = lensFish;
+  shader.uniforms.uLensCone = lensCone;
   shader.fragmentShader = shader.fragmentShader
     .replace(
       '#include <common>',
       `#include <common>
       uniform vec3 uLensFade;
       uniform float uLensOn;
+      uniform vec4 uLensFish;
+      uniform vec4 uLensCone;
       float hwLensHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`,
     )
     .replace(
@@ -32,6 +45,14 @@ export function injectLensFade(shader: THREE.WebGLProgramParametersWithUniforms,
       `#include <clipping_planes_fragment>
       if (uLensOn > 0.5 && uLensFade.x > 0.5) {
         float hwSeen = smoothstep(uLensFade.y * uLensOn, uLensFade.z * uLensOn, length(vViewPosition));
+        if (uLensFish.w > 0.5) {
+          vec3 hwP = -vViewPosition;
+          float hwPD = max(1e-3, length(hwP));
+          float hwFD = max(1e-3, length(uLensFish.xyz));
+          float hwCone = smoothstep(uLensCone.x, uLensCone.y, dot(hwP / hwPD, uLensFish.xyz / hwFD));
+          float hwBefore = 1.0 - smoothstep(0.85, 0.97, hwPD / hwFD);
+          hwSeen *= 1.0 - hwCone * hwBefore * uLensCone.z;
+        }
         if (hwSeen < hwLensHash(floor(gl_FragCoord.xy))) discard;
       }`,
     );

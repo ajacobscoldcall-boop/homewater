@@ -40,7 +40,7 @@ import type { DebugPanel } from './debugPanel';
 import { PlayLog } from '../telemetry/playLog';
 import { access } from '../ui/accessibility';
 import { Messages, screenId } from './messages';
-import { addedWarningLines, fatAwareLine, strayLine } from './captionConfig';
+import { addedWarningLines, fatAwareLine, heldBack, strayLine } from './captionConfig';
 import { buildSave } from './saving';
 import { loadSettings, QUALITY_URL_PARAM, saveSettings } from './settings';
 import { onDeath, showDeath } from './screens/death';
@@ -199,6 +199,8 @@ export class App {
     const passNow = this.passPending(w);
     const coverFirst = passNow && !seasonCoverShown();
     if (coverFirst) showSeasonCover($('app'));
+    // The touch stick turns the alevin on the spot in the gravel (touchPad.ts; AI phone playtest 4).
+    this.input.touch.egg = w?.stageId === 'egg';
     if (w && this.mode === 'playing' && w.status === 'playing' && !coverFirst) {
       this.acc += frameDt * gameSpeed(); // the slow-game option steps the fixed 60 Hz sim less often
       let steps = 0;
@@ -271,6 +273,8 @@ export class App {
           // Low on fat, a bear line offers only the wait out of reach (captionConfig.ts fatAwareLine).
           // A stray adult's own words where a line calls this river its home (captionConfig.ts strayLine).
           const key = this.world ? strayLine(fatAwareLine(ev.key, this.world.stageId, this.world.progress.fat), this.world.strayAdult) : ev.key;
+          // "Sink deeper" while the pocket's still water says crawl out (AI first-timer round 4): not said then.
+          if (this.world && heldBack(key, this.world)) continue;
           this.messages.caption(key, ev.vars);
           this.lastCaption = caption(screenId(key), ev.vars);
           this.lastSaid = narrationText(screenId(key), ev.vars);

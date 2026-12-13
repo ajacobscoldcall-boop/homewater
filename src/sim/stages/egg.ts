@@ -17,7 +17,7 @@
  *   two minutes; later lives meet the flood and one other in under a minute.
  */
 import { fillImprint, stepAlevinImprint } from '../imprint';
-import { canStart, crawl, fullNest, finish, newThreatState, quietFlow, stepActivity, stepOxygen, stepPocket, stepSculpin, stepSilt, gravelFlow, gravelHeight, oxygenFor, sculpinExposure, siltCloud, type EggThreat, type EggThreatState, type PocketPhase, type SiltPhase, type Stone } from './eggThreats';
+import { canStart, crawl, fullNest, finish, newThreatState, quietFlow, stepActivity, stepOxygen, stepPocket, stepSculpin, stepSilt, gravelFlow, gravelHeight, oxygenFor, sculpinExposure, siltCloud, stoneCover, type EggThreat, type EggThreatState, type PocketPhase, type SiltPhase, type Stone } from './eggThreats';
 import type { StageDef } from './index';
 import { v3, wrapAngle } from '../vec';
 import type { Entity } from '../types';
@@ -459,6 +459,10 @@ export interface AlevinView {
   sculpinNotice: number;
   /** How easy the alevin is for a sculpin to find right now (0 when still and deep against a stone). */
   findable: number;
+  /** 0..1 how close against a large stone the alevin lies, as the sculpin reads it (1: its head can't get in). */
+  cover: number;
+  /** A probing sculpin's spot is within reach of the alevin now. */
+  sculpinNear: boolean;
 }
 
 /** 0..1 flood water level for the view (render and audio only). */
@@ -501,6 +505,8 @@ export function alevinView(w: World): AlevinView | null {
     activity: th.activity,
     sculpinNotice: th.sculpin.notice,
     findable: sculpinExposure(w, th),
+    cover: stoneCover(th, w.body.pos.x, w.body.pos.z, w.p.get('alevin.sculpinCoverReach')),
+    sculpinNear: th.sculpin.near,
   };
 }
 

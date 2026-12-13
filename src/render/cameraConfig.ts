@@ -184,4 +184,17 @@ export const LENS = {
    */
   lakeChar: { fadeScale: 2 },
   beat: { fit: 1.25, angle: 0.35, maxDist: 14, rise: 0.12, seconds: 0.4, lookShare: 0.35 },
+  /**
+   * A hunter between the camera and the fish (lensFade.ts lensFish; AI phone playtest 4: a Dolly Varden at the lens hid
+   * the fry whole): inside a cone round the line to the fish, `size` of the screen's height across (the "this is you"
+   * ring), fading in from `outer` × and full by `inner` × its half-angle, `share` of its pixels nearer than the fish are
+   * left out.
+   */
+  cone: { size: 0.13, outer: 1.4, inner: 0.8, share: 0.9 },
 } as const;
+
+/**
+ * The picture's shift on a short touch screen (Renderer.setFrameTarget, ui/fishFrame.ts; AI phone playtest 4): eased
+ * over `ease` s (a time constant), and back to none during a cinematic shot, a death beat, first person and photo mode.
+ */
+export const FRAME_SHIFT = { ease: 0.45 } as const;

@@ -1,9 +1,11 @@
 /** Naming a fish: a suggested name with accept, reroll, or type your own. */
-import { NAMES } from '../../sim/lineage';
+import { HAZARD_NAMES, NAMES } from '../../sim/lineage';
 import { h } from '../../ui/dom';
 import { showScreen } from './screen';
 
-const NAME_POOL: readonly string[] = NAMES;
+/** Names that are also words the game uses for a danger (sim/lineage.ts): not suggested here either. */
+export { HAZARD_NAMES };
+const NAME_POOL: readonly string[] = NAMES.filter((n) => !HAZARD_NAMES.has(n));
 
 /** Suggested names in a fixed order for a seed, skipping names already used. */
 export function nameSuggester(seed: number, used: readonly string[]): () => string {

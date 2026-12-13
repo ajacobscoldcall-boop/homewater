@@ -26,7 +26,7 @@ export interface Box {
 }
 
 /** A marker as layoutMarkers sees it: a ThreatMarker, perhaps with its label put above the ring. */
-export type Placed = Pick<ThreatMarker, 'x' | 'y' | 'label' | 'off' | 'angle'> & { kind?: ThreatMarker['kind']; labelUp?: boolean };
+export type Placed = Pick<ThreatMarker, 'x' | 'y' | 'label' | 'off' | 'angle'> & { kind?: ThreatMarker['kind']; labelUp?: boolean; left?: number };
 
 /** Pixel rectangle. */
 interface Rect {
@@ -54,13 +54,17 @@ export function markerRects(m: Placed, vw: number, vh: number): Rect[] {
   const lines = m.label ? (m.off ? Math.ceil(m.label.length / wrapAt) : 1) : 0;
   const lw = m.label ? chars * G.charWidth + G.labelPad : 0;
   const lh = m.label ? G.labelHeight * lines : 0;
-  const total = ih + (lh ? G.labelGap + lh : 0);
+  // An edge arrow with a warning clock draws its pie between the arrow and the label (styles.css `.threat.clock.off
+  // .pie`; AI phone playtest 4: two gull labels were stacked because the pie's 22 px were left out of the label's place).
+  const pie = m.off && m.left !== undefined ? G.pie + G.labelGap : 0;
+  const total = ih + pie + (lh ? G.labelGap + lh : 0);
   const cx = m.x * vw;
   const cy = m.y * vh;
   const top = cy - total / 2;
   const iconTop = m.labelUp && lh ? top + lh + G.labelGap : top;
-  const labelTop = m.labelUp ? top : top + ih + G.labelGap;
-  const out: Rect[] = [{ l: cx - iw / 2, t: iconTop, r: cx + iw / 2, b: iconTop + ih }];
+  const labelTop = m.labelUp ? top : top + ih + pie + G.labelGap;
+  const out: Rect[] = [{ l: cx - iw / 2, t: iconTop, r: cx + iw / 2, b: iconTop + ih + (m.labelUp ? pie : 0) }];
+  if (pie && !m.labelUp) out.push({ l: cx - G.pie / 2, t: iconTop + ih + G.labelGap, r: cx + G.pie / 2, b: iconTop + ih + pie });
   const side = m.off ? (m.x < 0.25 ? -1 : m.x > 0.75 ? 1 : 0) : 0;
   const ll = side < 0 ? cx - EDGE_INSET : side > 0 ? cx + EDGE_INSET - lw : cx - lw / 2;
   if (lh) out.push({ l: ll, t: labelTop, r: ll + lw, b: labelTop + lh });
@@ -277,6 +281,13 @@ export function touchKeepOut(doc: Document = document): Box[] {
   const W = Math.max(1, window.innerWidth);
   const H = Math.max(1, window.innerHeight);
   const out: Box[] = [];
+  // The name line's row, the whole width (AI phone playtest 4: marks pinned to the top edge sat under the name line,
+  // one at y 7 above the rings): nothing is drawn above its foot.
+  const who = doc.getElementById('hud-who');
+  if (who && !who.closest('[hidden]') && getComputedStyle(who).visibility !== 'hidden') {
+    const r = who.getBoundingClientRect();
+    if (r.height >= 1) out.push({ x0: 0, y0: 0, x1: 1, y1: r.bottom / H });
+  }
   for (const sel of KEEP_OUT_SELECTORS) {
     for (const el of doc.querySelectorAll<HTMLElement>(sel)) {
       if (el.closest('[hidden]') || el.hidden) continue;

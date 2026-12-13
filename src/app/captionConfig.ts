@@ -1,3 +1,6 @@
+import { alevinView } from '../sim/stages/egg';
+import type { World } from '../sim/world';
+
 /**
  * Text diet tuning (presentation, not simulation): which captions are
  * warnings, which teach the player what to do, the short on-screen version of
@@ -38,6 +41,7 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'ocean.seal',
   'return.bear',
   'return.bearAgain',
+  'return.bearGo',
   'return.bearLowFat',
   'return.lipBear',
   'return.leapMiss.slow',
@@ -63,6 +67,7 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'return.wrongRiver',
   'return.overshoot',
   'return.leftHome',
+  'return.leavingHome',
   'return.lake.bear',
   'return.lake.notReady',
   'return.lake.wrongInflow',
@@ -98,6 +103,8 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'spawn.charEggs',
   'spawn.gullEggs',
   'spawn.crowdOpening',
+  // Over the falls (AI first-timer round 4): said the moment it lands, not ~4 s later under the lip bear's line.
+  'return.firstLeap',
   'dry.drawComing',
   'dry.drawAgain',
   'dry.stranded',
@@ -152,6 +159,7 @@ export const GUIDE_CAPTIONS: readonly string[] = [
   'return.forkFaint',
   'return.lake.wait',
   'return.lake.rest',
+  'return.lake.restLowFat',
   'return.lake.warm',
   'return.lake.coolDeep',
   'return.lake.ready',
@@ -198,6 +206,8 @@ const EGG_BEFORE_EVENT = ['egg.loosening', 'egg.tooEarly', 'egg.flow'];
 
 export const SUPERSEDES: Readonly<Record<string, readonly string[]>> = {
   'dry.freed': ['dry.stranded', 'dry.strandedAgain'],
+  // Out at the coast now: "heading back down" is past (AI Wild playtest 4).
+  'return.leftHome': ['return.leavingHome'],
   'dry.stranded': ['dry.freed'],
   'dry.strandedAgain': ['dry.freed'],
   'dry.easing': ['dry.closed'],
@@ -244,6 +254,16 @@ Object.assign(SUPERSEDES as Record<string, readonly string[]>, {
   'return.unhooked': ['return.hooked'],
   'spawn.buried': [...(SUPERSEDES['spawn.buried'] ?? []), 'spawn.charEggs', 'spawn.gullEggs'],
   'spawn.eggsSafe': ['spawn.charEggs', 'spawn.gullEggs'],
+});
+
+// AI first-timer round 4 (docs/aiplay/fixes-firsttimer4.md): a river bear's swipe that missed ends its warning lines
+// ("until it swipes" had no end on screen, and the bear lines stayed up 10-20 s after its mark had gone); over the
+// falls ends the misses' and the lip bear's lines at once ("Too slow" stayed up through a leap that cleared).
+const LEAP_MISSES = ['return.leapMiss.slow', 'return.leapMiss.deep', 'return.leapMiss.close', 'return.leapMiss.spot', 'return.leapMiss.nearly'];
+const NO_LEAPS = ['return.noLeap.deep', 'return.noLeap.slow', 'return.noLeap.heading', 'return.noLeap.tired', 'return.noLeap.burst'];
+Object.assign(SUPERSEDES as Record<string, readonly string[]>, {
+  'return.bearGo': ['return.bear', 'return.bearAgain', 'return.bearLowFat'],
+  'return.firstLeap': [...LEAP_MISSES, ...NO_LEAPS, 'return.lipBear', 'return.lipBearSwiped', 'return.sideChannel', 'return.falls'],
 });
 
 /**
@@ -303,9 +323,13 @@ export const SHORT_CAPTIONS: Readonly<Record<string, string>> = Object.fromEntri
   [
     'egg.intro',
     'egg.hatch',
+    'return.forkLeft',
+    'return.forkRight',
+    'return.lake.restLowFat',
     'fry.stayChoosing',
     'smolt.seal',
     'estuary.gulls',
+    'estuary.ready',
     'egg.floodComing',
     'egg.floodOver',
     'egg.pocket',
@@ -465,4 +489,17 @@ export const STRAY_LINES: Readonly<Record<string, string>> = {
 };
 export function strayLine(id: string, strayAdult: boolean): string {
   return strayAdult ? (STRAY_LINES[id] ?? id) : id;
+}
+
+/**
+ * A sim line the screen holds back while something it contradicts is under way (AI first-timer round 4: "The current is
+ * working you loose… sink deeper" came while the pocket's still water had the guide saying "crawl out"; in the pocket
+ * the way out is to crawl, and sinking only keeps the alevin in it). Pure.
+ */
+export function heldBack(id: string, w: World): boolean {
+  if (id === 'egg.loosening') {
+    const ph = alevinView(w)?.pocket.phase;
+    return ph === 'forming' || ph === 'still' || ph === 'clearing';
+  }
+  return false;
 }
