@@ -63,7 +63,7 @@ export function buildLake(w: World, detail: Detail): EnvParts {
 
   // Weeds: sim clumps plus filler over the whole bed.
   const weedGeo = bladeClumpGeometry(rand, { blades: detail === 0 ? 4 : 6, width: 0.08, segs: detail === 0 ? 4 : 5, spread: 0.35, bend: 0.5, base: 0x2b4420, tip: 0x5b7a30, leafy: true });
-  const weedMat = envMaterial({ sway: { amp: 0.16, freq: 0.9 }, caustics: 0.6, side: THREE.DoubleSide, roughness: 0.85 });
+  const weedMat = envMaterial({ sway: { amp: 0.16, freq: 0.9 }, caustics: 0.6, side: THREE.DoubleSide, roughness: 0.85, plant: 0.3 });
   const weeds: Placement[] = [];
   const addWeed = (x: number, z: number, frac: number, width: number) => {
     const f = a.floor(x, z);
@@ -85,7 +85,7 @@ export function buildLake(w: World, detail: Detail): EnvParts {
   group.add(...instancedCells(weedGeo, weedMat, weeds));
 
   // Short sedge tufts near the shore line.
-  const tuftGeo = bladeClumpGeometry(rand, { blades: 9, width: 0.025, segs: 3, spread: 0.25, bend: 0.8, base: 0x3d4a25, tip: 0x7d8a45 });
+  const tuftGeo = bladeClumpGeometry(rand, { blades: 9, width: 0.025, segs: 3, spread: 0.25, bend: 0.8, base: 0x3d4a25, tip: 0x7d8a45, photo: 'tuft' });
   const tufts: Placement[] = [];
   for (let i = 0; i < byDetail(160, detail); i++) {
     const x = range(rand, -OUT, OUT);

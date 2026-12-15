@@ -92,7 +92,7 @@ export function buildLakeHome(w: World, lay: LakeLayout, detail: Detail): LakeHo
 
   // Weed beds on the shelf, away from the beaches and the stream mouths.
   const weedGeo = bladeClumpGeometry(rand, { blades: detail === 0 ? 4 : 6, width: 0.1, segs: detail === 0 ? 4 : 5, spread: 0.45, bend: 0.5, base: 0x2b4420, tip: 0x5b7a30, leafy: true });
-  const weedMat = envMaterial({ sway: { amp: 0.14, freq: 0.7 }, caustics: 0.6, side: THREE.DoubleSide, roughness: 0.85 });
+  const weedMat = envMaterial({ sway: { amp: 0.14, freq: 0.7 }, caustics: 0.6, side: THREE.DoubleSide, roughness: 0.85, plant: 0.3 });
   const weeds: Placement[] = [];
   for (let tries = 0, n = byDetail(C.weeds, detail); tries < n * 12 && weeds.length < n; tries++) {
     const x = range(rand, x0 + 14, lay.end - 4);
@@ -109,7 +109,7 @@ export function buildLakeHome(w: World, lay: LakeLayout, detail: Detail): LakeHo
   if (weedMesh) group.add(weedMesh);
 
   // Sedge along the shore line, and grass hanging over the streams' banks.
-  const tuftGeo = bladeClumpGeometry(rand, { blades: 9, width: 0.035, segs: 3, spread: 0.35, bend: 0.8, base: 0x3d4a25, tip: 0x7d8a45 });
+  const tuftGeo = bladeClumpGeometry(rand, { blades: 9, width: 0.035, segs: 3, spread: 0.35, bend: 0.8, base: 0x3d4a25, tip: 0x7d8a45, photo: 'tuft' });
   const tufts: Placement[] = [];
   for (let tries = 0, n = byDetail(C.tufts, detail); tries < n * 10 && tufts.length < n; tries++) {
     const x = range(rand, x0, x1 - C.margin * 0.5);

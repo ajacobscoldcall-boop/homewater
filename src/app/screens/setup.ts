@@ -38,7 +38,8 @@ export function showSetup(app: App): void {
   let habitat: Habitat = kept.habitat;
   // The changing river is optional and off by default (owner decision); the main game is a healthy river.
   let riverMode: RiverMode = kept.riverMode;
-  const custom: TraitValues = Object.fromEntries(TRAIT_IDS.map((t) => [t, 0])) as TraitValues;
+  // The Custom sliders as last set on this browser (review 18: "Custom" was remembered, its sliders were not).
+  const custom: TraitValues = { ...kept.custom };
   // First run: the content warning and gore choice come first, once (kept with the settings, not the save).
   const firstRun = !app.settings.contentSeen;
   const render = () => {
@@ -64,6 +65,7 @@ export function showSetup(app: App): void {
               input.addEventListener('input', () => {
                 custom[t] = Number(input.value);
                 out.textContent = custom[t] === 0 ? 'average' : custom[t] < 0 ? lo : hi;
+                saveSetup({ custom: { ...custom } });
               });
               return h('label', { class: 'slider' }, name, input, out);
             }),

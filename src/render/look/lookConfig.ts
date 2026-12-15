@@ -22,6 +22,9 @@ export const SURFACE_SHADING: 'standard' | 'lambert' = 'lambert';
 /** Anisotropic filtering of the scans (at most the GPU's limit): sharper beds seen at a slant, more texture reads. */
 export const SURFACE_ANISOTROPY = 1;
 
+/** After the extras file (look/extras.ts) fails to load, how long before it is asked for again (ms; review 19). */
+export const EXTRAS_RETRY_MS = 20000;
+
 /** The scanned surfaces (CC0, Poly Haven; credits in public/textures/CREDITS.md). Files are `<name>_col.jpg` and `<name>_nrm.jpg`. */
 export type SurfaceName = 'gravel' | 'bank' | 'rock' | 'bark' | 'sand' | 'fine' | 'silt' | 'moss' | 'wetrock' | 'concrete';
 

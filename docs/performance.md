@@ -905,3 +905,11 @@ depth-tested, offset and unmoved, and every solid scenery material writes depth 
 
 What a player perceives: on a weak machine (Low) the coast, the nets and the home lake draw a frame 5-13% faster than
 before this change, so the approach to the nets is no slower than last weekend; nothing looks different.
+
+## Fish shadows on the bed (15 Dec)
+
+One instanced draw of soft shadow patches under the fish (`src/render/fishShadows.ts`; Low 8, Medium 28, High 40).
+Laying them costs 0.003-0.06 ms of CPU a frame. Drawn with the mesh shown and hidden in alternate frames
+(`node scripts/shadow-cost.mjs`): no change we can tell from the noise on Low (±0.4 ms of 16-27 ms), within the noise on
+Medium and High except looking steeply down on the estuary's school of 27-35 (about +2-6 ms on 60-75 ms frames). Whole
+stages from their start (`perf-rounds.mjs`, seeds 1-3) level with the build before. Tables and method in `docs/shadows.md`.

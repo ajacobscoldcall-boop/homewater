@@ -51,7 +51,7 @@ import { MIGRANT_FX, MIGRANT_LENS, MigrantLayer } from './migrants';
 // The crowd on the spawning grounds: other spawners, their redds and the dead (crowd.ts).
 import { CROWD_KINDS, CrowdLayer } from './crowd';
 import { Finish } from './look/finish';
-import { AID_LAYER, markAid, realLook } from './look/look';
+import { AID_LAYER, loadLookExtras, lookExtrasPending, markAid, realLook } from './look/look';
 import { realAmbient, realCaustics, setSurfaceAnisotropy, setSurfacePlace } from './look/surfaces';
 // Performance: keeps shader programs compiled while materials come and go (programKeeper.ts).
 import { ProgramKeeper } from './programKeeper';
@@ -84,6 +84,8 @@ import { NIGHT } from './nightConfig';
 import { buildHalocline, dawnFraction, dawnLight, parrLeft, tintBySalinity, updateHalocline, type DawnLight } from './estuary';
 import { smoltView } from '../sim/stages/smolt';
 import { drawnBedTop, easeLift, restLift, type DrawnPatch } from './bedRest';
+// Fish shadows on the bed load with the first stage, not with the title (the title's download budget, tests/smoke/load.spec.ts).
+type ShadowModule = typeof import('./fishShadows');
 import { BED } from './bedConfig';
 import { ReddThreats } from './reddThreats';
 import { fleckNearFade, REDD_FX } from './reddThreatsConfig';
@@ -538,6 +540,7 @@ export class Renderer {
     if (this.surfaceMat) this.surfaceMat.uniforms.uFogDensity!.value = this.fog.density;
     this.shafts.update(this.camera, (x, z) => w.arena.floor(x, z), w.arena.surfaceY, sharedWater.uTime.value, this.fog.density);
     this.snow.update(this.camera);
+    this.layShadows(w);
     const real = realLook();
     if (real) this.applyReal(w, frameDt);
     else if (this.realOn) this.leaveReal();
@@ -773,6 +776,7 @@ export class Renderer {
   }
 
   private buildStage(w: World): void {
+    this.loadShadows();
     this.seaSnap = true;
     this.builtFor = w;
     this.builtStage = w.stageIndex;
@@ -801,6 +805,8 @@ export class Renderer {
     this.ownEgg = null;
 
     // The place itself: terrain, banks, rocks, plants (src/render/env).
+    // Built before the photographic look's extras arrived (a look switched on in play): built again once they have.
+    if (lookExtrasPending()) void loadLookExtras().then((ok) => ok && this.builtFor === w && (this.builtStage = -1));
     setSurfacePlace(a.kind);
     this.env = buildEnvironment(w, { detail: this.envDetail, fog: this.fog });
     this.stageGroup.add(this.env.group);
@@ -888,6 +894,7 @@ export class Renderer {
       for (const kind of CROWD_KINDS) {
         const c = this.crowd.make(kind);
         this.makeInstanced(kind, c.geo, c.mat, c.max);
+        if (c.order !== undefined) this.instanced.get(kind)!.mesh.renderOrder = c.order;
       }
     }
 
@@ -950,6 +957,7 @@ export class Renderer {
         // A lake char over a fry, and a merganser over a smolt (its death beat was its belly across the frame: AI
         // playtests, 11 Dec), fade farther out from the lens.
         if (LENS.kinds.includes(e.kind)) lensFadeOn(obj, e.kind === 'trout' && w.stageId === 'fry' ? LENS.lakeChar.fadeScale : e.kind === 'merganser' && w.stageId === 'smolt' ? LENS.lakeBird.fadeScale : 1);
+        obj.userData.entityKind = e.kind;
         this.objects.set(e.id, obj);
         this.entityGroup.add(obj);
       }
@@ -1504,6 +1512,46 @@ export class Renderer {
     }
     this.playerLift = w.status === 'playing' ? easeLift(this.playerLift, lift, frameDt) : 0;
     p.position.y += this.playerLift;
+  }
+
+  /**
+   * Fish shadows on the bed (fishShadows.ts): one instanced draw, kept for the Renderer's life, made once its module has
+   * loaded (started by the first stage build; until then none are drawn).
+   */
+  private shadowLoad: Promise<void> | null = null;
+  private fishShadows: InstanceType<ShadowModule['FishShadows']> | null = null;
+  private readonly sunDir = new THREE.Vector3();
+  private loadShadows(): void {
+    this.shadowLoad ??= import('./fishShadows')
+      .then((m) => {
+        this.fishShadows = new m.FishShadows();
+        this.scene.add(this.fishShadows.mesh);
+        // Compiled now with the scene's fog, not on the first frame it draws.
+        this.renderer.compile(this.fishShadows.mesh, this.camera, this.scene);
+      })
+      .catch(() => {
+        // Offline or the file missing: the game draws on without fish shadows.
+      });
+  }
+  private layShadows(w: World): void {
+    if (!this.fishShadows) return;
+    this.sunDir.copy(this.sun.position).sub(this.sun.target.position);
+    this.fishShadows.lay({
+      level: quality.level,
+      stage: w.stageId,
+      real: realLook(),
+      // The photographic look's own sun shadow map, if tuned back on (look-test measuring), stands in for these.
+      shadowMap: realLook() && this.finish.look.shadow > 0,
+      player: this.player,
+      objects: this.objects.values(),
+      instanced: (kind) => this.instanced.get(kind as EntityKind)?.mesh,
+      bed: (x, z) => this.bedTop(w, x, z),
+      water: sharedWater.uLight.value,
+      sun: sharedWater.uSun.value,
+      sunDir: this.sunDir,
+      camera: this.camera,
+      fogDensity: this.fog.density,
+    });
   }
 
   /** The drawn bed's top: the scenery's ground, raised by the cobble of any gravel patch (bedRest.ts). */

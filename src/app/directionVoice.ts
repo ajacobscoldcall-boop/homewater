@@ -57,6 +57,11 @@ export interface DirCue {
   minGapMs?: number;
   /** Not said while the line speaking already says this (a Field guide step that ends "…turn right."). */
   skipIfSaying?: string;
+  /**
+   * Not said again within this long (ms) of last saying these same words under this key, even after the cue went away
+   * and came back (the lake's chips, which come and go as the fry moves: SPEECH.chip.againMs).
+   */
+  againAfterMs?: number;
 }
 
 export interface DirSay {
@@ -92,6 +97,8 @@ export interface DirectionConfig {
 
 export class DirectionVoice {
   private readonly state = new Map<string, CueState>();
+  /** When each key's words were last said (`key|id`), for `againAfterMs`. */
+  private readonly said = new Map<string, number>();
   /** The time of the last update. */
   private last = -Infinity;
 
@@ -115,12 +122,14 @@ export class DirectionVoice {
       else if (c.id !== s.saidId) say = !c.minGapMs || (c.group !== undefined && c.group === s.saidGroup) || now - s.saidAt >= c.minGapMs;
       else if (!c.once && c.where !== s.saidWhere && now - s.saidAt >= change) say = true;
       else if (now - s.saidAt >= repeat) say = true;
+      if (say && c.againAfterMs !== undefined && now - (this.said.get(`${c.key}|${c.id}`) ?? -Infinity) < c.againAfterMs) say = false;
       const next: CueState = { where: c.where, id: c.id, saidId: s?.saidId ?? c.id, saidGroup: s?.saidGroup, saidAt: s?.saidAt ?? -Infinity, saidWhere: s?.saidWhere ?? null, seenAt: now };
       if (say) {
         next.saidAt = now;
         next.saidWhere = c.where;
         next.saidId = c.id;
         next.saidGroup = c.group;
+        if (c.againAfterMs !== undefined) this.said.set(`${c.key}|${c.id}`, now);
         out.push({ key: c.key, id: c.id, what: c.what, where: c.where, rank: c.rank, cutAfterMs: c.cutAfterMs, leadInMs: c.leadInMs, ...(c.now ? { now: true } : {}), ...(c.skipIfSaying ? { skipIfSaying: c.skipIfSaying } : {}) });
       }
       this.state.set(c.key, next);
@@ -140,6 +149,72 @@ export class DirectionVoice {
 
   reset(): void {
     this.state.clear();
+    this.said.clear();
     this.last = -Infinity;
   }
 }
+
+/** A food mark as the HUD draws it (world place and words). */
+export interface FoodMarkLike {
+  x: number;
+  y: number;
+  z: number;
+  label: string;
+  kind: string;
+}
+
+/**
+ * Which food marks to read aloud, and under which key (review 18: with the lake's food mark shown after 8 s without a
+ * bite, "Food ahead" had been said every 9-20 s through much of each lake day). Food marks fall in groups by their
+ * words ("food" and "deep food" are one; the sea's "thick food" and "thin food" each its own). A group's mark is said
+ * when it appears (after being gone `holdMs`) or moves on to food more than `newPlace` u from where it was last said,
+ * never sooner than `gapMs` after the group was last said; between those it keeps its key, so DirectionVoice (with
+ * `once`) says nothing more. A mark wanting to be said within the gap is left out, so nothing is said for it.
+ *
+ * Pure but for its own memory; times in ms of play.
+ */
+export class FoodVoice {
+  private readonly groups = new Map<string, { n: number; x: number; z: number; saidAt: number; seenAt: number; want: boolean }>();
+  private last = -Infinity;
+
+  constructor(private readonly cfg: { gapMs: number; newPlace: number } = SPEECH.food, private readonly holdMs: number = SPEECH.direction.holdMs) {}
+
+  /** This frame's food marks to say, each with its key (`food:<group>:<n>`). */
+  step(marks: readonly FoodMarkLike[], now: number): { mark: FoodMarkLike; key: string }[] {
+    // A clock that went back (a new fish, a new world) starts afresh.
+    if (now < this.last) this.groups.clear();
+    this.last = now;
+    const out: { mark: FoodMarkLike; key: string }[] = [];
+    const seen = new Set<string>();
+    for (const m of marks) {
+      if (m.kind !== 'food') continue;
+      const g = foodGroup(m.label);
+      if (seen.has(g)) continue;
+      seen.add(g);
+      let s = this.groups.get(g);
+      if (!s) {
+        s = { n: 0, x: m.x, z: m.z, saidAt: -Infinity, seenAt: now, want: true };
+        this.groups.set(g, s);
+      } else if (now - s.seenAt > this.holdMs || Math.hypot(m.x - s.x, m.z - s.z) > this.cfg.newPlace) s.want = true;
+      s.seenAt = now;
+      if (s.want) {
+        if (now - s.saidAt < this.cfg.gapMs) continue;
+        s.n++;
+        s.x = m.x;
+        s.z = m.z;
+        s.saidAt = now;
+        s.want = false;
+      }
+      out.push({ mark: m, key: `food:${g}:${s.n}` });
+    }
+    return out;
+  }
+
+  reset(): void {
+    this.groups.clear();
+    this.last = -Infinity;
+  }
+}
+
+/** A food mark's group: "food" and "deep food" are the same food; the sea's patch marks each their own. */
+export const foodGroup = (label: string): string => (label === 'deep food' ? 'food' : label);

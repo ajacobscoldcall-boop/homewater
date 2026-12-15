@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { noise3 } from '../geo';
-import { LOOK_TUNE, realLook } from '../look/look';
+import { LOOK_TUNE, lookExtras, realLook } from '../look/look';
 import { SURFACE_SHADING } from '../look/lookConfig';
 import { bedOf, REAL_COLOR, REAL_FRAGMENT_PARS, REAL_NORMAL, REAL_ROUGH, REAL_VERTEX, REAL_VERTEX_PARS, realAmbient, realCaustics, realFar, surfaceUniforms, type SurfaceAsk } from '../look/surfaces';
 import { quality } from '../quality';
@@ -130,6 +130,11 @@ export interface EnvMaterialOpts {
    * Ignored with the look off.
    */
   surface?: SurfaceAsk;
+  /**
+   * A plant (blade clumps): in the photographic look, with its extras (look/extras.ts), drawn as photo cutouts, the
+   * art's colour kept by this share (0..1). Ignored otherwise.
+   */
+  plant?: number;
 }
 
 /** A scenery material: Lambert, or physically based with a scanned surface in the photoreal look test. */
@@ -172,6 +177,7 @@ export function envMaterial(opts: EnvMaterialOpts = {}): EnvMaterial {
   }
   if (opts.wet) defines.HW_WET = '';
   if (opts.seeThrough) defines.HW_SEETHROUGH = '';
+  const ex = lookExtras();
   // Keep any defines the material has and add ours.
   const own = m as unknown as { defines?: Record<string, string> };
   own.defines = { ...(own.defines ?? {}), ...defines };
@@ -185,6 +191,8 @@ export function envMaterial(opts: EnvMaterialOpts = {}): EnvMaterial {
     ...(real && opts.surface ? surfaceUniforms(opts.surface) : {}),
     ...(real ? { uRealCaustics: realCaustics, uRealFar: realFar } : {}),
   };
+  ex?.material(opts, defines, uniforms);
+  own.defines = { ...own.defines, ...defines };
   m.userData.env = uniforms;
   if (real) m.userData.surface = typeof opts.surface === 'string' ? opts.surface : 'bed';
   m.onBeforeCompile = (shader) => {
@@ -204,6 +212,7 @@ export function envMaterial(opts: EnvMaterialOpts = {}): EnvMaterial {
         varying float vHwUp;
         uniform float uTime;
         ${REAL_VERTEX_PARS}
+        /*XVP*/
         #ifdef HW_SWAY
         attribute float aSway;
         uniform float uSwayAmp;
@@ -241,7 +250,8 @@ export function envMaterial(opts: EnvMaterialOpts = {}): EnvMaterial {
           vHwWorld = (modelMatrix * hwW).xyz;
           vHwUp = inverseTransformDirection(transformedNormal, viewMatrix).y;
         }
-        ${REAL_VERTEX}`,
+        ${REAL_VERTEX}
+        /*XV*/`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -268,7 +278,8 @@ export function envMaterial(opts: EnvMaterialOpts = {}): EnvMaterial {
         ${REAL_FRAGMENT_PARS}
         #ifdef HW_REAL
         uniform float uRealCaustics;
-        #endif`,
+        #endif
+        /*XP*/`,
       )
       .replace(
         '#include <color_fragment>',
@@ -315,7 +326,9 @@ export function envMaterial(opts: EnvMaterialOpts = {}): EnvMaterial {
           diffuseColor.rgb *= (1.0 - 0.45 * hwBand * uWet.y) * (1.0 + 0.22 * hwDry) * (1.0 + 0.9 * hwLine);
         }
         #endif
-        ${REAL_COLOR}`,
+        /*X0*/
+        ${REAL_COLOR}
+        /*X1*/`,
       )
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${REAL_ROUGH}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n#ifdef HW_REAL_PLAIN\nreflectedLight.indirectDiffuse *= uRealAmbient;\n#endif`)
@@ -335,6 +348,7 @@ export function envMaterial(opts: EnvMaterialOpts = {}): EnvMaterial {
         }
         #endif`,
       );
+    ex?.patch(shader);
   };
   // Same GLSL for every instance; the defines split the programs.
   m.customProgramCacheKey = () => 'hw-env';
@@ -392,7 +406,10 @@ export function rockGeometry(seed: number, level: number, opts: { flat?: number;
  * A clump of ribbon blades (pondweed, sedge, eelgrass): unit height, with
  * `aSway` running 0 at the root to 1 at the tip.
  */
-export function bladeClumpGeometry(rand: () => number, opts: { blades: number; width: number; segs: number; spread: number; bend: number; base: number; tip: number; leafy?: boolean }): THREE.BufferGeometry {
+export function bladeClumpGeometry(rand: () => number, opts: { blades: number; width: number; segs: number; spread: number; bend: number; base: number; tip: number; leafy?: boolean; photo?: 'blade' | 'leafy' | 'tuft' }): THREE.BufferGeometry {
+  // The photographic look's cutouts take the same random draws (so everything placed after is where it was).
+  const ex = lookExtras();
+  const drawn: number[][] = [];
   const pos: number[] = [];
   const col: number[] = [];
   const sway: number[] = [];
@@ -412,6 +429,7 @@ export function bladeClumpGeometry(rand: () => number, opts: { blades: number; w
     const w0 = opts.width * (0.6 + 0.6 * rand());
     const start = pos.length / 3;
     const shade = 0.8 + 0.35 * rand();
+    if (ex) drawn.push([a, ox, oz, h, lean, face, w0, shade]);
     for (let s = 0; s <= opts.segs; s++) {
       const t = s / opts.segs;
       const y = t * h;
@@ -430,6 +448,8 @@ export function bladeClumpGeometry(rand: () => number, opts: { blades: number; w
       idx.push(i0, i0 + 1, i0 + 2, i0 + 1, i0 + 3, i0 + 2);
     }
   }
+  const photo = ex?.plants(drawn, opts);
+  if (photo) return photo;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));

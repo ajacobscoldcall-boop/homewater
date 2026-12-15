@@ -68,6 +68,18 @@ export function seasonPassReady(w: World): boolean {
 }
 
 /**
+ * The pass would be offered but for a bear stalking her or swiping at her (seasonPassReady's other conditions all
+ * hold): the touch controls show the Pass button held, saying why (review 17: it came and went with the bear unexplained).
+ * Read-only.
+ */
+export function seasonPassHeldByBear(w: World): boolean {
+  if (w.stageId !== 'spawn' || w.status !== 'playing' || !seasonPassOn(w)) return false;
+  const s = st(w);
+  const offered = s.role === 'female' && s.spawned && s.burial >= 1 && s.buriedAt !== undefined && !s.passed && w.stageTime - s.buriedAt >= w.p.get('spawn.seasonPass.after');
+  return offered && (bearSwipeAtHer(w) || bearStalkingHer(w));
+}
+
+/**
  * A bear is walking the bank toward her, or toward a fish within its reach of her, before its warning (AI Wild playtest
  * 7: the pass was offered while a bear stalked her, and pressing it settled that bear by her record, so she was taken
  * the moment she pressed). The pass waits until the bear has struck or turned away.

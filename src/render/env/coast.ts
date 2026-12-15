@@ -240,7 +240,7 @@ export function buildCoast(w: World, detail: Detail): EnvParts {
     if (d < 0.02 || d > 0.35) continue;
     grass.push({ x, y: 0.08, z, s: [1, -range(rand, 0.35, 0.9), 1], yaw: rand() * 6 });
   }
-  group.add(...instancedCells(grassGeo, envMaterial({ sway: { amp: 0.12, freq: 1.4, flowX: -0.12 }, caustics: 0.4, side: THREE.DoubleSide }), grass));
+  group.add(...instancedCells(grassGeo, envMaterial({ sway: { amp: 0.12, freq: 1.4, flowX: -0.12 }, caustics: 0.4, side: THREE.DoubleSide, plant: 0.35 }), grass));
 
   group.add(riffleFroth(w, lay, mask, rand, detail));
   // Rapids, falls, plunge pool and side channel (falls.ts).

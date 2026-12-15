@@ -123,8 +123,8 @@ export function buildOcean(w: World, detail: Detail, fog: THREE.FogExp2): EnvPar
     tb.tube([new THREE.Vector3(x, -0.12, z).sub(d), new THREE.Vector3(x, -0.15, z), new THREE.Vector3(x, -0.12, z).add(d)], [0.04, 0.05, 0.03], stick, null, 4, true);
   }
   drift.add(new THREE.Mesh(tb.build(), envMaterial({ sway: { amp: 0.25, freq: 0.7 }, roughness: 0.9 })));
-  const bladeGeo = bladeClumpGeometry(rand, { blades: 9, width: 0.09, segs: 6, spread: 0.2, bend: 1.4, base: 0x6a5a28, tip: 0x8a7a3a, leafy: true });
-  const bm = instanced(bladeGeo, envMaterial({ sway: { amp: 0.3, freq: 0.6 }, side: THREE.DoubleSide, roughness: 0.8 }), blades);
+  const bladeGeo = bladeClumpGeometry(rand, { blades: 9, width: 0.09, segs: 6, spread: 0.2, bend: 1.4, base: 0x6a5a28, tip: 0x8a7a3a, leafy: true, photo: 'blade' });
+  const bm = instanced(bladeGeo, envMaterial({ sway: { amp: 0.3, freq: 0.6 }, side: THREE.DoubleSide, roughness: 0.8, plant: 0.2 }), blades);
   if (bm) drift.add(bm);
   group.add(drift);
 

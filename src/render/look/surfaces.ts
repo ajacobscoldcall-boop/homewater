@@ -27,6 +27,9 @@ export function setSurfacePlace(kind: ArenaKind): void {
   realFar.value = PLACE_SURFACES[kind].far;
 }
 
+/** The place being built (look/extras.ts). */
+export const surfacePlace = (): ArenaKind => place;
+
 /** A surface's use in the place being built: the defaults, the place's, then a bed's or the caller's. */
 export function surfaceUse(name: SurfaceName, over: Partial<SurfaceUse> = {}): SurfaceUse {
   return { ...SURFACE_USE[name], ...(PLACE_SURFACES[place].use?.[name] ?? {}), ...over };

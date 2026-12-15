@@ -10,6 +10,10 @@ import { setSurfacePlace } from '../../src/render/look/surfaces';
 import { newWorld } from './helpers';
 import { surfacesLoaded } from '../../src/render/look/surfaces';
 import { QUALITY_PRESETS, quality } from '../../src/render/quality';
+import { BED_FILES, BED_SCANS, PLANT_ASSETS, PLANT_FILES } from '../../src/render/look/extrasConfig';
+
+/** The second round's files (docs/look2.md): the plant atlas and the bed patches' atlas. */
+const EXTRA_FILES = [...PLANT_FILES, ...BED_FILES];
 
 /** The photoreal look test (docs/look-test.md): off unless asked for at load, High only, and every scan credited. */
 const TEX = join(__dirname, '../../public/textures');
@@ -68,20 +72,20 @@ describe('scanned textures', () => {
   const credits = readFileSync(join(TEX, 'CREDITS.md'), 'utf8');
 
   it('every file the look fetches is in public/textures and named in CREDITS.md', () => {
-    for (const f of TEXTURE_FILES) {
+    for (const f of [...TEXTURE_FILES, ...EXTRA_FILES]) {
       expect(existsSync(join(TEX, f)), f).toBe(true);
       expect(credits, f).toContain(`\`${f}\``);
     }
   });
 
   it('every asset is credited with its Poly Haven page and CC0, and CREDITS.md lists nothing else', () => {
-    for (const s of Object.values(SURFACES)) {
-      const row = credits.split('\n').find((l) => l.includes(`https://polyhaven.com/a/${s.asset}`));
-      expect(row, s.asset).toBeTruthy();
+    for (const asset of [...Object.values(SURFACES).map((s) => s.asset), ...PLANT_ASSETS, ...Object.values(BED_SCANS).map((s) => s.asset)]) {
+      const row = credits.split('\n').find((l) => l.includes(`https://polyhaven.com/a/${asset}`));
+      expect(row, asset).toBeTruthy();
       expect(row).toContain('CC0');
     }
-    const listed = [...credits.matchAll(/`(\w+_(?:col|nrm)\.jpg)`/g)].map((m) => m[1]);
-    expect(new Set(listed)).toEqual(new Set(TEXTURE_FILES));
+    const listed = [...credits.matchAll(/`(\w+_(?:col|nrm|alpha)\.jpg)`/g)].map((m) => m[1]);
+    expect(new Set(listed)).toEqual(new Set([...TEXTURE_FILES, ...EXTRA_FILES]));
   });
 
   it('every place has its surfaces and finish, and every bed names scans the game has', () => {
@@ -103,8 +107,8 @@ describe('scanned textures', () => {
     for (const u of Object.values(SURFACE_USE)) expect(u.tile).toBeGreaterThan(0);
   });
 
-  it('the whole download stays small (under 10 MB for all ten scans)', () => {
-    const bytes = TEXTURE_FILES.reduce((n, f) => n + statSync(join(TEX, f)).size, 0);
+  it('the whole download stays small (under 10 MB for the ten scans and the second round\'s two atlases)', () => {
+    const bytes = [...TEXTURE_FILES, ...EXTRA_FILES].reduce((n, f) => n + statSync(join(TEX, f)).size, 0);
     expect(bytes).toBeLessThan(10 * 1024 * 1024);
   });
 });

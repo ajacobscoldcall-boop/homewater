@@ -370,7 +370,12 @@ export class StuckWatch {
   private hwT = 0;
 
   /** `known`: the fork's other branch has been tried (BranchMemory), as the home mark is given it. */
-  step(w: World, dt: number, playing: boolean, known = false, coast: { x: number; z: number } | null = null): void {
+  /**
+   * `falls`: the plunge pool's mark as the screen shows it (FallsWay.shown(), which keeps a run begun at "leap here" and
+   * holds a mark a moment), or undefined to work it out afresh (Documentary view, tests). Review 18: worked out afresh,
+   * a fish that set off at "leap here" and stopped pushing was told the side channel's turn while "leap here" showed.
+   */
+  step(w: World, dt: number, playing: boolean, known = false, coast: { x: number; z: number } | null = null, falls?: { x: number; z: number } | null): void {
     const key = `${w.fish.id}|${w.stageIndex}`;
     if (key !== this.fish || w.stageId !== 'return' || w.challenge) {
       this.fish = key;
@@ -404,7 +409,7 @@ export class StuckWatch {
     // Where a way-on mark shows (the falls' mark, the fork's, or "upstream"), the chip keeps naming the turn toward it as
     // the fish turns, so the two never name opposite keys (AI Wild playtest 5: "stuck: turn right (D)" beside "upstream ·
     // turn left (A)"); it changes side only once the other turn is clearly shorter (STUCK.sideHold rad).
-    const mark = this.stuck ? (stuckMarkPoint(w, known, this) ?? coast) : null;
+    const mark = this.stuck ? (stuckMarkPoint(w, known, this, falls) ?? coast) : null;
     if (this.stuck && mark) {
       const d = turnNeeded(w, mark.x, mark.z);
       // (At both ends: nearly straight ahead, and nearly straight behind, where the shorter turn swaps sides with every
@@ -412,7 +417,7 @@ export class StuckWatch {
       if (!was || ((d > 0 ? 1 : -1) !== this.side && Math.abs(d) > STUCK.sideHold && Math.abs(d) < Math.PI - STUCK.sideHold)) this.side = d >= 0 ? 1 : -1;
       this.sideAt = this.stuckT;
     } else if (this.stuck && !was) {
-      this.side = stuckTurnSide(w, known, coast);
+      this.side = stuckTurnSide(w, known, coast, falls);
       this.sideAt = this.stuckT;
     } else if (this.stuck && this.stuckT - this.sideAt >= STUCK.retry) {
       // No mark to turn toward, and the named turn has not freed it: the other way.
@@ -582,12 +587,12 @@ export function upstreamEdgeCue(watch: StuckWatch, w: World, project: Project, k
  * here" / "leap here": fallsWay.ts), by the fork its HOME or "back out" mark (forkWay), elsewhere in the home river the
  * upstream mark (bankTurnSide with the way on); where none shows, the side with open water. Pure.
  */
-export function stuckTurnSide(w: World, known = false, coast: { x: number; z: number } | null = null): 1 | -1 {
+export function stuckTurnSide(w: World, known = false, coast: { x: number; z: number } | null = null, falls?: { x: number; z: number } | null): 1 | -1 {
   const lay = returnLayout(w);
   const f = w.body.pos;
   const inRiver = !!lay && f.x > lay.coast && f.x < lay.riverEnd && Math.abs(f.z - lay.homeMouth) <= lay.riverHalf + 1;
   if (inRiver) {
-    const at = (inPlungePool(w) ? fallsWayPoint(w)?.at : null) ?? forkWay(w, known)?.at;
+    const at = (inPlungePool(w) ? poolMark(w, falls) : null) ?? forkWay(w, known)?.at;
     if (at) return turnToward(w, at.x, at.z);
   } else if (coast) return turnToward(w, coast.x, coast.z); // the coast's way mark (AI Wild playtest 5: the chip named the other key)
   return bankTurnSide(w, upstreamMarked(w));
@@ -601,12 +606,17 @@ function turnNeeded(w: World, x: number, z: number): number {
 }
 
 /** The way-on mark a stuck fish sees: the falls' (in the plunge pool), the fork's, or the upstream mark; else null. */
-function stuckMarkPoint(w: World, known: boolean, watch: StuckWatch): { x: number; z: number } | null {
+function stuckMarkPoint(w: World, known: boolean, watch: StuckWatch, falls?: { x: number; z: number } | null): { x: number; z: number } | null {
   const lay = returnLayout(w);
   const f = w.body.pos;
   const inRiver = !!lay && f.x > lay.coast && f.x < lay.riverEnd && Math.abs(f.z - lay.homeMouth) <= lay.riverHalf + 1;
   if (!inRiver) return null;
-  return (inPlungePool(w) ? fallsWayPoint(w)?.at : null) ?? forkWay(w, known)?.at ?? watch.point(w, known)?.at ?? null;
+  return (inPlungePool(w) ? poolMark(w, falls) : null) ?? forkWay(w, known)?.at ?? watch.point(w, known)?.at ?? null;
+}
+
+/** The plunge pool's mark: as shown (`falls`, FallsWay.shown()), or worked out afresh when not given. */
+function poolMark(w: World, falls?: { x: number; z: number } | null): { x: number; z: number } | null {
+  return falls !== undefined ? falls : (fallsWayPoint(w)?.at ?? null);
 }
 
 /** The turn (+1 right: the steerRight key raises the yaw; -1 left) that brings the heading round toward a point. */

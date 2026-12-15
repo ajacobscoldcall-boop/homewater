@@ -56,7 +56,7 @@ export function spokenWords(text: string): string {
 
 /** A stage's objective as read aloud (keyboard-and-voice playtest: stage cards read it): no key names. */
 export function objectiveSaid(stage: StageId): string {
-  return spokenWords(OBJECTIVE_TEXT[stage]);
+  return spokenWords(objectiveText(stage));
 }
 
 export const STAGE_TITLES: Record<StageId, string> = {
@@ -124,12 +124,26 @@ const OBJECTIVE_TEXT: Record<StageId, string> = {
   spawn: 'Spawn before your strength runs out. It will not come back. Female: dig on medium gravel {hold:act}, wait for a male, cover the eggs {hold:act}. Male: stay beside her and face rivals with a burst {key:burst}. Jack: hide, and dart in {key:act} when the big males fight.',
 };
 
+/**
+ * Documentary view's objectives where the plain one names marks the view does not draw (review 19: the lake's said
+ * "go to the deep water mark", the smolt run's "each hunter's mark says what to do"): the view's own cues instead.
+ */
+const OBJECTIVE_DOC_TEXT: Partial<Record<StageId, string>> = {
+  fry: 'Live the lake days: deep by day, up at dusk and dawn to feed. Dart into the weeds when a Dolly Varden chases (its shadow is on the bed), or out in the deep swim away into the dark; from a merganser, swim out over deep water, toward the soft green light, and dive. Rest through the winter. In spring, follow the current out or stay another year.',
+  smolt: 'Ride the current to the sea with the school. Go deep from the shadows of birds; a short burst on downstream past a merganser; for a seal, turn side-on and hold still, then burst as it lunges (a pale flash at the edge). Let go of burst once it is past. In the estuary, hold in the brackish water until you are ready for salt.',
+};
+
+/** A stage's objective text with its placeholders: Documentary view's where it has one and the view is on. */
+function objectiveText(stage: StageId): string {
+  return (docWords ? OBJECTIVE_DOC_TEXT[stage] : undefined) ?? OBJECTIVE_TEXT[stage];
+}
+
 /** Under the objective on a guided life's stage card (stageCard.ts). */
 export const GUIDED_CARD_NOTE = 'The Field guide box will take you through it one step at a time.';
 
 export const OBJECTIVES: Readonly<Record<StageId, string>> = Object.defineProperties(
   {} as Record<StageId, string>,
-  Object.fromEntries((Object.keys(OBJECTIVE_TEXT) as StageId[]).map((s) => [s, { enumerable: true, get: () => withKeys(OBJECTIVE_TEXT[s]) }])),
+  Object.fromEntries((Object.keys(OBJECTIVE_TEXT) as StageId[]).map((s) => [s, { enumerable: true, get: () => withKeys(objectiveText(s)) }])),
 );
 
 export const DEATH_TITLES: Record<DeathCause, string> = {

@@ -49,7 +49,7 @@ export { jackFrequencyFactor, jackSneakShare, largeMaleSneakLoss, rivalJackCount
 export { crowdCount, crowdCounts, crowdDensity, crowdOpening, crowdRole, crowdVigour, patchContest, CROWD_FISH, type CrowdState } from './spawn/crowd';
 export { gullReach } from './spawn/eggThieves';
 export { cobbleQuality, reddSitesView, type ReddSite, type ReddSitesView } from './spawn/reddChoice';
-export { seasonPassReady, seasonPassView, guardSkill, dodgeSkill } from './spawn/seasonPass';
+export { seasonPassReady, seasonPassHeldByBear, seasonPassView, guardSkill, dodgeSkill } from './spawn/seasonPass';
 
 export const spawnStage: StageDef = {
   id: 'spawn',

@@ -114,7 +114,8 @@ describe('2. the setup page remembers the last choices on this browser', () => {
   });
 
   it('a first visit is Field guide, quick start, female, small creek, healthy river, and a female stray', () => {
-    expect(loadSetup()).toEqual({ difficulty: 'fieldGuide', preset: 'quick', sex: 'F', habitat: 'creek', riverMode: 'healthy', straySex: 'F' });
+    // (And the Custom sliders at average: leftovers after review 18 keep them too.)
+    expect(loadSetup()).toEqual({ difficulty: 'fieldGuide', preset: 'quick', sex: 'F', habitat: 'creek', riverMode: 'healthy', straySex: 'F', custom: { size: 0, jack: 0, runTiming: 0, oceanAge: 0, homing: 0, bodyDepth: 0, eggTradeoff: 0 } });
     expect(setupSummary(SETUP_DEFAULTS)).toBe('Field guide · quick start · female · small creek · healthy river');
   });
 

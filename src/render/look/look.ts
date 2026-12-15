@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { quality } from '../quality';
-import { LOOK_DEFAULT, type LookSetting } from './lookConfig';
+import { EXTRAS_RETRY_MS, LOOK_DEFAULT, type LookSetting } from './lookConfig';
 
 export type LookSwitch = 'plain' | 'real';
 export type { LookSetting };
@@ -114,4 +114,51 @@ export function markAidLayer(scene: THREE.Object3D): boolean {
 export function markAid<M extends THREE.Material>(m: M): M {
   m.userData.aid = true;
   return m;
+}
+
+/**
+ * The look's second round (docs/look2.md): photo plant cutouts, more bed scans and algae on stones live in a file of
+ * their own (look/extras.ts), fetched the first time the photographic look draws, so the title's download is unchanged.
+ * Scenery builders ask `lookExtras()`: null unless the look draws and the file has arrived.
+ */
+export interface LookExtras {
+  /** A blade clump from the same random draws as the drawn one (kit.ts bladeClumpGeometry). */
+  plants(drawn: number[][], o: { segs: number; base: number; tip: number; leafy?: boolean; photo?: string }): THREE.BufferGeometry | null;
+  /** Defines and uniforms for a scenery material (kit.ts envMaterial). */
+  material(o: { plant?: number; surface?: unknown }, defines: Record<string, string>, uniforms: Record<string, unknown>): void;
+  /** The shader text for those defines (in place of the markers kit.ts leaves). */
+  patch(shader: { vertexShader: string; fragmentShader: string }): void;
+}
+
+let extras: LookExtras | null = null;
+let extrasLoad: Promise<boolean> | null = null;
+/** When the last fetch of the extras failed (performance.now()), or null. */
+let extrasFailedAt: number | null = null;
+const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+/** Whether the extras failed to load within the last EXTRAS_RETRY_MS: a stage card stops waiting for them. */
+export const lookExtrasFailed = (): boolean => extrasFailedAt !== null && now() - extrasFailedAt < EXTRAS_RETRY_MS;
+
+/** The extras while the look draws, once they have arrived. */
+export const lookExtras = (): LookExtras | null => (realLook() ? extras : null);
+
+/** Whether a stage built now would want the extras that have not arrived yet. */
+export const lookExtrasPending = (): boolean => realLook() && !extras;
+
+/** Fetches the extras once (true when they are here); a failed fetch may be tried again. */
+export function loadLookExtras(): Promise<boolean> {
+  // A failed fetch is not asked for again every frame (review 19 found 62 failed requests behind one card).
+  if (!extrasLoad && lookExtrasFailed()) return Promise.resolve(false);
+  extrasLoad ??= import('./extras').then(
+    (m) => {
+      extras = m.EXTRAS;
+      return true;
+    },
+    () => {
+      extrasLoad = null;
+      extrasFailedAt = now();
+      return false;
+    },
+  );
+  return extrasLoad;
 }

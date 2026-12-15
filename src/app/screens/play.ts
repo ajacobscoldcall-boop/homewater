@@ -22,7 +22,7 @@ import { heatTollBar, waterBars } from '../../ui/waterHud';
 import { groundsHeat } from '../../sim/stages/heatToll';
 import type { App } from '../App';
 import { activeThreats, fryTwoHunters, threatFocus, type ActiveThreat } from '../../render/threats';
-import { whereOnScreen, type DirCue } from '../directionVoice';
+import { FoodVoice, whereOnScreen, type DirCue } from '../directionVoice';
 import { SPEECH } from '../../ui/speechConfig';
 import { access } from '../../ui/accessibility';
 import { heldBack } from '../captionConfig';
@@ -202,6 +202,8 @@ export class PlayHud {
   }
   /** Whether "the Dolly Varden first" was said while the two lake hunters are about. */
   private charFirstSaid = false;
+  /** Which food marks to read aloud (directionVoice.ts; review 18). */
+  private readonly foodVoice = new FoodVoice();
   /** keepOut and the thumbs' places: what markers keep off on a touch screen. */
   private markKeepOut: Box[] = [];
   /** How labels are set, measured with the boxes. */
@@ -394,8 +396,11 @@ export class PlayHud {
     hud.edgeShadow('edge-pull', docCue?.edge ?? null);
     hud.dataKind('edge-pull', docCue?.edge?.kind ?? 'way');
     hud.wayGlow('way-glow', docCue?.glow ?? null);
-    const wayChip = smoltBirdChip(w) ?? fryCoverChip(w) ?? (sway.bank ? { id: bankChipId(markTurn ?? sway.bankSide, false), calm: false } : null) ?? fryWarmChip(w, sinceFryBite) ?? lakeFatChip(w) ?? fedChip;
-    this.vitals.update(hud, w, frameDt, playing, { documentary: doc, knownBranch, guideSays: (id) => app.messages.guide.says(id), project, wayChip, wayTurn: markTurn, coastWay: coastMark?.at ?? null });
+    // (In Documentary view only the lake's own chips: vitals.ts shows the lake's there, review 18.) The plunge pool's mark
+    // as shown goes to the stuck chip in both views: in Documentary view docWays has just worked it out for its light
+    // (review 19: there the chip was worked out afresh and could name the side channel's turn beside the leap light).
+    const wayChip = doc ? (fryCoverChip(w) ?? fryWarmChip(w, sinceFryBite)) : (smoltBirdChip(w) ?? fryCoverChip(w) ?? (sway.bank ? { id: bankChipId(markTurn ?? sway.bankSide, false), calm: false } : null) ?? fryWarmChip(w, sinceFryBite) ?? lakeFatChip(w) ?? fedChip);
+    this.vitals.update(hud, w, frameDt, playing, { documentary: doc, knownBranch, guideSays: (id) => app.messages.guide.says(id), project, wayChip, wayTurn: markTurn, coastWay: coastMark?.at ?? null, ...(!playing ? {} : { fallsWay: this.fallsWay.shown()?.at ?? null }) });
     // Heading back out of the home river's mouth (AI Wild playtest 4: a fish lost below the falls swam down the whole
     // river and out into the nets with nothing said; wayCues.ts StuckWatch).
     if (playing && this.vitals.stuck.leaving) app.messages.caption('return.leavingHome');
@@ -434,7 +439,8 @@ export class PlayHud {
     // While a bear's out-of-reach or go mark is said, not the smell of home too (in the lake it lies past the bear).
     const bearWay = ways.some((m) => m.key.startsWith('escape') || m.key === 'go');
     const downstream = sway.downstream ? { ...sway.downstream.marker, what: sway.downstream.label === RIVER_WAY_LABELS.sea ? 'The open sea' : 'Downstream' } : null;
-    if (playing && !doc) app.messages.directions(directionCues(w, threats, marks, track, this.vitals.flowTurnId, fromFish, said && !bearWay ? { showPull: true, pull: said.at, back: said.back, ...('what' in said ? { what: said.what } : {}) } : null, downstream, ways));
+    const food = this.foodVoice.step(playing ? marks : [], w.time * 1000);
+    if (playing && !doc) app.messages.directions(directionCues(w, threats, marks, track, this.vitals.flowTurnId, fromFish, said && !bearWay ? { showPull: true, pull: said.at, back: said.back, ...('what' in said ? { what: said.what } : {}) } : null, downstream, ways, { food, chip: this.vitals.lakeChip }));
 
     // The ocean map: shown through each time skip at sea, and for the first moments of the season after it.
     if (!sea || sea.phase === 'skip') this.seaSeasonAt = sea ? Infinity : -Infinity;
@@ -610,6 +616,7 @@ export function directionCues(
   home: { showPull: boolean; pull: { x: number; y: number; z: number }; back?: boolean; what?: string } | null = null,
   downstream: { x: number; y: number; z: number; what?: string } | null = null,
   ways: readonly SpokenWay[] = [],
+  extra: { food?: readonly { mark: { x: number; y: number; z: number; label: string }; key: string }[]; chip?: { id: string; calm: boolean } | null } = {},
 ): DirCue[] {
   const out: DirCue[] = [];
   const fish = w.body.pos;
@@ -666,7 +673,16 @@ export function directionCues(
   }
   // The smolt run's way to the sea, once lost (riverWay.ts; AI first-timer, round three).
   if (downstream) out.push({ key: 'downstream', id: 'hud.cue.threat', what: downstream.what ?? 'Downstream', where: whereOnScreen(project(downstream.x, downstream.y, downstream.z)), rank: 1.5 });
-  if (!focus) for (const m of marks) if (m.kind === 'food') out.push({ key: `food:${m.label}`, id: 'hud.cue.food', what: capitalise(m.label), where: whereOnScreen(project(m.x, m.y, m.z)), slow: true, rank: 1.5 });
+  // Food: when its mark appears or moves on to other food, at most every SPEECH.food.gapMs (FoodVoice; review 18: said
+  // through much of each lake day). Without FoodVoice's keys (tests), every food mark as before.
+  if (!focus) {
+    const food = extra.food ?? marks.filter((m) => m.kind === 'food').map((m) => ({ mark: m, key: `food:${m.label}` }));
+    for (const f of food) out.push({ key: f.key, id: 'hud.cue.food', what: capitalise(f.mark.label), where: whereOnScreen(project(f.mark.x, f.mark.y, f.mark.z)), slow: true, rank: 1.5, ...(extra.food ? { once: true } : {}) });
+  }
+  // The lake's chip (the bird, the weeds' cover, warm water): its words when it shows and when it changes (review 18:
+  // no chip was read aloud). A hunter's order goes with the way-out marks; the calm ones and warm water after them.
+  const chip = extra.chip;
+  if (chip) out.push({ key: 'chip', id: chip.id, where: null, rank: chip.calm ? 1.5 : 0.6, once: true, minGapMs: SPEECH.chip.minGapMs, againAfterMs: SPEECH.chip.againMs, skipIfSaying: narrationText(chip.id) ?? undefined });
   return out;
 }
 

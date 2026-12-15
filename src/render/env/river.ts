@@ -297,7 +297,7 @@ export function buildRiver(w: World, detail: Detail): EnvParts {
     if (h > -0.6) continue;
     grass.push({ x, y: h - 0.03, z, s: [1.3, Math.min(-h * 0.7, range(rand, 0.6, 1.4)), 1.3], yaw: rand() * 6 });
   }
-  group.add(...instancedCells(grassGeo, envMaterial({ sway: { amp: 0.12, freq: 1.4, flowX: 0.15 }, caustics: 0.4, side: THREE.DoubleSide }), grass, 34));
+  group.add(...instancedCells(grassGeo, envMaterial({ sway: { amp: 0.12, freq: 1.4, flowX: 0.15 }, caustics: 0.4, side: THREE.DoubleSide, plant: 0.35 }), grass, 34));
 
   return { group, handles: ['cover'], ground, down: 0.7 };
 }

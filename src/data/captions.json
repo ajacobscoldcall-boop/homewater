@@ -592,6 +592,8 @@
     "return.bearLowFat.doc": "A bear, and your fat is low: let go of every key to drift back to the soft green light; pass once it swipes.",
     "return.lake.bear.doc": "A bear in the shallows (the rust-red light). Drop back to the soft green light until it swipes, then go past.",
     "return.lipBearAbove.doc": "A bear on the lip, just behind you. Swim on up and out of its reach, toward the soft green light.",
-    "return.forkFaint.doc": "The smell of home is faint at the fork. More of its shimmer comes down the home branch: go up that one."
+    "return.forkFaint.doc": "The smell of home is faint at the fork. More of its shimmer comes down the home branch: go up that one.",
+    "smolt.split.doc": "The river splits: fast and open in the middle, or slow under roots by the right bank. Steer {key:steer} into one.",
+    "spawn.reddChoice.doc": "Two faintly ringed sites: the best gravel among other redds, or finer gravel alone, with fewer rivals in the game."
   }
 }

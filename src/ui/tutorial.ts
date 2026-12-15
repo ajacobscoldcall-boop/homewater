@@ -522,6 +522,8 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
                 // The redd-site choice (src/sim/stages/spawn/reddChoice.ts): the two marked sites and what each costs.
                 // Where the sites lie is said from where she comes in (review 8): a lake beach has no stream to be mid- or down.
                 text: 'Choose a marked site. Further on: the best gravel, but other females come to dig at your redd. Nearer where you came in: finer and quieter, but alone when a bear looks. Stop over one and dig {hold:act}.',
+                // Documentary view draws the two sites' rings faintly and no labels (review 19).
+                docText: 'Choose one of the two faintly ringed sites. Further on: the best gravel, but other females come to dig at your redd. Nearer where you came in: finer and quieter, but alone when a bear looks. Stop over one and dig {hold:act}.',
                 done: (s) => (s.spawn?.dig ?? 0) > 0,
                 // Not the "no gravel here" lines: they say why holding E did nothing (AI first-timer round 5: E held at
                 // the rim of a site did nothing and nothing said why, because the step covered them).

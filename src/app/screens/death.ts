@@ -9,7 +9,6 @@ import type { World } from '../../sim/world';
 import { addToArchive, readSave } from '../../save/save';
 import { $, h } from '../../ui/dom';
 import { playDeathBeat } from '../../ui/endSequence';
-import { extinctionPanel } from '../../ui/lineageView';
 import { caption, deathLineId, DEATH_TITLES, sexSymbol, siblingCarriesOn, STAGE_TITLES } from '../../ui/text';
 import type { Sex } from '../../sim/types';
 import { loadSetup, saveSetup } from '../setupMemory';
@@ -17,7 +16,7 @@ import type { App } from '../App';
 import { lifeRecord } from '../saving';
 import { showNaming } from './naming';
 import { showScreen } from './screen';
-import { setupScreen, showScreenUnavailable, withScreenFrom } from '../lazyScreens';
+import { extinctionScreen, showScreenUnavailable, withScreenFrom } from '../lazyScreens';
 import { showStageCard } from './stageCard';
 import { showTitle } from './title';
 
@@ -119,23 +118,17 @@ export function showDeath(app: App, w: World): void {
   }
 }
 
-/** A Wild line is gone: its records, and a stray, a new lineage or the title. */
+/**
+ * A Wild line is gone: its records, and a stray, a new lineage or the title. The screen (its family tree, records and
+ * trait drift: src/ui/lineageView.ts) loads with its own file (lazyScreens.ts extinctionScreen; the title's file was
+ * at 494 of its 495 KB, review 18), fetched in the background after the title like the others; the line is marked
+ * extinct and saved before, so nothing waits on it. Shown only while nothing else has been put up meanwhile.
+ */
 export function showExtinction(app: App, l: Lineage, deathTitle: string, science: string): void {
   const toTitle = () => void readSave().then((s) => showTitle(app, s));
-  showScreen(
-    extinctionPanel(app.params, l, {
-      deathTitle,
-      science,
-      archive: app.archive,
-      onTitle: toTitle,
-      // The setup page loads with its file (lazyScreens.ts); a late arrival never covers a screen moved on to.
-      onNewLineage: () => {
-        const stillThere = () => !!document.getElementById('btn-new-lineage')?.isConnected;
-        withScreenFrom(stillThere, setupScreen, (m) => m.showSetup(app), () => showScreenUnavailable(toTitle));
-      },
-      onStray: () => showStrayNaming(app, l),
-    }),
-  );
+  const at = document.getElementById('screen')?.dataset.screenKey ?? '';
+  const stillThere = () => app.lineage === l && (document.getElementById('screen')?.dataset.screenKey ?? '') === at;
+  withScreenFrom(stillThere, extinctionScreen, (m) => m.showExtinctionPanel(app, l, deathTitle, science, toTitle), () => showScreenUnavailable(toTitle));
 }
 
 /** After a reload, an extinct line can still be carried on by a stray into the same river. */

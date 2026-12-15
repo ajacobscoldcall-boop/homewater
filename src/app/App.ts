@@ -20,7 +20,7 @@ import { foundFromStray, foundLineage, siblingsFor, startsAsAdult, type FoundOpt
 import { Params, type Difficulty, type ParamFile } from '../sim/params';
 import type { FishIdentity, Sex, SimEvent, StageId } from '../sim/types';
 import { World } from '../sim/world';
-import { seasonPassReady } from '../sim/stages/spawn';
+import { seasonPassHeldByBear, seasonPassReady } from '../sim/stages/spawn';
 import { bearSwipeAtHer, seasonPassed } from '../sim/stages/spawn/seasonPass';
 import { fryView } from '../sim/stages/fry';
 import { GORE } from '../render/goreConfig';
@@ -246,7 +246,7 @@ export class App {
     document.body.classList.toggle('paused', this.mode === 'paused');
     refreshTouchMode();
     // A challenge has nothing to act on: no Act button.
-    this.touchUi.frame(!!w && this.mode === 'playing' && w.status === 'playing' && !this.ending && touchActive(), w?.challenge ? null : (w?.stageId ?? null), this.hudDetailed, !!w && !w.challenge && seasonPassReady(w));
+    this.touchUi.frame(!!w && this.mode === 'playing' && w.status === 'playing' && !this.ending && touchActive(), w?.challenge ? null : (w?.stageId ?? null), this.hudDetailed, !w || w.challenge ? false : seasonPassReady(w) ? 'ready' : seasonPassHeldByBear(w) ? 'bear' : false, w?.fish.id ?? '');
     if (this.debug) this.debugPanel?.update();
     requestAnimationFrame((t) => this.frame(t));
   }

@@ -109,7 +109,8 @@ Cost now, every place at High, natural against photographic (`scripts/look-cost.
 | beach | 205 | 331 | 1.62 |
 | dry | 119 | 181 | 1.52 |
 
-The median is **1.52×**. A second run of three places came out lower (smolt 1.22×, ocean 1.43×, beach 1.51×): on this
+The median is **1.52×**. (The second round, `docs/look2.md`, measured this build again on 15 Dec: median 1.65× that
+day, and its own additions bring the median to about 1.84×.) A second run of three places came out lower (smolt 1.22×, ocean 1.43×, beach 1.51×): on this
 machine a ratio moves by ±0.2 between runs. The ocean's ratio is the highest because its natural frame is the cheapest
 (no bed); what it adds there (about 50 ms here) is the finish's fixed cost: the full-screen half-float target and the
 final pass (absorption, film curve, FXAA). Turning FXAA off, or drawing the scene target at 85% size (softer), saved up to a quarter in some places and nothing
@@ -130,14 +131,18 @@ environment): checklist item 687 asks the owner.
 - **The models are now the weakest part of every picture.** The code-built salmon, crowd fish, bear, char and gulls read
   as smooth toys against scanned stone and sand. This needs sculpted or scanned models with real textures (a modelling
   job or a purchase), not a shader change.
-- **Plants:** weeds, grass and the lake's weed beds are flat drawn shapes (no scans); against the textured bed they look
-  more like paper.
+- **Plants (second round, `docs/look2.md`):** weeds, grass, sedge, eelgrass and drifting kelp are now photo cutouts of
+  real grass blades, leafy stems and tufts; what is left is that they are grass standing in for water plants (no CC0
+  scans of pondweed, eelgrass or kelp were found), that a lake weed is stretched when its bed is deep, and that the
+  cards are flat seen edge-on.
 - **The player's redd and the patch pits** on the grounds are a plain ring and a smooth dug hollow.
 - **The water surface and the world above** (Snell's window, the bank, sky and trees) are unchanged.
-- **No shadows** in the default: fish don't shadow the bed (the first test's fish shadows cost too much here). The
-  contact patches under stones remain.
-- **Sameness:** one scan per surface per place; a second gravel and some silt, leaves and algae decals would add
-  variety.
+- **No shadow map** in the default (the first test's sun shadows cost too much here). The contact patches under stones
+  remain, and since 15 Dec fish lay soft shadows on the bed in both looks (`docs/shadows.md`), but nothing shadows a fish
+  or a plant.
+- **Sameness (second round, `docs/look2.md`):** beds now take a second, angular gravel in patches, leaf litter in the
+  shallows and silt in the river grounds' pools, and scanned stones an algae film on their tops. Still one scan for the
+  stones themselves, and the patches follow noise, not the current (leaves don't yet gather behind stones or in eddies).
 - **Photo mode** draws the scanned surfaces through its own grade, not the film curve.
 
 ## Recommendation

@@ -485,6 +485,10 @@ kbd { font: 500 12px var(--f-mono); background: var(--surface); border: 1px soli
 .menu-item > span { grid-column: 1; font-weight: 400; font-size: 13px; color: var(--muted); }
 .menu-item.primary > span { color: rgba(255, 255, 255, 0.85); }
 .menu-item > kbd { grid-column: 2; grid-row: 1; font-weight: 400; color: var(--muted); }
+/* A screen loading with its file (src/app/lazyScreens.ts busy): "Loading…" under the button's words (review 16). */
+button.loading, [role='button'].loading { cursor: progress; }
+.loading-note { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+.menu-item > .loading-note, .panel.title .menu-item > .loading-note { display: block; grid-column: 1; color: var(--warn); }
 .menu-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .settings .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--rule); padding-bottom: 10px; }
 .settings .tab { font-size: 14px; padding: 7px 12px; background: transparent; }

@@ -592,7 +592,9 @@
   "return.bearLowFat.doc": {"tag": "device", "why": "an instruction for a bear warning on the return when fat is low: waiting out of reach costs less than a dash; a game aid, no claim; Documentary view's wording: names the view's soft light instead of a mark it does not draw"},
   "return.lake.bear.doc": {"tag": "simplified", "why": "bears at stream mouths is open; the bank reach is a game rule; Documentary view's wording: names the view's soft light instead of a mark it does not draw", "refs": ["notes:Spawning"]},
   "return.lipBearAbove.doc": {"tag": "device", "why": "play: the game's bear on the falls' lip warning at a fish just over it; an instruction, no claim; Documentary view's wording: names the view's soft light instead of a mark it does not draw"},
-  "return.forkFaint.doc": {"tag": "device", "why": "an instruction for a fish whose game home scent is unclear; a navigation aid, no claim; Documentary view's wording: names the view's soft light instead of a mark it does not draw"}
+  "return.forkFaint.doc": {"tag": "device", "why": "an instruction for a fish whose game home scent is unclear; a navigation aid, no claim; Documentary view's wording: names the view's soft light instead of a mark it does not draw"},
+  "smolt.split.doc": {"tag": "device", "why": "play: the choice of channel the game offers; states no biology; Documentary view's wording: the view draws no channel marks, so it names no mark"},
+  "spawn.reddChoice.doc": {"tag": "device", "why": "the two sites are a game layout; contested gravel is a game rule, said \"in the game\"; Documentary view's wording: the view draws the sites' rings faintly and no labels", "refs": ["notes:Spawning"]}
  },
  "journal": {
   "dry.runningDry": {"tag": "simplified", "why": "low, warm water stressing migrating salmon is in the notes; riffle passage, the pumping cycles and the intake are game devices (open: Running dry)", "refs": ["notes:Second round of answers > Return and navigation"]},

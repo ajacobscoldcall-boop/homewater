@@ -8,7 +8,7 @@ import { hasNarration } from '../../ui/narration';
 import { accessPanel, gameplayPanel } from '../../ui/accessibility';
 import { controlsPanel } from '../../ui/controls';
 import { h } from '../../ui/dom';
-import { playLogModule, unavailableNote, withScreen } from '../lazyScreens';
+import { LOADING_WORDS, playLogModule, unavailableNote, withScreen } from '../lazyScreens';
 import type { App } from '../App';
 
 import { graphicsControls, lookControls, narrationControls, soundControls } from './options';
@@ -110,7 +110,13 @@ export function showSettings(app: App, back: () => void, tab: SettingsTab = last
       break;
     case 'playlog': {
       // Loaded when first wanted (src/app/lazyScreens.ts): the tab's place holds a short line until it is.
-      const slot = h('div', { class: 'panel options', id: 'playlog-loading' }, h('p', { class: 'muted small' }, 'Loading…'));
+      // With its Back (review 16: Esc and Back did nothing until the tab's file came).
+      const slot = h(
+        'div',
+        { class: 'panel options', id: 'playlog-loading' },
+        h('p', { class: 'muted small' }, LOADING_WORDS),
+        h('div', { class: 'row' }, h('button', { class: 'primary', id: 'btn-settings-back', 'data-back': true, onclick: back }, 'Back')),
+      );
       body = slot;
       withScreen(
         playLogModule,

@@ -304,6 +304,8 @@ export interface VitalsShow {
   wayTurn?: 1 | -1 | null;
   /** The coast's way mark (coastWay.ts) while it shows: out of the river the stuck chip turns toward it. */
   coastWay?: { x: number; z: number } | null;
+  /** The plunge pool's mark as shown (FallsWay.shown()), for the stuck chip's turn (review 18); undefined: worked out afresh. */
+  fallsWay?: { x: number; z: number } | null;
 }
 
 /**
@@ -393,6 +395,11 @@ export class Vitals {
    * said, the guide showed "facing upstream" a second later, and a listener turned on past it.
    */
   flowTurnId = '';
+  /**
+   * The lake's chip on screen (the bird, the weeds' cover or warm water), for reading it aloud (screens/play.ts;
+   * review 18: no chip was read), or null.
+   */
+  lakeChip: { id: string; calm: boolean } | null = null;
   /** A turn was asked for in this shift of the flow (so "Facing upstream" may follow). */
   private turnAsked = false;
   /** Seconds the alevin has faced the flow since the last turn cue (said as facing only once it holds a moment). */
@@ -502,12 +509,15 @@ export class Vitals {
     // Its word says what it shows: where upstream is, not a way to swim (AI phone playtest 6).
     const tagAt = arrow ? arrowTagAt(arrow) : null;
     hud.flowArrow('flow-arrow', arrow ? { ...arrow, turn: cue === 'turn', label: caption('egg.cue.upstream') ?? '', lx: tagAt!.x, ly: tagAt!.y } : null);
-    // In the lake, while a merganser is about: whether the fry is deep enough (off in Documentary view).
-    const bird = playing && !show.documentary ? (this.birdHold.step(fryBirdChip(w), dt) ?? show.wayChip ?? null) : null;
+    // In the lake, while a merganser is about: whether the fry is deep enough. The lake's chips show in Documentary
+    // view too, in its words (review 18: there the bird, cover and warm-water chips were simply gone; the deep water
+    // they name is the soft green light there, docCues.ts); the other way chips stay off there.
+    const lake = w.stageId === 'fry';
+    const bird = playing && (!show.documentary || lake) ? (this.birdHold.step(fryBirdChip(w), dt) ?? show.wayChip ?? null) : null;
     // Hooked: how many more bursts tear the hook free (AI first-timer round 2: the HOOKED ring said nothing to do).
     const hook = playing ? hookChip(w) : null;
     // Swimming on the spot (AI Wild playtest 3: 70 s nose into a bank with nothing on screen while the fat ran down).
-    this.stuck.step(w, dt, playing, !!show.knownBranch, show.coastWay ?? null);
+    this.stuck.step(w, dt, playing, !!show.knownBranch, show.coastWay ?? null, show.fallsWay);
     // In the rapids, getting nowhere while facing upstream: what works there, not a turn (AI Wild and phone playtests 6:
     // the stuck chip said turn left, then turn right, every read, to a fish already facing the right way).
     const rapids = playing && inRapids(w) && (this.stuck.noHeadway || (this.stuck.stuck && Math.cos(w.body.yaw) > STUCK.upCos));
@@ -528,6 +538,7 @@ export class Vitals {
         this.chipOther = 0;
       }
     } else this.chipOther = 0;
+    this.lakeChip = lake && bird && !hook && !rapids && !stuck ? { id: bird.id, calm: !!bird.calm } : null;
     const chip = hook ? (caption(hook.id, hook.vars) ?? '') : rapids ? (caption('return.cue.rapids') ?? '') : stuck ? (caption(bankChipId(this.chipSide >= 0 ? 1 : -1, true)) ?? '') : bird ? (caption(bird.id, (bird as { vars?: Record<string, number> }).vars ?? {}) ?? '') : waterChip(w);
     hud.text('hud-water', chip);
     hud.toggle('hud-water', 'calm', !hook && !!bird?.calm);

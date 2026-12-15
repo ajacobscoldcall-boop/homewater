@@ -41,7 +41,7 @@ export class CrowdLayer {
   private amps = new Map<EntityKind, THREE.InstancedBufferAttribute>();
 
   /** Geometry and material for one of the Renderer's instanced crowd kinds; made fresh for each stage build. */
-  make(kind: EntityKind): { geo: THREE.BufferGeometry; mat: THREE.Material; max: number } {
+  make(kind: EntityKind): { geo: THREE.BufferGeometry; mat: THREE.Material; max: number; order?: number } {
     const max = C.max[kind as keyof typeof C.max] ?? 40;
     if (kind === 'crowdRedd') {
       // A dug pit of darker water-worn stones inside a pale rim of cleaned gravel, fading out at the edge.
@@ -61,7 +61,7 @@ export class CrowdLayer {
       }
       geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
       const mat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-      return { geo, mat, max };
+      return { geo, mat, max, order: C.reddOrder };
     }
     const k = kind as FishKind;
     // The simple model (about 1,100 triangles, against 5,000) except on High: a big run is a hundred fish.

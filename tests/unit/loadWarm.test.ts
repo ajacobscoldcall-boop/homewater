@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { setLookSetting } from '../../src/render/look/look';
+import { LOOK_DEFAULT } from '../../src/render/look/lookConfig';
 import { StagePrep } from '../../src/app/stagePrep';
 import type { App } from '../../src/app/App';
 import { warmScene } from '../../src/render/shaderWarm';
@@ -141,6 +143,9 @@ describe('shader warm-up', () => {
 });
 
 describe('a stage made behind its card', () => {
+  // The natural look: with the photographic one the card first waits for the look's extras (look2.test.ts).
+  beforeAll(() => setLookSetting('natural'));
+  afterAll(() => setLookSetting(LOOK_DEFAULT));
   /** An App with a renderer that needs one build per world, and a backdrop that is up or not. */
   function fakeApp(mode: App['mode'], backdropUp = true) {
     const f = fakeRenderer();

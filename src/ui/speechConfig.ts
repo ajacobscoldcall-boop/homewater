@@ -83,4 +83,16 @@ export const SPEECH = {
    * runs out gets "Burst now!" when `nowShare` of its ring is left or it lunges.
    */
   direction: { changeGapMs: 4000, repeatMs: 12000, foodChangeGapMs: 9000, foodRepeatMs: 20000, holdMs: 3000, turnCutAfterMs: 1500, leadInMs: 700, turnRepeatMs: 4000, flowMinGapMs: 1500, nowShare: 0.25 },
+  /**
+   * Food read aloud (src/app/directionVoice.ts FoodVoice; review 18: with the lake's food mark up after 8 s without a
+   * bite, "Food ahead" was said through much of each lake day): a food mark is said when it appears or moves on to food
+   * more than `newPlace` world units from where it was said, and no kind of food mark is said again within `gapMs`.
+   */
+  food: { gapMs: 30000, newPlace: 6 },
+  /**
+   * The lake's chips read aloud (the bird, the weeds' cover, the warm water: src/ui/vitals.ts, riverWay.ts; review 18:
+   * none was said): each when it shows and when it changes, no sooner than `minGapMs` after the last, and the same
+   * chip not again within `againMs` (it comes and goes as the fry crosses the warm shallows or the reach of a bird).
+   */
+  chip: { minGapMs: 2000, againMs: 20000 },
 } as const;

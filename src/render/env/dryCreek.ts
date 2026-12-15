@@ -119,7 +119,7 @@ export function buildDryCreek(w: World, detail: Detail): EnvParts {
     const z = side * (half + wobble(x, side) + range(rand, 0.4, 1.6));
     tufts.push({ x, y: ground(x, z) - 0.02, z, s: [1, range(rand, 0.5, 1.1), 1], yaw: rand() * 6 });
   }
-  group.add(...instancedCells(grassGeo, envMaterial({ sway: { amp: 0.06, freq: 1.2 }, side: THREE.DoubleSide }), tufts, 30));
+  group.add(...instancedCells(grassGeo, envMaterial({ sway: { amp: 0.06, freq: 1.2 }, side: THREE.DoubleSide, plant: 0.3 }), tufts, 30));
 
   // Staff gauges at the head of each pool: striped posts the falling waterline can be read against.
   const G = DRY_LOOK.gauge;

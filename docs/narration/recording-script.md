@@ -1,6 +1,6 @@
 # Homewater narration: recording script
 
-593 lines. Record each as its own file, named exactly as in the File column. See `README.md` in this folder for how to record.
+595 lines. Record each as its own file, named exactly as in the File column. See `README.md` in this folder for how to record.
 
 | # | File | Stage | When it plays | Line |
 |---|---|---|---|---|
@@ -272,328 +272,330 @@
 | 266 | `(not recorded: HUD word)` | 3 Smolt run | Beside the rings, while it holds | too shallow to dive here: burst {key:burst} to deep water (the soft green light), then dive |
 | 267 | `smolt.char.doc.mp3` | 3 Smolt run | When it happens in play | A char. When it lunges (a pale flash at the edge), burst on downstream; let go once it is past. |
 | 268 | `smolt.seal.doc.mp3` | 3 Smolt run | When it happens in play | A seal. Turn side-on to it and hold still; when it lunges (a pale flash), burst ahead. |
-| 269 | `(not recorded: HUD word)` | 4 Ocean | Beside the rings, while it holds | eaten this season: {n} |
-| 270 | `ocean.intro.mp3` | 4 Ocean | At the start of the stage | The North Pacific. Sockeye stay in the top 20 to 40 metres and do most of their growing here. Feed where the krill and small fish gather. |
-| 271 | `ocean.orca.mp3` | 4 Ocean | When it happens in play | A dark shape at the edge of sight: an orca. It will charge in a straight line. Swim across its path, not away from it. |
-| 272 | `ocean.orcaGone.mp3` | 4 Ocean | When it happens in play | The orca is gone. |
-| 273 | `ocean.revealJack.mp3` | 4 Ocean | When it happens in play | Something has changed. This male is maturing early, after a single year at sea. He will return small, about 300 millimetres: a jack. Jacks are rare: in a typical Bristol Bay run only 1 or 2 males in 100 do this. |
-| 274 | `ocean.revealLarge--2.mp3` | 4 Ocean | When it happens in play | 2 years at sea in all. This male will return large, with a hooked jaw, big teeth and a hump. |
-| 275 | `ocean.revealLarge--3.mp3` | 4 Ocean | When it happens in play | 3 years at sea in all. This male will return large, with a hooked jaw, big teeth and a hump. |
-| 276 | `ocean.revealFemale--2.mp3` | 4 Ocean | When it happens in play | 2 years at sea in all, then she will turn for home. |
-| 277 | `ocean.revealFemale--3.mp3` | 4 Ocean | When it happens in play | 3 years at sea in all, then she will turn for home. |
-| 278 | `ocean.shark.mp3` | 4 Ocean | When it happens in play | A fast grey shape below: a salmon shark. It will strike in a straight line. Swim across its path. |
-| 279 | `ocean.sharkGone.mp3` | 4 Ocean | When it happens in play | The shark is gone. |
-| 280 | `ocean.yearsAtSea.mp3` | 4 Ocean | When it happens in play | Each extra year at sea brings more growth, and more risk: perhaps half of fish survive each later year. Jacks avoid this by returning early. |
-| 281 | `ocean.crowded.mp3` | 4 Ocean | When it happens in play | A crowded year at sea. Pink salmon are abundant every other year, and sockeye grow less when they compete for food. |
-| 282 | `ocean.seal.mp3` | 4 Ocean | When it happens in play | Bubbles and a dark shape: a seal. It lunges at where you are going. Turn till it is beside you, and as it lunges, burst straight ahead, across its path. |
-| 283 | `ocean.seal.short.mp3` | 4 Ocean | Shown and played in place of ocean.seal | A seal. Turn till it is beside you; as it lunges, burst straight ahead. |
-| 284 | `ocean.sealGone.mp3` | 4 Ocean | When it happens in play | The seal is gone. |
-| 285 | `ocean.pinks.mp3` | 4 Ocean | When it happens in play | Pink salmon everywhere, all after the same food. Get to it first. |
-| 286 | `ocean.pinksGone.mp3` | 4 Ocean | When it happens in play | A lean season: less food for every fish. |
-| 287 | `ocean.autumn.mp3` | 4 Ocean | When it happens in play | The first autumn at sea. |
-| 288 | `ocean.autumnMale.mp3` | 4 Ocean | When it happens in play | For a male, this is thought to be when his path is set. His genes, and how fast he has grown, decide whether he matures early. |
-| 289 | `ocean.intro.short.mp3` | 4 Ocean | Shown and played in place of ocean.intro | The North Pacific. Sockeye do most of their growing here. Feed where the food gathers. |
-| 290 | `ocean.revealJack.short.mp3` | 4 Ocean | Shown and played in place of ocean.revealJack | Something has changed. This male is maturing early, after a single year at sea: a jack. |
-| 291 | `ocean.yearsAtSea.short.mp3` | 4 Ocean | Shown and played in place of ocean.yearsAtSea | Each extra year at sea brings more growth, and more risk. |
-| 292 | `ocean.crowded.short.mp3` | 4 Ocean | Shown and played in place of ocean.crowded | A crowded year at sea. Sockeye grow less when they compete with pink salmon for food. |
-| 293 | `ocean.autumnMale.short.mp3` | 4 Ocean | Shown and played in place of ocean.autumnMale | For a male, this is thought to be when his path is set. |
-| 294 | `ocean.orca.short.mp3` | 4 Ocean | Shown and played in place of ocean.orca | A dark shape at the edge of sight: an orca. Swim across its path, not away from it. |
-| 295 | `ocean.coast.mp3` | 4 Ocean | When it happens in play | The first summer at sea, out along the coast from the river mouth. |
-| 296 | `ocean.shelf.mp3` | 4 Ocean | When it happens in play | Autumn, out over the edge of the continental shelf and heading offshore. |
-| 297 | `ocean.winter.mp3` | 4 Ocean | At the end of the stage | Winter, far out in the open North Pacific. Dark days, and in the game the food is thin and mostly deep. |
-| 298 | `ocean.winter.short.mp3` | 4 Ocean | Shown and played in place of ocean.winter | Winter, far out in the open North Pacific. Dark days, and thin food, mostly deep. |
-| 299 | `(not recorded: contains a number that changes)` | 4 Ocean | When it happens in play | Spring of year {year} at sea. Food comes back near the surface. |
-| 300 | `(not recorded: contains a number that changes)` | 4 Ocean | When it happens in play | Summer of year {year} at sea, offshore in the open North Pacific. |
-| 301 | `(not recorded: contains a number that changes)` | 4 Ocean | When it happens in play | Autumn of year {year} at sea. |
-| 302 | `ocean.turnHome.mp3` | 4 Ocean | When it happens in play | Spring again. After the last winter at sea, it is time to turn for home. |
-| 303 | `ocean.homePull.mp3` | 4 Ocean | When it happens in play | Sockeye are thought to find their way home at sea by the Earth's magnetic field. |
-| 304 | `ocean.warmYear.mp3` | 4 Ocean | When it happens in play | A warm year at sea. In the game a warm ocean means thinner food, and a fish that grows less. |
-| 305 | `ocean.warmYear.short.mp3` | 4 Ocean | Shown and played in place of ocean.warmYear | A warm year at sea: thinner food, and less growth. |
-| 306 | `ocean.coolYear.mp3` | 4 Ocean | When it happens in play | A cool year at sea, and the food is plentiful. |
-| 307 | `ocean.huntZone.mp3` | 4 Ocean | When it happens in play | Two patches of food: a rich one and a thinner one. Hunters come where the food is thickest. Feed there to grow, or keep to the thin patch and stay safer. |
-| 308 | `ocean.huntZone.short.mp3` | 4 Ocean | Shown and played in place of ocean.huntZone | Hunters come where the food is thickest. Feed there to grow, or keep to the thin patch. |
-| 309 | `ocean.sight.shark.mp3` | 4 Ocean | When it happens in play | Far below, a long shape passes: a salmon shark. In the game it comes back for a fish that feeds deep. |
-| 310 | `ocean.sight.orca.mp3` | 4 Ocean | When it happens in play | Far off, by the richer food: orcas, passing. In the game they come back for a fish that lingers there. |
-| 311 | `ocean.sight.seal.mp3` | 4 Ocean | When it happens in play | Far off, high in the water: a seal, passing. In the game it comes back for a fish that feeds near the surface. |
-| 312 | `ocean.seal.doc.mp3` | 4 Ocean | When it happens in play | A seal. Turn till it is beside you; when it lunges (a pale flash at the edge), burst straight ahead. |
-| 313 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | The track is {where}. |
-| 314 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | The smell of home is {where}. |
-| 315 | `return.bearLowFat.mp3` | 5 The return | When it happens in play | A bear, and your fat is low: let go of every key to drift back out of reach; pass once it swipes. |
-| 316 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | hooked: burst {left} more |
-| 317 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | low fat: rest deep and still |
-| 318 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | resting: least fat, colours faster |
-| 319 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | no headway: short bursts {key:burst}, rock to rock |
-| 320 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | stuck: turn away from the bank |
-| 321 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | stuck: turn left {key:steerLeft}, away from the bank |
-| 322 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | stuck: turn right {key:steerRight}, away from the bank |
-| 323 | `return.forkLeft.mp3` | 5 The return | When it happens in play | The river forks just above. The smell of home comes down the left-hand branch as you face upstream: keep left of the divide and follow the smell of home. |
-| 324 | `return.forkRight.mp3` | 5 The return | When it happens in play | The river forks just above. The smell of home comes down the right-hand branch as you face upstream: keep right of the divide and follow the smell of home. |
-| 325 | `return.forkFaint.mp3` | 5 The return | When it happens in play | The river forks just above, and the smell of home is faint. Watch the specks: more of them come down the home branch. Go up that one; back out if they fade. |
-| 326 | `return.bearGo.mp3` | 5 The return | When it happens in play | It has swiped. Go now: a short burst carries you past it while it rests. |
-| 327 | `return.bearAgain.mp3` | 5 The return | When it happens in play | A bear again. Let go of every key to drift back out of its reach until it swipes. Or dash. |
-| 328 | `return.leavingHome.mp3` | 5 The return | When it happens in play | You are swimming back down the home river toward the sea. Turn round: home is upstream. |
-| 329 | `return.leftHome.mp3` | 5 The return | When it happens in play | Back out at the coast, away from the home river. Turn back along the shore to its mouth. |
-| 330 | `return.mouthsLost.mp3` | 5 The return | When it happens in play | Lost at the coast. The way home now: out of any wrong channel first, then along the shore. |
-| 331 | `return.intro.mp3` | 5 The return | At the start of the stage | Coming home from the open sea. Nearing the coast, the salmon stops eating and lives on what it has stored. |
-| 332 | `return.fatHint.mp3` | 5 The return | When it happens in play | The fat ring is all the fuel left for this life. Bursting burns it fast. |
-| 333 | `return.netSlip.mp3` | 5 The return | When it happens in play | Small enough to slip through the mesh. Gillnets catch the larger males most, whose heads and teeth tangle, but jacks often slip through. |
-| 334 | `return.pastNets.mp3` | 5 The return | When it happens in play | Past the nets. Find the river mouth that smells like home. |
-| 335 | `return.netsAhead.mp3` | 5 The return | When it happens in play | Nets ahead. Gillnets hang from their floats down to the bed, and only the gaps are open: a white buoy marks each end of a gap. Line up with one and swim straight through. |
-| 336 | `return.netGlance.mp3` | 5 The return | When it happens in play | You brush along the mesh and slide off it. Swim into it head-on and it would catch you. |
-| 337 | `return.netGrace.mp3` | 5 The return | When it happens in play | Tangled in the mesh! You twist free, scraped. Back off, and find a gap between two white buoys. |
-| 338 | `return.bear.mp3` | 5 The return | When it happens in play | A shadow and a splash at the bank: a bear. Shallow riffles are where bears fish. Let go of every key and the current carries you back out of its reach; swim on past once it has swiped, or dash across fast. |
-| 339 | `return.lowFat.rapids.mp3` | 5 The return | When it happens in play | Reserves are running low, and they will not come back. In the rapids, swimming steadily only holds you in place: short bursts from rock to rock get through for less. |
-| 340 | `return.lowFat.mp3` | 5 The return | When it happens in play | Reserves are running low, and they will not come back. Don't burst now: swim on steadily. |
-| 341 | `return.wrongBranch.mp3` | 5 The return | When it happens in play | The scent is fading. This branch is not home: back out and try the other. |
-| 342 | `return.arrive.mp3` | 5 The return | At the end of the stage | The scent is unmistakable. Home. |
-| 343 | `return.checkpoint.mp3` | 5 The return | When it happens in play | In the home river. |
-| 344 | `return.heat.mp3` | 5 The return | When it happens in play | A warm, low-water year. Heat stress and low oxygen kill fish before they spawn. Rest in the deeper, cooler pools. |
-| 345 | `return.coolSeep.mp3` | 5 The return | When it happens in play | Cold water, seeping up through the gravel. In a warm year, cool pockets like this can let a salmon wait out the heat. In the game, resting here eases the strain, but every minute still burns fat. |
-| 346 | `return.coolPool.mp3` | 5 The return | When it happens in play | Cooler water in the deep pool. Rest near the bottom and let the heat stress ease, then push on before the fat runs low. |
-| 347 | `return.heatStress.mp3` | 5 The return | When it happens in play | The water is too warm and short of oxygen. Heat stress is building. Find deeper, cooler water and rest. |
-| 348 | `return.track.mp3` | 5 The return | When it happens in play | At sea, salmon navigate by the Earth's magnetic field. Here that sense shows as a blue shimmer ahead while you are on the track. If it fades, turn back toward where you last saw it. |
-| 349 | `return.lostTrack.mp3` | 5 The return | When it happens in play | The pull has faded: you've drifted off the track. Turn back toward where you last saw the shimmer. |
-| 350 | `return.overshoot.mp3` | 5 The return | When it happens in play | The coast. This doesn't feel like the right mouth. Overshooting is one of the commonest mistakes: swim on along the shore and follow the smell of home. |
-| 351 | `return.wrongRiver.mp3` | 5 The return | When it happens in play | This river doesn't smell like home. Salmon test a river and back out when it is wrong. Turn around. |
-| 352 | `return.rightRiver.mp3` | 5 The return | When it happens in play | The smell of home. This is the river. |
-| 353 | `return.scent.strong.mp3` | 5 The return | When it happens in play | Fresh water ahead. The smell of home comes through clearly and steadily: this fish knows it well. |
-| 354 | `return.scent.fair.mp3` | 5 The return | When it happens in play | Fresh water ahead. Somewhere in it is the smell of home, faint but there. |
-| 355 | `return.scent.weak.mp3` | 5 The return | When it happens in play | Fresh water ahead. The smell of home is faint and patchy. In the game, a fish with a faint sense of home finds that other rivers smell much the same. |
-| 356 | `return.strayScent.mp3` | 5 The return | When it happens in play | This river smells almost like home. In the game, a fish with a faint sense of home can easily stray into it. |
-| 357 | `return.strayScentClear.mp3` | 5 The return | When it happens in play | This river smells of fresh water, but not of home. The smell fades quickly up the channel. |
-| 358 | `return.angler.mp3` | 5 The return | When it happens in play | A flash in the pool: an angler's lure swinging across the current. Give it a wide berth. |
-| 359 | `(not recorded: contains a number that changes)` | 5 The return | When it happens in play | Hooked! Burst again and again: {pulls} hard pulls tear the hook free before the line lands you. |
-| 360 | `return.unhooked.mp3` | 5 The return | When it happens in play | Free. The hook tore loose, but the fight cost precious fat. |
-| 361 | `return.migrants.mp3` | 5 The return | When it happens in play | Other sockeye from this river are coming home too. They travel with you, hold in the pools and try the falls alongside you. |
-| 362 | `return.migrantTaken.mp3` | 5 The return | When it happens in play | The bear took one of the others. In the game, each fish is a little safer in company. |
-| 363 | `return.rapids.mp3` | 5 The return | When it happens in play | Rapids. The current is strong and uneven. Dash from rock to rock: the slack water behind each boulder is a place to rest. |
-| 364 | `return.eddy.mp3` | 5 The return | When it happens in play | Slack water behind the boulder. Rest here to get your breath back before the next dash. |
-| 365 | `return.falls.mp3` | 5 The return | When it happens in play | A falls. Salmon leap them from the pool below. From the foot of the pool, swim at the falls just under the surface and hold burst: the fish builds speed and leaps at the white water of the standing wave. Aim below the low step, where the water pours thickest. The leap ring fills as a leap from here gets better. Driftwood blocks a side channel along one bank: a longer way round that clears if the leaps keep failing. |
-| 366 | `return.firstLeap.mp3` | 5 The return | When it happens in play | Over the falls! Salmon can clear falls like this by leaping from the pool below, but every hard effort burns reserves they cannot replace. |
-| 367 | `return.sideChannel.mp3` | 5 The return | When it happens in play | A lower side channel is open now, along the bank away from the low step. It is a longer climb up small steps against fast water, and it costs fat, but it gets past the falls. |
-| 368 | `return.chuteUp.mp3` | 5 The return | When it happens in play | Up the side channel and past the falls, at a cost in fat. |
-| 369 | `return.leapMiss.slow.mp3` | 5 The return | When it happens in play | Too slow. Drop back to the bottom of the pool, then keep burst held for the whole run. |
-| 370 | `return.leapMiss.deep.mp3` | 5 The return | When it happens in play | Too deep. Leap from near the top: come up first, then go again. |
-| 371 | `return.leapMiss.close.mp3` | 5 The return | When it happens in play | Too close to the falling water. Keep burst held from further back, to leap a few lengths out. |
-| 372 | `return.leapMiss.spot.mp3` | 5 The return | When it happens in play | Fast enough, but the drop is higher there. Aim below the low step, where the water pours thickest. |
-| 373 | `return.leapMiss.nearly.mp3` | 5 The return | When it happens in play | So close. The same again could clear it. Rest deep in the pool first if you are tired. |
-| 374 | `return.noLeap.deep.mp3` | 5 The return | When it happens in play | Too deep to leap. Come up first, then burst again. |
-| 375 | `return.noLeap.slow.mp3` | 5 The return | When it happens in play | Too slow to leap. Drop back to the bottom of the pool, then keep burst held for the whole run. |
-| 376 | `return.noLeap.heading.mp3` | 5 The return | When it happens in play | Face upstream to leap. |
-| 377 | `return.noLeap.burst.mp3` | 5 The return | When it happens in play | Swimming alone won't get you over. Drop back and hold burst as you swim at the falls. |
-| 378 | `return.noLeap.tired.mp3` | 5 The return | When it happens in play | Too tired to leap. Rest in slack water, or deep in the pool, until your energy comes back. |
-| 379 | `return.practice.mp3` | 5 The return | When it happens in play | A low ledge by the bank, just awash. Try a hop over it: come at it fast and burst close to it. |
-| 380 | `return.practiceLeap.mp3` | 5 The return | When it happens in play | That is a leap. The falls ahead are higher: it takes more speed, from the right spot. |
-| 381 | `return.practiceMiss.mp3` | 5 The return | When it happens in play | Not quite. Come at the ledge faster and burst close to it. |
-| 382 | `return.lipBear.mp3` | 5 The return | When it happens in play | A bear waits on the lip of the falls, where leaping fish are easiest to catch. When it reaches in, drop deep into the pool and keep still until it has swiped. |
-| 383 | `return.lake.enter.mp3` | 5 The return | When it happens in play | The river opens into the lake where this fish grew up. One of the streams that feed it is home. |
-| 384 | `return.lake.enterBeach.mp3` | 5 The return | When it happens in play | The river opens into the lake where this fish grew up. Somewhere along its shore is the beach where it hatched. |
-| 385 | `return.lake.wait.mp3` | 5 The return | When it happens in play | Not ready to spawn yet. In the game, you wait out in the open lake, past the river's channel, while the spawning colours come on, then follow the smell of home across it. |
-| 386 | `return.lake.restLowFat.mp3` | 5 The return | When it happens in play | Your fat is low, and waiting burns it too. Rest deep and still in the cool water: the colours come on three times as fast, for the least fat. |
-| 387 | `return.lake.rest.mp3` | 5 The return | When it happens in play | Rest deep and still in the cool water, and the days go by faster while your colours come on. |
-| 388 | `return.lake.warm.mp3` | 5 The return | When it happens in play | A warm year. The top of the lake is warm, and cooler water lies deeper down. Wait deep. |
-| 389 | `return.lake.coolDeep.mp3` | 5 The return | When it happens in play | Cool water below the warm top layer. Wait here and the heat stress eases, though every minute still burns fat. |
-| 390 | `return.lake.ready.mp3` | 5 The return | When it happens in play | The spawning colours have come on. Ready: go home. |
-| 391 | `return.lake.notReady.mp3` | 5 The return | When it happens in play | Home, but not ready to spawn yet. Wait in deeper water, out of the bears' reach. |
-| 392 | `return.lake.wrongInflow.mp3` | 5 The return | When it happens in play | This stream smells of fresh water, but not of home. Back out and try another. |
-| 393 | `return.lake.wrongBeach.mp3` | 5 The return | When it happens in play | Not this beach. The smell of home comes from somewhere else along the shore. |
-| 394 | `return.lake.lostScent.mp3` | 5 The return | When it happens in play | The smell of home has thinned out. Turn back to where you last had it and look for the pale specks. |
-| 395 | `return.lake.bear.mp3` | 5 The return | When it happens in play | A bear in the shallows. Here, bears fish the stream mouths and beaches and cannot reach deep water. Drop back out of its reach until it swipes and misses, then swim on past it while it rests. |
-| 396 | `return.arriveBeach.mp3` | 5 The return | When it happens in play | The beach where this fish hatched, at the end of the crossing. Home. |
-| 397 | `return.forkLeft.short.mp3` | 5 The return | Shown and played in place of return.forkLeft | Home is up the left-hand branch as you face upstream: follow the smell of home. |
-| 398 | `return.forkRight.short.mp3` | 5 The return | Shown and played in place of return.forkRight | Home is up the right-hand branch as you face upstream: follow the smell of home. |
-| 399 | `return.lake.restLowFat.short.mp3` | 5 The return | Shown and played in place of return.lake.restLowFat | Fat is low, and waiting burns it. Rest deep and still: the colours come faster, for the least fat. |
-| 400 | `return.netSlip.short.mp3` | 5 The return | Shown and played in place of return.netSlip | Small enough to slip through the mesh. Jacks often slip through. |
-| 401 | `return.bear.short.mp3` | 5 The return | Shown and played in place of return.bear | A bear. Let go of every key to drift back out of its reach until it swipes. Or dash. |
-| 402 | `return.heat.short.mp3` | 5 The return | Shown and played in place of return.heat | A warm, low-water year. Rest in the deeper, cooler pools. |
-| 403 | `return.coolSeep.short.mp3` | 5 The return | Shown and played in place of return.coolSeep | Cold water, seeping up through the gravel. Rest here and the strain eases. |
-| 404 | `return.coolPool.short.mp3` | 5 The return | Shown and played in place of return.coolPool | Cooler water in the deep pool. Rest near the bottom, then push on. |
-| 405 | `return.track.short.mp3` | 5 The return | Shown and played in place of return.track | At sea, salmon navigate by the Earth's magnetic field. Here a blue shimmer ahead stands for that sense. |
-| 406 | `return.netsAhead.short.mp3` | 5 The return | Shown and played in place of return.netsAhead | Nets ahead, down to the bed. Find a gap between two white buoys and swim straight through. |
-| 407 | `return.overshoot.short.mp3` | 5 The return | Shown and played in place of return.overshoot | The coast, but this doesn't feel like the right mouth. Swim along the shore and follow the smell of home. |
-| 408 | `return.scent.weak.short.mp3` | 5 The return | Shown and played in place of return.scent.weak | Fresh water ahead. The smell of home is faint and patchy. |
-| 409 | `return.migrants.short.mp3` | 5 The return | Shown and played in place of return.migrants | Other sockeye from this river are coming home too. |
-| 410 | `return.rapids.short.mp3` | 5 The return | Shown and played in place of return.rapids | Rapids. Dash from rock to rock, and rest in the slack water behind each boulder. |
-| 411 | `return.falls.short.mp3` | 5 The return | Shown and played in place of return.falls | A falls. Hold burst from the foot of the pool, near the surface: you leap at the white water. |
-| 412 | `return.firstLeap.short.mp3` | 5 The return | Shown and played in place of return.firstLeap | Over the falls! But every hard effort burns reserves the fish cannot replace. |
-| 413 | `return.sideChannel.short.mp3` | 5 The return | Shown and played in place of return.sideChannel | The side channel is open, on the bank away from the low step. It costs fat, but gets past the falls. |
-| 414 | `return.forkFaint.short.mp3` | 5 The return | Shown and played in place of return.forkFaint | The smell of home is faint. More specks come down the home branch: go up that one. |
-| 415 | `return.lowFat.rapids.short.mp3` | 5 The return | Shown and played in place of return.lowFat.rapids | Reserves low. In the rapids, short bursts from rock to rock, not steady swimming. |
-| 416 | `return.lipBearAbove.mp3` | 5 The return | When it happens in play | A bear on the lip, just behind you. Swim on up and out of its reach. |
-| 417 | `return.lipBear.short.mp3` | 5 The return | Shown and played in place of return.lipBear | A bear on the lip of the falls. When it reaches in, drop deep into the pool and keep still. |
-| 418 | `return.lake.wait.short.mp3` | 5 The return | Shown and played in place of return.lake.wait | Not ready to spawn yet. In the game, you wait out in the open lake, past the river's channel. |
-| 419 | `return.lake.enterBeach.short.mp3` | 5 The return | Shown and played in place of return.lake.enterBeach | The lake where this fish grew up. Somewhere along its shore is home. |
-| 420 | `return.lake.coolDeep.short.mp3` | 5 The return | Shown and played in place of return.lake.coolDeep | Cool water below the warm top layer. Wait here and the heat stress eases. |
-| 421 | `return.lake.bear.short.mp3` | 5 The return | Shown and played in place of return.lake.bear | A bear in the shallows. Drop back out of its reach until it swipes, then swim past while it rests. |
-| 422 | `return.heatToll.mp3` | 5 The return | When it happens in play | Too long in warm water. In the game the strain stays with the fish: it will reach the spawning grounds with less strength. Rest in cool water when you can. |
-| 423 | `return.heatToll.short.mp3` | 5 The return | Shown and played in place of return.heatToll | The heat is taking a toll. Rest in cool water when you can. |
-| 424 | `return.heatTollHigh.mp3` | 5 The return | When it happens in play | A heavy toll from the heat. In warm, low-water years some salmon reach the grounds and die before they spawn. Keep to the cool water now. |
-| 425 | `return.heatTollHigh.short.mp3` | 5 The return | Shown and played in place of return.heatTollHigh | A heavy toll from the heat. Keep to the cool water. |
-| 426 | `return.introStray.mp3` | 5 The return | When it happens in play | In from the open sea to a river this fish was not born in: a stray. In the game it stops eating near the coast and lives on what it has stored, like any fish coming home. |
-| 427 | `return.scent.stray.mp3` | 5 The return | When it happens in play | Fresh water ahead, but not the water this fish was born in. In the game a stray's sense of this river is faint and patchy: look for the pale specks where they gather. |
-| 428 | `return.introStray.short.mp3` | 5 The return | Shown and played in place of return.introStray | A stray: in from the open sea to a river this fish was not born in. |
-| 429 | `return.scent.stray.short.mp3` | 5 The return | Shown and played in place of return.scent.stray | Fresh water ahead, but not its own. In the game a stray smells this river only faintly. |
-| 430 | `return.lipBearSwiped.mp3` | 5 The return | When it happens in play | The bear on the lip has reached in and missed. Leap now, before it reaches in again. |
-| 431 | `return.rightRiver.stray.mp3` | 5 The return | When it happens in play | This is the river: its faint scent is stronger here. |
-| 432 | `return.lake.enter.stray.mp3` | 5 The return | When it happens in play | The river opens into a lake this fish has never seen. One of its streams carries the scent it has followed. |
-| 433 | `return.lake.enterBeach.stray.mp3` | 5 The return | When it happens in play | The river opens into a lake this fish has never seen. Somewhere on its shore is the beach whose scent it followed. |
-| 434 | `return.forkLeft.doc.mp3` | 5 The return | When it happens in play | Home is up the left-hand branch as you face upstream: keep left of the divide, toward the soft blue light. |
-| 435 | `return.forkRight.doc.mp3` | 5 The return | When it happens in play | Home is up the right-hand branch as you face upstream: keep right of the divide, toward the soft blue light. |
-| 436 | `return.leavingHome.doc.mp3` | 5 The return | When it happens in play | You are swimming back down the home river toward the sea. Turn round: home is upstream, toward the soft blue light. |
-| 437 | `return.leftHome.doc.mp3` | 5 The return | When it happens in play | Back out at the coast, away from the home river. Its mouth lies along the shore, where the soft blue light shows. |
-| 438 | `return.mouthsLost.doc.mp3` | 5 The return | When it happens in play | Lost at the coast. A soft blue light shows the way home now: out of any wrong channel first, then along the shore. |
-| 439 | `return.sideChannel.doc.mp3` | 5 The return | When it happens in play | The side channel is open: a soft blue light shows its way in. It costs fat, but it gets past the falls. |
-| 440 | `return.wrongBranch.doc.mp3` | 5 The return | When it happens in play | The scent is fading. This branch is not home: back out toward the soft blue light and try the other. |
-| 441 | `return.bear.doc.mp3` | 5 The return | When it happens in play | A bear at the bank (the rust-red light). Let go of every key to drift back to the soft green light until it swipes. |
-| 442 | `return.bearAgain.doc.mp3` | 5 The return | When it happens in play | A bear again (the rust-red light). Let go of every key to drift back to the soft green light until it swipes. |
-| 443 | `return.bearLowFat.doc.mp3` | 5 The return | When it happens in play | A bear, and your fat is low: let go of every key to drift back to the soft green light; pass once it swipes. |
-| 444 | `return.lake.bear.doc.mp3` | 5 The return | When it happens in play | A bear in the shallows (the rust-red light). Drop back to the soft green light until it swipes, then go past. |
-| 445 | `return.lipBearAbove.doc.mp3` | 5 The return | When it happens in play | A bear on the lip, just behind you. Swim on up and out of its reach, toward the soft green light. |
-| 446 | `return.forkFaint.doc.mp3` | 5 The return | When it happens in play | The smell of home is faint at the fork. More of its shimmer comes down the home branch: go up that one. |
-| 447 | `spawn.intro.mp3` | 6 Spawning | At the start of the stage | The spawning grounds. |
-| 448 | `spawn.female.mp3` | 6 Spawning | When it happens in play | Judge the gravel by its cobble: too coarse is hard to dig, too fine and the eggs get less oxygen. Stop over it and dig the redd, wait over it for a male, then cover the eggs. Face rival females and charge them off with a burst. |
-| 449 | `spawn.largeMale.mp3` | 6 Spawning | When it happens in play | Stay beside the female. When a rival comes, ram him side-on with a burst before he reaches her. Fights are quick, and size usually wins. |
-| 450 | `spawn.jack.mp3` | 6 Spawning | When it happens in play | You are too small to fight. Settle into a hiding spot under the bank. When the big males clash, dart in beside the female. |
-| 451 | `spawn.digging.mp3` | 6 Spawning | When it happens in play | Digging. Sweeps of the tail lift the gravel and the current carries the fine silt away. |
-| 452 | `spawn.needGravel.mp3` | 6 Spawning | When it happens in play | No gravel here. Find a gravel patch, ideally of medium cobble, stop over it and dig. |
-| 453 | `spawn.tooFast.mp3` | 6 Spawning | When it happens in play | Too fast. Stop moving, then try again. |
-| 454 | `spawn.needGravel.rim.mp3` | 6 Spawning | When it happens in play | Just off the gravel's edge. Move in onto it before you dig. |
-| 455 | `spawn.needGravel.high.mp3` | 6 Spawning | When it happens in play | No gravel under you. Go down to the bed, where you see what is under you, stop and dig. |
-| 456 | `spawn.overRedd.mp3` | 6 Spawning | When it happens in play | A male is beside your redd, but you are not over it. Get back inside its ring and keep still. |
-| 457 | `spawn.overRedd.still.mp3` | 6 Spawning | When it happens in play | A male is beside your redd. Keep still over it: let go of the keys, or hold. |
-| 458 | `spawn.noDig.away.mp3` | 6 Spawning | When it happens in play | Your redd is elsewhere. Go back over it to keep digging. |
-| 459 | `spawn.noBury.away.mp3` | 6 Spawning | When it happens in play | Too far from the redd. Get back over it, then cover the eggs. |
-| 460 | `spawn.noCharge.far.mp3` | 6 Spawning | When it happens in play | Too far to reach. Let it come close, then burst. |
-| 461 | `spawn.noDart.wait.mp3` | 6 Spawning | When it happens in play | No opening yet. Stay hidden until the big males fight. |
-| 462 | `spawn.noDart.far.mp3` | 6 Spawning | When it happens in play | Too far from her to dart in. Wait in a hiding spot nearer the female. |
-| 463 | `spawn.rivalFemale.mp3` | 6 Spawning | When it happens in play | Another female wants this spot. Face her and charge with a burst. |
-| 464 | `spawn.rivalMale.mp3` | 6 Spawning | When it happens in play | A rival male is moving in. Ram him side-on with a burst before he reaches her. |
-| 465 | `spawn.chargeWorked.mp3` | 6 Spawning | When it happens in play | Driven off. |
-| 466 | `spawn.reddDisturbed.mp3` | 6 Spawning | When it happens in play | A rival dug into your redd. |
-| 467 | `spawn.maleLost.mp3` | 6 Spawning | When it happens in play | A rival reached the female while you were away. |
-| 468 | `spawn.femaleSpawned.mp3` | 6 Spawning | When it happens in play | The male joins you over the redd. The eggs are laid and fertilized. |
-| 469 | `spawn.maleSpawned.mp3` | 6 Spawning | When it happens in play | The female releases her eggs and you fertilize them. |
-| 470 | `spawn.jackWindow.mp3` | 6 Spawning | When it happens in play | The big males are fighting. Now! |
-| 471 | `spawn.jackSuccess.mp3` | 6 Spawning | When it happens in play | In and out before the guard noticed. Sneakers can fertilize some of the eggs, though usually fewer than a guarding male. |
-| 472 | `spawn.jackChased.mp3` | 6 Spawning | When it happens in play | The guarding male drove you off. Wait for an opening. |
-| 473 | `spawn.cobbleLarge.mp3` | 6 Spawning | When it happens in play | Coarse cobble. It is hard work to dig, and the redd will be poor. |
-| 474 | `spawn.cobbleSmall.mp3` | 6 Spawning | When it happens in play | Fine gravel. Easy to dig, but the eggs will get less oxygen. |
-| 475 | `spawn.fightWonSide.mp3` | 6 Spawning | When it happens in play | Side-on, mouth open: he gave way. Size usually wins; in the game, timing and position help too. |
-| 476 | `spawn.fightWon.mp3` | 6 Spawning | When it happens in play | He gave way. |
-| 477 | `spawn.fightLost.mp3` | 6 Spawning | When it happens in play | He was bigger, and you were driven off. Hit rivals side-on, before they reach her. |
-| 478 | `spawn.bear.mp3` | 6 Spawning | When it happens in play | A bear wades into the shallows. Bears take the biggest males first, then large females, and small jacks last. Watch for its shadow. |
-| 479 | `spawn.bearAtYou.mp3` | 6 Spawning | When it happens in play | A bear is reaching for you! Burst now, any way, to get out of its reach before it swipes. |
-| 480 | `spawn.bearTookGuard.mp3` | 6 Spawning | When it happens in play | The bear took your male. Wait over your redd: another will come. |
-| 481 | `spawn.bearEats.mp3` | 6 Spawning | When it happens in play | The bear carries its catch up the bank to eat, then walks the bank again. |
-| 482 | `spawn.bearPartial.mp3` | 6 Spawning | When it happens in play | A big run. When salmon are plentiful, bears often eat only part of each fish and go back for another. |
-| 483 | `spawn.scavengers.mp3` | 6 Spawning | When it happens in play | Gulls and eagles come for what the bears leave. |
-| 484 | `spawn.jackScarce.mp3` | 6 Spawning | When it happens in play | Too many jacks, too few hiding spots. They fight each other for the cover under the bank. |
-| 485 | `spawn.jackSpotTaken.mp3` | 6 Spawning | When it happens in play | Another jack holds this hiding spot. Face him and charge him out with a burst, or find another. |
-| 486 | `spawn.jackSpotWon.mp3` | 6 Spawning | When it happens in play | You pushed him out of the spot. |
-| 487 | `spawn.jackEvicted.mp3` | 6 Spawning | When it happens in play | Another jack pushed you out of your hiding spot. |
-| 488 | `spawn.jackBeaten.mp3` | 6 Spawning | When it happens in play | Another jack got there first. |
-| 489 | `spawn.habitat.creek.mp3` | 6 Spawning | When it happens in play | A small creek: shallow water and undercut banks. Bears catch fish most easily in creeks, and the bank cover gives jacks places to hide. |
-| 490 | `spawn.habitat.river.mp3` | 6 Spawning | When it happens in play | A river: deeper, faster water over coarse gravel. River sockeye are larger and deeper-bodied than creek fish, and bears find them harder to catch. |
-| 491 | `spawn.habitat.beach.mp3` | 6 Spawning | When it happens in play | A lake beach: still water along the shore. Beach spawners are the largest and deepest-bodied sockeye. Bears catch fish less easily here than in creeks, and there are few places for jacks to hide. |
-| 492 | `spawn.jackBeach.mp3` | 6 Spawning | When it happens in play | You are too small to fight. Hide behind a boulder, the only cover on the beach. When the big males clash, dart in beside the female. |
-| 493 | `spawn.reddReady.mp3` | 6 Spawning | When it happens in play | The redd is dug. Stay over it and wait for a male. |
-| 494 | `spawn.maleArrives.mp3` | 6 Spawning | When it happens in play | A male has joined you. He stays close while you dig. |
-| 495 | `spawn.maleAgain.mp3` | 6 Spawning | When it happens in play | Another male has come to your redd. |
-| 496 | `spawn.actStart.mp3` | 6 Spawning | When it happens in play | He is beside you over the redd. Keep still: the eggs are coming. |
-| 497 | `spawn.femaleChoice.mp3` | 6 Spawning | When it happens in play | Two males fight beside your redd. Fights are quick and mostly settled by size, and you will spawn with the winner. |
-| 498 | `spawn.waitMale.mp3` | 6 Spawning | When it happens in play | The redd is ready, but no male is beside it yet. Wait over it, inside its ring. |
-| 499 | `spawn.bury.mp3` | 6 Spawning | When it happens in play | Now cover the eggs: stay over the redd and sweep gravel over them with your tail. |
-| 500 | `spawn.buried.mp3` | 6 Spawning | When it happens in play | The eggs are covered. Guard the redd against other females for as long as your strength lasts. |
-| 501 | `spawn.superimposed.mp3` | 6 Spawning | When it happens in play | Another female dug into your redd, and some of your eggs were dug up. Face rivals and charge them off with a burst. |
-| 502 | `spawn.senescence.mp3` | 6 Spawning | When it happens in play | Your strength is fading, and here it will not come back. After weeks on the spawning grounds, salmon turn sluggish and ragged. |
-| 503 | `spawn.reddChoice.mp3` | 6 Spawning | When it happens in play | Two places to dig are marked. Further on, the best gravel among other redds: in the game more females come to dig at yours, but the crowd shares the bear's attention. Nearer where you came in, on its own: finer gravel, where the eggs get less oxygen, and fewer females, but you are alone when a bear looks. |
-| 504 | `spawn.reddChoice.short.mp3` | 6 Spawning | Shown and played in place of spawn.reddChoice | Two sites: the best gravel among other redds, or finer gravel alone, with fewer rivals in the game, no crowd. |
-| 505 | `spawn.siteQuiet.mp3` | 6 Spawning | When it happens in play | Finer gravel on its own. In the game few females come this far to dig, but no crowd here shares a bear's attention. |
-| 506 | `spawn.seasonPass.mp3` | 6 Spawning | When it happens in play | Eggs covered. Guard on, or let the season pass: the rest plays out as you have been guarding. |
-| 507 | `spawn.seasonPassed.mp3` | 6 Spawning | When it happens in play | The season passes. She guards her redd as she has been, to the end. |
-| 508 | `spawn.spentFemale.mp3` | 6 Spawning | When it happens in play | Your strength is gone. You guarded the redd for as long as you could. Females live several weeks after spawning, rarely more than a month. |
-| 509 | `spawn.spentMale.mp3` | 6 Spawning | When it happens in play | Your strength is gone. Like other Pacific salmon, a sockeye dies after spawning. |
-| 510 | `spawn.spentJack.mp3` | 6 Spawning | When it happens in play | Your strength is gone, and the season is over. |
-| 511 | `spawn.femaleReady.mp3` | 6 Spawning | When it happens in play | She is ready to spawn. Get beside her, now. |
-| 512 | `spawn.secondFemale.mp3` | 6 Spawning | When it happens in play | A second female has started to dig farther along the bed. In the game you can go to her or stay with the first; leaving costs strength and draws more bears. |
-| 513 | `spawn.maleLeaves.mp3` | 6 Spawning | When it happens in play | You leave her to look for another female. |
-| 514 | `spawn.maleStays.mp3` | 6 Spawning | When it happens in play | You stay near her. |
-| 515 | `spawn.maleSpawnedAgain.mp3` | 6 Spawning | When it happens in play | The second female releases her eggs and you fertilize them. |
-| 516 | `spawn.secondLost.mp3` | 6 Spawning | When it happens in play | She spawned with another male before you reached her. |
-| 517 | `spawn.jackCommon.mp3` | 6 Spawning | When it happens in play | Many jacks on the grounds this year: in the game, more of them compete for every opening, and each sneak is worth less. |
-| 518 | `spawn.jackRare.mp3` | 6 Spawning | When it happens in play | Few jacks on the grounds this year: in the game, less competition for the openings, and each sneak is worth more. |
-| 519 | `spawn.bearAtYou.short.mp3` | 6 Spawning | Shown and played in place of spawn.bearAtYou | Bear! Burst now, any way, out of its reach. |
-| 520 | `spawn.female.short.mp3` | 6 Spawning | Shown and played in place of spawn.female | Find gravel of medium cobble and dig the redd. |
-| 521 | `spawn.largeMale.short.mp3` | 6 Spawning | Shown and played in place of spawn.largeMale | Stay beside the female. Ram rivals side-on with a burst. |
-| 522 | `spawn.jack.short.mp3` | 6 Spawning | Shown and played in place of spawn.jack | Too small to fight. Hide under the bank, and dart in when the big males clash. |
-| 523 | `spawn.jackBeach.short.mp3` | 6 Spawning | Shown and played in place of spawn.jackBeach | Too small to fight. Hide behind a boulder, and dart in when the big males clash. |
-| 524 | `spawn.jackSuccess.short.mp3` | 6 Spawning | Shown and played in place of spawn.jackSuccess | In and out before the guard noticed. |
-| 525 | `spawn.bear.short.mp3` | 6 Spawning | Shown and played in place of spawn.bear | A bear wades into the shallows. Bears take the biggest males first. |
-| 526 | `spawn.habitat.creek.short.mp3` | 6 Spawning | Shown and played in place of spawn.habitat.creek | A small creek: shallow water and undercut banks. |
-| 527 | `spawn.habitat.river.short.mp3` | 6 Spawning | Shown and played in place of spawn.habitat.river | A river: deeper, faster water over coarse gravel. |
-| 528 | `spawn.habitat.beach.short.mp3` | 6 Spawning | Shown and played in place of spawn.habitat.beach | A lake beach: still water along the shore. |
-| 529 | `spawn.femaleChoice.short.mp3` | 6 Spawning | Shown and played in place of spawn.femaleChoice | Two males fight beside your redd. You will spawn with the winner. |
-| 530 | `spawn.superimposed.short.mp3` | 6 Spawning | Shown and played in place of spawn.superimposed | Another female dug into your redd. Face rivals and charge them off with a burst. |
-| 531 | `spawn.senescence.short.mp3` | 6 Spawning | Shown and played in place of spawn.senescence | Your strength is fading, and here it will not come back. |
-| 532 | `spawn.spentFemale.short.mp3` | 6 Spawning | Shown and played in place of spawn.spentFemale | Your strength is gone. You guarded the redd for as long as you could. |
-| 533 | `spawn.secondFemale.short.mp3` | 6 Spawning | Shown and played in place of spawn.secondFemale | A second female is digging farther along. Go to her, or stay with the first. |
-| 534 | `spawn.jackCommon.short.mp3` | 6 Spawning | Shown and played in place of spawn.jackCommon | Many jacks this year: in the game, each sneak is worth less. |
-| 535 | `spawn.jackRare.short.mp3` | 6 Spawning | Shown and played in place of spawn.jackRare | Few jacks this year: in the game, each sneak is worth more. |
-| 536 | `spawn.crowdBig.mp3` | 6 Spawning | When it happens in play | A big run: the gravel is crowded with pairs and redds, and later with the dead. In the game, crowded grounds bring more rivals and more openings, and give the bear more fish to choose from. |
-| 537 | `spawn.crowdSmall.mp3` | 6 Spawning | When it happens in play | A small run: only a few pairs on the gravel this year. In the game, fewer rivals and fewer openings, and the bear has fewer fish to choose from. |
-| 538 | `spawn.crowdReddTaken.mp3` | 6 Spawning | When it happens in play | Another female's redd is here. Find open gravel. |
-| 539 | `spawn.patchContested.mp3` | 6 Spawning | When it happens in play | Good gravel. In the game, good patches draw more females wanting the same spot, so expect to defend it. |
-| 540 | `spawn.crowdOpening.mp3` | 6 Spawning | When it happens in play | Males are clashing over another pair close by. That is an opening too. |
-| 541 | `spawn.charEggs.mp3` | 6 Spawning | When it happens in play | A char is after the loose eggs. Face it and charge it off, then cover the eggs. |
-| 542 | `spawn.charDriven.mp3` | 6 Spawning | When it happens in play | The char backs off, for now. |
-| 543 | `spawn.eggsSafe.mp3` | 6 Spawning | When it happens in play | Covered. In the game, buried eggs are out of the thieves' reach. |
-| 544 | `spawn.gullEggs.mp3` | 6 Spawning | When it happens in play | A gull has come down over this shallow redd to pick at loose eggs. In the game it can't be chased off: only covering the eggs stops it. |
-| 545 | `spawn.crowdBig.short.mp3` | 6 Spawning | Shown and played in place of spawn.crowdBig | A big run: the gravel is crowded with pairs and redds. |
-| 546 | `spawn.crowdSmall.short.mp3` | 6 Spawning | Shown and played in place of spawn.crowdSmall | A small run: only a few pairs on the gravel this year. |
-| 547 | `spawn.patchContested.short.mp3` | 6 Spawning | Shown and played in place of spawn.patchContested | Good gravel. In the game, it draws other females: expect to defend it. |
-| 548 | `spawn.gullEggs.short.mp3` | 6 Spawning | Shown and played in place of spawn.gullEggs | A gull is picking at loose eggs. Cover them. |
-| 549 | `spawn.heatToll.mp3` | 6 Spawning | When it happens in play | The warm river took its toll. This fish has less strength left for the grounds, and it will fade sooner. Spawn without delay. |
-| 550 | `spawn.heatToll.short.mp3` | 6 Spawning | Shown and played in place of spawn.heatToll | The warm river took its toll. Spawn without delay. |
-| 551 | `spawn.heatTollHigh.mp3` | 6 Spawning | When it happens in play | The warm river took a heavy toll. In warm, low-water years some salmon reach the grounds and die before they spawn. Spawn as soon as you can. |
-| 552 | `spawn.heatTollHigh.short.mp3` | 6 Spawning | Shown and played in place of spawn.heatTollHigh | A heavy toll from the warm river. Spawn as soon as you can. |
-| 553 | `spawn.heatToll.lowWater.mp3` | 6 Spawning | When it happens in play | The low water took its toll. In the game, shallow water warms even in a cool year. This fish has less strength left for the grounds, and it will fade sooner. Spawn without delay. |
-| 554 | `spawn.heatToll.lowWater.short.mp3` | 6 Spawning | Shown and played in place of spawn.heatToll.lowWater | The low water took its toll. Spawn without delay. |
-| 555 | `spawn.heatTollHigh.lowWater.mp3` | 6 Spawning | When it happens in play | The low water took a heavy toll. In the game, shallow water warms even in a cool year, and in low-water years some salmon reach the grounds and die before they spawn. Spawn as soon as you can. |
-| 556 | `spawn.heatTollHigh.lowWater.short.mp3` | 6 Spawning | Shown and played in place of spawn.heatTollHigh.lowWater | A heavy toll from the low water. Spawn as soon as you can. |
-| 557 | `spawn.warmCrowd.mp3` | 6 Spawning | When it happens in play | A crowded bed in warm water. Crowding in warm water may add to the strain on the spawners. |
-| 558 | `spawn.mateTaken.mp3` | 6 Spawning | When it happens in play | She spawned with another male while you were away from her. Another female is digging further along the grounds: get beside her, and stay there until she is ready. |
-| 559 | `spawn.mateTaken.short.mp3` | 6 Spawning | Shown and played in place of spawn.mateTaken | She spawned with another male. Another female is digging further along: go to her. |
-| 560 | `death.yolk.mp3` | Deaths | On the death screen | The yolk ran out before the alevin left the gravel. An alevin has to swim up and start feeding before its stored food is gone. |
-| 561 | `death.scour.mp3` | Deaths | On the death screen | Washed out. A surge of water tore the alevin from the gravel. High flows that scour the gravel kill many eggs and alevin before they ever emerge. |
-| 562 | `death.trout.mp3` | Deaths | On the death screen | Taken by a Dolly Varden. Trout and Dolly Varden are the main predators of fry in the lake. |
-| 563 | `death.bird.mp3` | Deaths | On the death screen | Taken by a diving bird. Smolts near the surface are easy targets for mergansers and gulls. |
-| 564 | `death.gull.mp3` | Deaths | On the death screen | Taken by a gull. Birds take more smolts as they near the sea, where the gulls gather. |
-| 565 | `death.orca.mp3` | Deaths | On the death screen | Taken by an orca. |
-| 566 | `death.char.mp3` | Deaths | On the death screen | Taken by a char at the lake outlet. Larger fish gather where the smolts leave the lake. |
-| 567 | `death.merganser.mp3` | Deaths | On the death screen | Taken by a merganser. These diving ducks chase smolts underwater. |
-| 568 | `death.merganser.fry.mp3` | Deaths | On the death screen | Taken by a merganser. In the game, these diving ducks hunt fry near the surface and over the shallows; deep, open water is the escape. |
-| 569 | `death.seal.mp3` | Deaths | On the death screen | Taken by a seal. Seals gather at river mouths when the smolts run, and hunt salmon throughout their years at sea. |
-| 570 | `death.gillnet.mp3` | Deaths | On the death screen | Caught in a gillnet. The fish swims in, its head and teeth tangle, and it cannot back out. Larger males are caught most. |
-| 571 | `death.bear.mp3` | Deaths | On the death screen | Taken by a bear. Bears feed most easily in shallow creeks. They take males first, then large females. |
-| 572 | `death.exhaustion.mp3` | Deaths | On the death screen | Exhausted. Returning salmon do not eat, and this one ran out of stored energy before reaching home. |
-| 573 | `death.noSpawn.mp3` | Deaths | On the death screen | Spawning failed. The season ended before this fish could spawn. |
-| 574 | `death.sculpin.mp3` | Deaths | On the death screen | Taken by a sculpin. In the game, a sculpin probing the gravel finds an alevin that moves or lies high; one that keeps still, deep against a stone, is hard to find. |
-| 575 | `death.silt.mp3` | Deaths | On the death screen | Smothered. Where water stops moving through the gravel its oxygen runs out, and an alevin needs oxygen-rich water flowing over its gills. |
-| 576 | `death.sea.mp3` | Deaths | On the death screen | Lost at sea during a later year: orcas, salmon sharks or seals. Perhaps half of fish survive each extra year. Jacks, returning after one year, skip this risk. |
-| 577 | `death.shark.mp3` | Deaths | On the death screen | Taken by a salmon shark. |
-| 578 | `death.heat.mp3` | Deaths | On the death screen | Killed by heat stress in the hottest water of the river. Warm water holds less oxygen, and in warm, low-water years heat stress and low oxygen kill salmon on their way to spawn. |
-| 579 | `death.angler.mp3` | Deaths | On the death screen | Landed by an angler. Sport fishing takes returning salmon in the rivers, as the commercial nets do on the approach. |
-| 580 | `death.prespawn.mp3` | Deaths | On the death screen | Died before spawning. In warm, low-water years some salmon reach the spawning grounds and die before they spawn. This fish carried the strain of the warm river all the way up. |
-| 581 | `death.stranded.mp3` | Deaths | On the death screen | Stranded. The water drained away from the riffle and left the fish on the stones. |
-| 582 | `death.intake.mp3` | Deaths | On the death screen | Pinned against the intake screen while the pumps drew, until the fish had no strength left. |
-| 583 | `death.heat.dry.mp3` | Deaths | On the death screen | Killed by heat stress in the shallow, warm water of the dropping creek. Warm water holds less oxygen, and in low, warm water heat stress can kill salmon on their way to spawn. |
-| 584 | `death.noSpawn.mateLost.mp3` | Deaths | On the death screen | Spawning failed. The female spawned with another male while this fish was away from her side. |
-| 585 | `end.decay.mp3` | End of life | After spawning, as the life ends | Like other Pacific salmon, a sockeye dies after spawning. |
-| 586 | `end.forest.mp3` | End of life | After spawning, as the life ends | Its body feeds the stream, the insects, the bears and the trees along the bank. |
-| 587 | `end.hatch.mp3` | End of life | After spawning, as the life ends | Under the gravel, the next generation is already growing. |
-| 588 | `end.bearFemale.mp3` | End of life | After spawning, as the life ends | A bear took her from the grounds. Her eggs were already laid in the gravel. |
-| 589 | `end.bearMale.mp3` | End of life | After spawning, as the life ends | A bear took him from the grounds. He had already fertilized eggs in the gravel. |
-| 590 | `end.spentFemale.mp3` | End of life | After spawning, as the life ends | Spent, she guards the redd for as long as she can. Females live several weeks after spawning, rarely more than a month. |
-| 591 | `end.spentMale.mp3` | End of life | After spawning, as the life ends | Spawned out, he grows sluggish and ragged on the grounds. |
-| 592 | `end.carcass.mp3` | End of life | After spawning, as the life ends | The body settles among the stones and slowly breaks down. |
-| 593 | `end.seasons.mp3` | End of life | After spawning, as the life ends | Autumn turns to winter, and winter to spring. |
+| 269 | `smolt.split.doc.mp3` | 3 Smolt run | When it happens in play | The river splits: fast and open in the middle, or slow under roots by the right bank. Steer into one. |
+| 270 | `(not recorded: HUD word)` | 4 Ocean | Beside the rings, while it holds | eaten this season: {n} |
+| 271 | `ocean.intro.mp3` | 4 Ocean | At the start of the stage | The North Pacific. Sockeye stay in the top 20 to 40 metres and do most of their growing here. Feed where the krill and small fish gather. |
+| 272 | `ocean.orca.mp3` | 4 Ocean | When it happens in play | A dark shape at the edge of sight: an orca. It will charge in a straight line. Swim across its path, not away from it. |
+| 273 | `ocean.orcaGone.mp3` | 4 Ocean | When it happens in play | The orca is gone. |
+| 274 | `ocean.revealJack.mp3` | 4 Ocean | When it happens in play | Something has changed. This male is maturing early, after a single year at sea. He will return small, about 300 millimetres: a jack. Jacks are rare: in a typical Bristol Bay run only 1 or 2 males in 100 do this. |
+| 275 | `ocean.revealLarge--2.mp3` | 4 Ocean | When it happens in play | 2 years at sea in all. This male will return large, with a hooked jaw, big teeth and a hump. |
+| 276 | `ocean.revealLarge--3.mp3` | 4 Ocean | When it happens in play | 3 years at sea in all. This male will return large, with a hooked jaw, big teeth and a hump. |
+| 277 | `ocean.revealFemale--2.mp3` | 4 Ocean | When it happens in play | 2 years at sea in all, then she will turn for home. |
+| 278 | `ocean.revealFemale--3.mp3` | 4 Ocean | When it happens in play | 3 years at sea in all, then she will turn for home. |
+| 279 | `ocean.shark.mp3` | 4 Ocean | When it happens in play | A fast grey shape below: a salmon shark. It will strike in a straight line. Swim across its path. |
+| 280 | `ocean.sharkGone.mp3` | 4 Ocean | When it happens in play | The shark is gone. |
+| 281 | `ocean.yearsAtSea.mp3` | 4 Ocean | When it happens in play | Each extra year at sea brings more growth, and more risk: perhaps half of fish survive each later year. Jacks avoid this by returning early. |
+| 282 | `ocean.crowded.mp3` | 4 Ocean | When it happens in play | A crowded year at sea. Pink salmon are abundant every other year, and sockeye grow less when they compete for food. |
+| 283 | `ocean.seal.mp3` | 4 Ocean | When it happens in play | Bubbles and a dark shape: a seal. It lunges at where you are going. Turn till it is beside you, and as it lunges, burst straight ahead, across its path. |
+| 284 | `ocean.seal.short.mp3` | 4 Ocean | Shown and played in place of ocean.seal | A seal. Turn till it is beside you; as it lunges, burst straight ahead. |
+| 285 | `ocean.sealGone.mp3` | 4 Ocean | When it happens in play | The seal is gone. |
+| 286 | `ocean.pinks.mp3` | 4 Ocean | When it happens in play | Pink salmon everywhere, all after the same food. Get to it first. |
+| 287 | `ocean.pinksGone.mp3` | 4 Ocean | When it happens in play | A lean season: less food for every fish. |
+| 288 | `ocean.autumn.mp3` | 4 Ocean | When it happens in play | The first autumn at sea. |
+| 289 | `ocean.autumnMale.mp3` | 4 Ocean | When it happens in play | For a male, this is thought to be when his path is set. His genes, and how fast he has grown, decide whether he matures early. |
+| 290 | `ocean.intro.short.mp3` | 4 Ocean | Shown and played in place of ocean.intro | The North Pacific. Sockeye do most of their growing here. Feed where the food gathers. |
+| 291 | `ocean.revealJack.short.mp3` | 4 Ocean | Shown and played in place of ocean.revealJack | Something has changed. This male is maturing early, after a single year at sea: a jack. |
+| 292 | `ocean.yearsAtSea.short.mp3` | 4 Ocean | Shown and played in place of ocean.yearsAtSea | Each extra year at sea brings more growth, and more risk. |
+| 293 | `ocean.crowded.short.mp3` | 4 Ocean | Shown and played in place of ocean.crowded | A crowded year at sea. Sockeye grow less when they compete with pink salmon for food. |
+| 294 | `ocean.autumnMale.short.mp3` | 4 Ocean | Shown and played in place of ocean.autumnMale | For a male, this is thought to be when his path is set. |
+| 295 | `ocean.orca.short.mp3` | 4 Ocean | Shown and played in place of ocean.orca | A dark shape at the edge of sight: an orca. Swim across its path, not away from it. |
+| 296 | `ocean.coast.mp3` | 4 Ocean | When it happens in play | The first summer at sea, out along the coast from the river mouth. |
+| 297 | `ocean.shelf.mp3` | 4 Ocean | When it happens in play | Autumn, out over the edge of the continental shelf and heading offshore. |
+| 298 | `ocean.winter.mp3` | 4 Ocean | At the end of the stage | Winter, far out in the open North Pacific. Dark days, and in the game the food is thin and mostly deep. |
+| 299 | `ocean.winter.short.mp3` | 4 Ocean | Shown and played in place of ocean.winter | Winter, far out in the open North Pacific. Dark days, and thin food, mostly deep. |
+| 300 | `(not recorded: contains a number that changes)` | 4 Ocean | When it happens in play | Spring of year {year} at sea. Food comes back near the surface. |
+| 301 | `(not recorded: contains a number that changes)` | 4 Ocean | When it happens in play | Summer of year {year} at sea, offshore in the open North Pacific. |
+| 302 | `(not recorded: contains a number that changes)` | 4 Ocean | When it happens in play | Autumn of year {year} at sea. |
+| 303 | `ocean.turnHome.mp3` | 4 Ocean | When it happens in play | Spring again. After the last winter at sea, it is time to turn for home. |
+| 304 | `ocean.homePull.mp3` | 4 Ocean | When it happens in play | Sockeye are thought to find their way home at sea by the Earth's magnetic field. |
+| 305 | `ocean.warmYear.mp3` | 4 Ocean | When it happens in play | A warm year at sea. In the game a warm ocean means thinner food, and a fish that grows less. |
+| 306 | `ocean.warmYear.short.mp3` | 4 Ocean | Shown and played in place of ocean.warmYear | A warm year at sea: thinner food, and less growth. |
+| 307 | `ocean.coolYear.mp3` | 4 Ocean | When it happens in play | A cool year at sea, and the food is plentiful. |
+| 308 | `ocean.huntZone.mp3` | 4 Ocean | When it happens in play | Two patches of food: a rich one and a thinner one. Hunters come where the food is thickest. Feed there to grow, or keep to the thin patch and stay safer. |
+| 309 | `ocean.huntZone.short.mp3` | 4 Ocean | Shown and played in place of ocean.huntZone | Hunters come where the food is thickest. Feed there to grow, or keep to the thin patch. |
+| 310 | `ocean.sight.shark.mp3` | 4 Ocean | When it happens in play | Far below, a long shape passes: a salmon shark. In the game it comes back for a fish that feeds deep. |
+| 311 | `ocean.sight.orca.mp3` | 4 Ocean | When it happens in play | Far off, by the richer food: orcas, passing. In the game they come back for a fish that lingers there. |
+| 312 | `ocean.sight.seal.mp3` | 4 Ocean | When it happens in play | Far off, high in the water: a seal, passing. In the game it comes back for a fish that feeds near the surface. |
+| 313 | `ocean.seal.doc.mp3` | 4 Ocean | When it happens in play | A seal. Turn till it is beside you; when it lunges (a pale flash at the edge), burst straight ahead. |
+| 314 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | The track is {where}. |
+| 315 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | The smell of home is {where}. |
+| 316 | `return.bearLowFat.mp3` | 5 The return | When it happens in play | A bear, and your fat is low: let go of every key to drift back out of reach; pass once it swipes. |
+| 317 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | hooked: burst {left} more |
+| 318 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | low fat: rest deep and still |
+| 319 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | resting: least fat, colours faster |
+| 320 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | no headway: short bursts {key:burst}, rock to rock |
+| 321 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | stuck: turn away from the bank |
+| 322 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | stuck: turn left {key:steerLeft}, away from the bank |
+| 323 | `(not recorded: HUD word)` | 5 The return | Beside the rings, while it holds | stuck: turn right {key:steerRight}, away from the bank |
+| 324 | `return.forkLeft.mp3` | 5 The return | When it happens in play | The river forks just above. The smell of home comes down the left-hand branch as you face upstream: keep left of the divide and follow the smell of home. |
+| 325 | `return.forkRight.mp3` | 5 The return | When it happens in play | The river forks just above. The smell of home comes down the right-hand branch as you face upstream: keep right of the divide and follow the smell of home. |
+| 326 | `return.forkFaint.mp3` | 5 The return | When it happens in play | The river forks just above, and the smell of home is faint. Watch the specks: more of them come down the home branch. Go up that one; back out if they fade. |
+| 327 | `return.bearGo.mp3` | 5 The return | When it happens in play | It has swiped. Go now: a short burst carries you past it while it rests. |
+| 328 | `return.bearAgain.mp3` | 5 The return | When it happens in play | A bear again. Let go of every key to drift back out of its reach until it swipes. Or dash. |
+| 329 | `return.leavingHome.mp3` | 5 The return | When it happens in play | You are swimming back down the home river toward the sea. Turn round: home is upstream. |
+| 330 | `return.leftHome.mp3` | 5 The return | When it happens in play | Back out at the coast, away from the home river. Turn back along the shore to its mouth. |
+| 331 | `return.mouthsLost.mp3` | 5 The return | When it happens in play | Lost at the coast. The way home now: out of any wrong channel first, then along the shore. |
+| 332 | `return.intro.mp3` | 5 The return | At the start of the stage | Coming home from the open sea. Nearing the coast, the salmon stops eating and lives on what it has stored. |
+| 333 | `return.fatHint.mp3` | 5 The return | When it happens in play | The fat ring is all the fuel left for this life. Bursting burns it fast. |
+| 334 | `return.netSlip.mp3` | 5 The return | When it happens in play | Small enough to slip through the mesh. Gillnets catch the larger males most, whose heads and teeth tangle, but jacks often slip through. |
+| 335 | `return.pastNets.mp3` | 5 The return | When it happens in play | Past the nets. Find the river mouth that smells like home. |
+| 336 | `return.netsAhead.mp3` | 5 The return | When it happens in play | Nets ahead. Gillnets hang from their floats down to the bed, and only the gaps are open: a white buoy marks each end of a gap. Line up with one and swim straight through. |
+| 337 | `return.netGlance.mp3` | 5 The return | When it happens in play | You brush along the mesh and slide off it. Swim into it head-on and it would catch you. |
+| 338 | `return.netGrace.mp3` | 5 The return | When it happens in play | Tangled in the mesh! You twist free, scraped. Back off, and find a gap between two white buoys. |
+| 339 | `return.bear.mp3` | 5 The return | When it happens in play | A shadow and a splash at the bank: a bear. Shallow riffles are where bears fish. Let go of every key and the current carries you back out of its reach; swim on past once it has swiped, or dash across fast. |
+| 340 | `return.lowFat.rapids.mp3` | 5 The return | When it happens in play | Reserves are running low, and they will not come back. In the rapids, swimming steadily only holds you in place: short bursts from rock to rock get through for less. |
+| 341 | `return.lowFat.mp3` | 5 The return | When it happens in play | Reserves are running low, and they will not come back. Don't burst now: swim on steadily. |
+| 342 | `return.wrongBranch.mp3` | 5 The return | When it happens in play | The scent is fading. This branch is not home: back out and try the other. |
+| 343 | `return.arrive.mp3` | 5 The return | At the end of the stage | The scent is unmistakable. Home. |
+| 344 | `return.checkpoint.mp3` | 5 The return | When it happens in play | In the home river. |
+| 345 | `return.heat.mp3` | 5 The return | When it happens in play | A warm, low-water year. Heat stress and low oxygen kill fish before they spawn. Rest in the deeper, cooler pools. |
+| 346 | `return.coolSeep.mp3` | 5 The return | When it happens in play | Cold water, seeping up through the gravel. In a warm year, cool pockets like this can let a salmon wait out the heat. In the game, resting here eases the strain, but every minute still burns fat. |
+| 347 | `return.coolPool.mp3` | 5 The return | When it happens in play | Cooler water in the deep pool. Rest near the bottom and let the heat stress ease, then push on before the fat runs low. |
+| 348 | `return.heatStress.mp3` | 5 The return | When it happens in play | The water is too warm and short of oxygen. Heat stress is building. Find deeper, cooler water and rest. |
+| 349 | `return.track.mp3` | 5 The return | When it happens in play | At sea, salmon navigate by the Earth's magnetic field. Here that sense shows as a blue shimmer ahead while you are on the track. If it fades, turn back toward where you last saw it. |
+| 350 | `return.lostTrack.mp3` | 5 The return | When it happens in play | The pull has faded: you've drifted off the track. Turn back toward where you last saw the shimmer. |
+| 351 | `return.overshoot.mp3` | 5 The return | When it happens in play | The coast. This doesn't feel like the right mouth. Overshooting is one of the commonest mistakes: swim on along the shore and follow the smell of home. |
+| 352 | `return.wrongRiver.mp3` | 5 The return | When it happens in play | This river doesn't smell like home. Salmon test a river and back out when it is wrong. Turn around. |
+| 353 | `return.rightRiver.mp3` | 5 The return | When it happens in play | The smell of home. This is the river. |
+| 354 | `return.scent.strong.mp3` | 5 The return | When it happens in play | Fresh water ahead. The smell of home comes through clearly and steadily: this fish knows it well. |
+| 355 | `return.scent.fair.mp3` | 5 The return | When it happens in play | Fresh water ahead. Somewhere in it is the smell of home, faint but there. |
+| 356 | `return.scent.weak.mp3` | 5 The return | When it happens in play | Fresh water ahead. The smell of home is faint and patchy. In the game, a fish with a faint sense of home finds that other rivers smell much the same. |
+| 357 | `return.strayScent.mp3` | 5 The return | When it happens in play | This river smells almost like home. In the game, a fish with a faint sense of home can easily stray into it. |
+| 358 | `return.strayScentClear.mp3` | 5 The return | When it happens in play | This river smells of fresh water, but not of home. The smell fades quickly up the channel. |
+| 359 | `return.angler.mp3` | 5 The return | When it happens in play | A flash in the pool: an angler's lure swinging across the current. Give it a wide berth. |
+| 360 | `(not recorded: contains a number that changes)` | 5 The return | When it happens in play | Hooked! Burst again and again: {pulls} hard pulls tear the hook free before the line lands you. |
+| 361 | `return.unhooked.mp3` | 5 The return | When it happens in play | Free. The hook tore loose, but the fight cost precious fat. |
+| 362 | `return.migrants.mp3` | 5 The return | When it happens in play | Other sockeye from this river are coming home too. They travel with you, hold in the pools and try the falls alongside you. |
+| 363 | `return.migrantTaken.mp3` | 5 The return | When it happens in play | The bear took one of the others. In the game, each fish is a little safer in company. |
+| 364 | `return.rapids.mp3` | 5 The return | When it happens in play | Rapids. The current is strong and uneven. Dash from rock to rock: the slack water behind each boulder is a place to rest. |
+| 365 | `return.eddy.mp3` | 5 The return | When it happens in play | Slack water behind the boulder. Rest here to get your breath back before the next dash. |
+| 366 | `return.falls.mp3` | 5 The return | When it happens in play | A falls. Salmon leap them from the pool below. From the foot of the pool, swim at the falls just under the surface and hold burst: the fish builds speed and leaps at the white water of the standing wave. Aim below the low step, where the water pours thickest. The leap ring fills as a leap from here gets better. Driftwood blocks a side channel along one bank: a longer way round that clears if the leaps keep failing. |
+| 367 | `return.firstLeap.mp3` | 5 The return | When it happens in play | Over the falls! Salmon can clear falls like this by leaping from the pool below, but every hard effort burns reserves they cannot replace. |
+| 368 | `return.sideChannel.mp3` | 5 The return | When it happens in play | A lower side channel is open now, along the bank away from the low step. It is a longer climb up small steps against fast water, and it costs fat, but it gets past the falls. |
+| 369 | `return.chuteUp.mp3` | 5 The return | When it happens in play | Up the side channel and past the falls, at a cost in fat. |
+| 370 | `return.leapMiss.slow.mp3` | 5 The return | When it happens in play | Too slow. Drop back to the bottom of the pool, then keep burst held for the whole run. |
+| 371 | `return.leapMiss.deep.mp3` | 5 The return | When it happens in play | Too deep. Leap from near the top: come up first, then go again. |
+| 372 | `return.leapMiss.close.mp3` | 5 The return | When it happens in play | Too close to the falling water. Keep burst held from further back, to leap a few lengths out. |
+| 373 | `return.leapMiss.spot.mp3` | 5 The return | When it happens in play | Fast enough, but the drop is higher there. Aim below the low step, where the water pours thickest. |
+| 374 | `return.leapMiss.nearly.mp3` | 5 The return | When it happens in play | So close. The same again could clear it. Rest deep in the pool first if you are tired. |
+| 375 | `return.noLeap.deep.mp3` | 5 The return | When it happens in play | Too deep to leap. Come up first, then burst again. |
+| 376 | `return.noLeap.slow.mp3` | 5 The return | When it happens in play | Too slow to leap. Drop back to the bottom of the pool, then keep burst held for the whole run. |
+| 377 | `return.noLeap.heading.mp3` | 5 The return | When it happens in play | Face upstream to leap. |
+| 378 | `return.noLeap.burst.mp3` | 5 The return | When it happens in play | Swimming alone won't get you over. Drop back and hold burst as you swim at the falls. |
+| 379 | `return.noLeap.tired.mp3` | 5 The return | When it happens in play | Too tired to leap. Rest in slack water, or deep in the pool, until your energy comes back. |
+| 380 | `return.practice.mp3` | 5 The return | When it happens in play | A low ledge by the bank, just awash. Try a hop over it: come at it fast and burst close to it. |
+| 381 | `return.practiceLeap.mp3` | 5 The return | When it happens in play | That is a leap. The falls ahead are higher: it takes more speed, from the right spot. |
+| 382 | `return.practiceMiss.mp3` | 5 The return | When it happens in play | Not quite. Come at the ledge faster and burst close to it. |
+| 383 | `return.lipBear.mp3` | 5 The return | When it happens in play | A bear waits on the lip of the falls, where leaping fish are easiest to catch. When it reaches in, drop deep into the pool and keep still until it has swiped. |
+| 384 | `return.lake.enter.mp3` | 5 The return | When it happens in play | The river opens into the lake where this fish grew up. One of the streams that feed it is home. |
+| 385 | `return.lake.enterBeach.mp3` | 5 The return | When it happens in play | The river opens into the lake where this fish grew up. Somewhere along its shore is the beach where it hatched. |
+| 386 | `return.lake.wait.mp3` | 5 The return | When it happens in play | Not ready to spawn yet. In the game, you wait out in the open lake, past the river's channel, while the spawning colours come on, then follow the smell of home across it. |
+| 387 | `return.lake.restLowFat.mp3` | 5 The return | When it happens in play | Your fat is low, and waiting burns it too. Rest deep and still in the cool water: the colours come on three times as fast, for the least fat. |
+| 388 | `return.lake.rest.mp3` | 5 The return | When it happens in play | Rest deep and still in the cool water, and the days go by faster while your colours come on. |
+| 389 | `return.lake.warm.mp3` | 5 The return | When it happens in play | A warm year. The top of the lake is warm, and cooler water lies deeper down. Wait deep. |
+| 390 | `return.lake.coolDeep.mp3` | 5 The return | When it happens in play | Cool water below the warm top layer. Wait here and the heat stress eases, though every minute still burns fat. |
+| 391 | `return.lake.ready.mp3` | 5 The return | When it happens in play | The spawning colours have come on. Ready: go home. |
+| 392 | `return.lake.notReady.mp3` | 5 The return | When it happens in play | Home, but not ready to spawn yet. Wait in deeper water, out of the bears' reach. |
+| 393 | `return.lake.wrongInflow.mp3` | 5 The return | When it happens in play | This stream smells of fresh water, but not of home. Back out and try another. |
+| 394 | `return.lake.wrongBeach.mp3` | 5 The return | When it happens in play | Not this beach. The smell of home comes from somewhere else along the shore. |
+| 395 | `return.lake.lostScent.mp3` | 5 The return | When it happens in play | The smell of home has thinned out. Turn back to where you last had it and look for the pale specks. |
+| 396 | `return.lake.bear.mp3` | 5 The return | When it happens in play | A bear in the shallows. Here, bears fish the stream mouths and beaches and cannot reach deep water. Drop back out of its reach until it swipes and misses, then swim on past it while it rests. |
+| 397 | `return.arriveBeach.mp3` | 5 The return | When it happens in play | The beach where this fish hatched, at the end of the crossing. Home. |
+| 398 | `return.forkLeft.short.mp3` | 5 The return | Shown and played in place of return.forkLeft | Home is up the left-hand branch as you face upstream: follow the smell of home. |
+| 399 | `return.forkRight.short.mp3` | 5 The return | Shown and played in place of return.forkRight | Home is up the right-hand branch as you face upstream: follow the smell of home. |
+| 400 | `return.lake.restLowFat.short.mp3` | 5 The return | Shown and played in place of return.lake.restLowFat | Fat is low, and waiting burns it. Rest deep and still: the colours come faster, for the least fat. |
+| 401 | `return.netSlip.short.mp3` | 5 The return | Shown and played in place of return.netSlip | Small enough to slip through the mesh. Jacks often slip through. |
+| 402 | `return.bear.short.mp3` | 5 The return | Shown and played in place of return.bear | A bear. Let go of every key to drift back out of its reach until it swipes. Or dash. |
+| 403 | `return.heat.short.mp3` | 5 The return | Shown and played in place of return.heat | A warm, low-water year. Rest in the deeper, cooler pools. |
+| 404 | `return.coolSeep.short.mp3` | 5 The return | Shown and played in place of return.coolSeep | Cold water, seeping up through the gravel. Rest here and the strain eases. |
+| 405 | `return.coolPool.short.mp3` | 5 The return | Shown and played in place of return.coolPool | Cooler water in the deep pool. Rest near the bottom, then push on. |
+| 406 | `return.track.short.mp3` | 5 The return | Shown and played in place of return.track | At sea, salmon navigate by the Earth's magnetic field. Here a blue shimmer ahead stands for that sense. |
+| 407 | `return.netsAhead.short.mp3` | 5 The return | Shown and played in place of return.netsAhead | Nets ahead, down to the bed. Find a gap between two white buoys and swim straight through. |
+| 408 | `return.overshoot.short.mp3` | 5 The return | Shown and played in place of return.overshoot | The coast, but this doesn't feel like the right mouth. Swim along the shore and follow the smell of home. |
+| 409 | `return.scent.weak.short.mp3` | 5 The return | Shown and played in place of return.scent.weak | Fresh water ahead. The smell of home is faint and patchy. |
+| 410 | `return.migrants.short.mp3` | 5 The return | Shown and played in place of return.migrants | Other sockeye from this river are coming home too. |
+| 411 | `return.rapids.short.mp3` | 5 The return | Shown and played in place of return.rapids | Rapids. Dash from rock to rock, and rest in the slack water behind each boulder. |
+| 412 | `return.falls.short.mp3` | 5 The return | Shown and played in place of return.falls | A falls. Hold burst from the foot of the pool, near the surface: you leap at the white water. |
+| 413 | `return.firstLeap.short.mp3` | 5 The return | Shown and played in place of return.firstLeap | Over the falls! But every hard effort burns reserves the fish cannot replace. |
+| 414 | `return.sideChannel.short.mp3` | 5 The return | Shown and played in place of return.sideChannel | The side channel is open, on the bank away from the low step. It costs fat, but gets past the falls. |
+| 415 | `return.forkFaint.short.mp3` | 5 The return | Shown and played in place of return.forkFaint | The smell of home is faint. More specks come down the home branch: go up that one. |
+| 416 | `return.lowFat.rapids.short.mp3` | 5 The return | Shown and played in place of return.lowFat.rapids | Reserves low. In the rapids, short bursts from rock to rock, not steady swimming. |
+| 417 | `return.lipBearAbove.mp3` | 5 The return | When it happens in play | A bear on the lip, just behind you. Swim on up and out of its reach. |
+| 418 | `return.lipBear.short.mp3` | 5 The return | Shown and played in place of return.lipBear | A bear on the lip of the falls. When it reaches in, drop deep into the pool and keep still. |
+| 419 | `return.lake.wait.short.mp3` | 5 The return | Shown and played in place of return.lake.wait | Not ready to spawn yet. In the game, you wait out in the open lake, past the river's channel. |
+| 420 | `return.lake.enterBeach.short.mp3` | 5 The return | Shown and played in place of return.lake.enterBeach | The lake where this fish grew up. Somewhere along its shore is home. |
+| 421 | `return.lake.coolDeep.short.mp3` | 5 The return | Shown and played in place of return.lake.coolDeep | Cool water below the warm top layer. Wait here and the heat stress eases. |
+| 422 | `return.lake.bear.short.mp3` | 5 The return | Shown and played in place of return.lake.bear | A bear in the shallows. Drop back out of its reach until it swipes, then swim past while it rests. |
+| 423 | `return.heatToll.mp3` | 5 The return | When it happens in play | Too long in warm water. In the game the strain stays with the fish: it will reach the spawning grounds with less strength. Rest in cool water when you can. |
+| 424 | `return.heatToll.short.mp3` | 5 The return | Shown and played in place of return.heatToll | The heat is taking a toll. Rest in cool water when you can. |
+| 425 | `return.heatTollHigh.mp3` | 5 The return | When it happens in play | A heavy toll from the heat. In warm, low-water years some salmon reach the grounds and die before they spawn. Keep to the cool water now. |
+| 426 | `return.heatTollHigh.short.mp3` | 5 The return | Shown and played in place of return.heatTollHigh | A heavy toll from the heat. Keep to the cool water. |
+| 427 | `return.introStray.mp3` | 5 The return | When it happens in play | In from the open sea to a river this fish was not born in: a stray. In the game it stops eating near the coast and lives on what it has stored, like any fish coming home. |
+| 428 | `return.scent.stray.mp3` | 5 The return | When it happens in play | Fresh water ahead, but not the water this fish was born in. In the game a stray's sense of this river is faint and patchy: look for the pale specks where they gather. |
+| 429 | `return.introStray.short.mp3` | 5 The return | Shown and played in place of return.introStray | A stray: in from the open sea to a river this fish was not born in. |
+| 430 | `return.scent.stray.short.mp3` | 5 The return | Shown and played in place of return.scent.stray | Fresh water ahead, but not its own. In the game a stray smells this river only faintly. |
+| 431 | `return.lipBearSwiped.mp3` | 5 The return | When it happens in play | The bear on the lip has reached in and missed. Leap now, before it reaches in again. |
+| 432 | `return.rightRiver.stray.mp3` | 5 The return | When it happens in play | This is the river: its faint scent is stronger here. |
+| 433 | `return.lake.enter.stray.mp3` | 5 The return | When it happens in play | The river opens into a lake this fish has never seen. One of its streams carries the scent it has followed. |
+| 434 | `return.lake.enterBeach.stray.mp3` | 5 The return | When it happens in play | The river opens into a lake this fish has never seen. Somewhere on its shore is the beach whose scent it followed. |
+| 435 | `return.forkLeft.doc.mp3` | 5 The return | When it happens in play | Home is up the left-hand branch as you face upstream: keep left of the divide, toward the soft blue light. |
+| 436 | `return.forkRight.doc.mp3` | 5 The return | When it happens in play | Home is up the right-hand branch as you face upstream: keep right of the divide, toward the soft blue light. |
+| 437 | `return.leavingHome.doc.mp3` | 5 The return | When it happens in play | You are swimming back down the home river toward the sea. Turn round: home is upstream, toward the soft blue light. |
+| 438 | `return.leftHome.doc.mp3` | 5 The return | When it happens in play | Back out at the coast, away from the home river. Its mouth lies along the shore, where the soft blue light shows. |
+| 439 | `return.mouthsLost.doc.mp3` | 5 The return | When it happens in play | Lost at the coast. A soft blue light shows the way home now: out of any wrong channel first, then along the shore. |
+| 440 | `return.sideChannel.doc.mp3` | 5 The return | When it happens in play | The side channel is open: a soft blue light shows its way in. It costs fat, but it gets past the falls. |
+| 441 | `return.wrongBranch.doc.mp3` | 5 The return | When it happens in play | The scent is fading. This branch is not home: back out toward the soft blue light and try the other. |
+| 442 | `return.bear.doc.mp3` | 5 The return | When it happens in play | A bear at the bank (the rust-red light). Let go of every key to drift back to the soft green light until it swipes. |
+| 443 | `return.bearAgain.doc.mp3` | 5 The return | When it happens in play | A bear again (the rust-red light). Let go of every key to drift back to the soft green light until it swipes. |
+| 444 | `return.bearLowFat.doc.mp3` | 5 The return | When it happens in play | A bear, and your fat is low: let go of every key to drift back to the soft green light; pass once it swipes. |
+| 445 | `return.lake.bear.doc.mp3` | 5 The return | When it happens in play | A bear in the shallows (the rust-red light). Drop back to the soft green light until it swipes, then go past. |
+| 446 | `return.lipBearAbove.doc.mp3` | 5 The return | When it happens in play | A bear on the lip, just behind you. Swim on up and out of its reach, toward the soft green light. |
+| 447 | `return.forkFaint.doc.mp3` | 5 The return | When it happens in play | The smell of home is faint at the fork. More of its shimmer comes down the home branch: go up that one. |
+| 448 | `spawn.intro.mp3` | 6 Spawning | At the start of the stage | The spawning grounds. |
+| 449 | `spawn.female.mp3` | 6 Spawning | When it happens in play | Judge the gravel by its cobble: too coarse is hard to dig, too fine and the eggs get less oxygen. Stop over it and dig the redd, wait over it for a male, then cover the eggs. Face rival females and charge them off with a burst. |
+| 450 | `spawn.largeMale.mp3` | 6 Spawning | When it happens in play | Stay beside the female. When a rival comes, ram him side-on with a burst before he reaches her. Fights are quick, and size usually wins. |
+| 451 | `spawn.jack.mp3` | 6 Spawning | When it happens in play | You are too small to fight. Settle into a hiding spot under the bank. When the big males clash, dart in beside the female. |
+| 452 | `spawn.digging.mp3` | 6 Spawning | When it happens in play | Digging. Sweeps of the tail lift the gravel and the current carries the fine silt away. |
+| 453 | `spawn.needGravel.mp3` | 6 Spawning | When it happens in play | No gravel here. Find a gravel patch, ideally of medium cobble, stop over it and dig. |
+| 454 | `spawn.tooFast.mp3` | 6 Spawning | When it happens in play | Too fast. Stop moving, then try again. |
+| 455 | `spawn.needGravel.rim.mp3` | 6 Spawning | When it happens in play | Just off the gravel's edge. Move in onto it before you dig. |
+| 456 | `spawn.needGravel.high.mp3` | 6 Spawning | When it happens in play | No gravel under you. Go down to the bed, where you see what is under you, stop and dig. |
+| 457 | `spawn.overRedd.mp3` | 6 Spawning | When it happens in play | A male is beside your redd, but you are not over it. Get back inside its ring and keep still. |
+| 458 | `spawn.overRedd.still.mp3` | 6 Spawning | When it happens in play | A male is beside your redd. Keep still over it: let go of the keys, or hold. |
+| 459 | `spawn.noDig.away.mp3` | 6 Spawning | When it happens in play | Your redd is elsewhere. Go back over it to keep digging. |
+| 460 | `spawn.noBury.away.mp3` | 6 Spawning | When it happens in play | Too far from the redd. Get back over it, then cover the eggs. |
+| 461 | `spawn.noCharge.far.mp3` | 6 Spawning | When it happens in play | Too far to reach. Let it come close, then burst. |
+| 462 | `spawn.noDart.wait.mp3` | 6 Spawning | When it happens in play | No opening yet. Stay hidden until the big males fight. |
+| 463 | `spawn.noDart.far.mp3` | 6 Spawning | When it happens in play | Too far from her to dart in. Wait in a hiding spot nearer the female. |
+| 464 | `spawn.rivalFemale.mp3` | 6 Spawning | When it happens in play | Another female wants this spot. Face her and charge with a burst. |
+| 465 | `spawn.rivalMale.mp3` | 6 Spawning | When it happens in play | A rival male is moving in. Ram him side-on with a burst before he reaches her. |
+| 466 | `spawn.chargeWorked.mp3` | 6 Spawning | When it happens in play | Driven off. |
+| 467 | `spawn.reddDisturbed.mp3` | 6 Spawning | When it happens in play | A rival dug into your redd. |
+| 468 | `spawn.maleLost.mp3` | 6 Spawning | When it happens in play | A rival reached the female while you were away. |
+| 469 | `spawn.femaleSpawned.mp3` | 6 Spawning | When it happens in play | The male joins you over the redd. The eggs are laid and fertilized. |
+| 470 | `spawn.maleSpawned.mp3` | 6 Spawning | When it happens in play | The female releases her eggs and you fertilize them. |
+| 471 | `spawn.jackWindow.mp3` | 6 Spawning | When it happens in play | The big males are fighting. Now! |
+| 472 | `spawn.jackSuccess.mp3` | 6 Spawning | When it happens in play | In and out before the guard noticed. Sneakers can fertilize some of the eggs, though usually fewer than a guarding male. |
+| 473 | `spawn.jackChased.mp3` | 6 Spawning | When it happens in play | The guarding male drove you off. Wait for an opening. |
+| 474 | `spawn.cobbleLarge.mp3` | 6 Spawning | When it happens in play | Coarse cobble. It is hard work to dig, and the redd will be poor. |
+| 475 | `spawn.cobbleSmall.mp3` | 6 Spawning | When it happens in play | Fine gravel. Easy to dig, but the eggs will get less oxygen. |
+| 476 | `spawn.fightWonSide.mp3` | 6 Spawning | When it happens in play | Side-on, mouth open: he gave way. Size usually wins; in the game, timing and position help too. |
+| 477 | `spawn.fightWon.mp3` | 6 Spawning | When it happens in play | He gave way. |
+| 478 | `spawn.fightLost.mp3` | 6 Spawning | When it happens in play | He was bigger, and you were driven off. Hit rivals side-on, before they reach her. |
+| 479 | `spawn.bear.mp3` | 6 Spawning | When it happens in play | A bear wades into the shallows. Bears take the biggest males first, then large females, and small jacks last. Watch for its shadow. |
+| 480 | `spawn.bearAtYou.mp3` | 6 Spawning | When it happens in play | A bear is reaching for you! Burst now, any way, to get out of its reach before it swipes. |
+| 481 | `spawn.bearTookGuard.mp3` | 6 Spawning | When it happens in play | The bear took your male. Wait over your redd: another will come. |
+| 482 | `spawn.bearEats.mp3` | 6 Spawning | When it happens in play | The bear carries its catch up the bank to eat, then walks the bank again. |
+| 483 | `spawn.bearPartial.mp3` | 6 Spawning | When it happens in play | A big run. When salmon are plentiful, bears often eat only part of each fish and go back for another. |
+| 484 | `spawn.scavengers.mp3` | 6 Spawning | When it happens in play | Gulls and eagles come for what the bears leave. |
+| 485 | `spawn.jackScarce.mp3` | 6 Spawning | When it happens in play | Too many jacks, too few hiding spots. They fight each other for the cover under the bank. |
+| 486 | `spawn.jackSpotTaken.mp3` | 6 Spawning | When it happens in play | Another jack holds this hiding spot. Face him and charge him out with a burst, or find another. |
+| 487 | `spawn.jackSpotWon.mp3` | 6 Spawning | When it happens in play | You pushed him out of the spot. |
+| 488 | `spawn.jackEvicted.mp3` | 6 Spawning | When it happens in play | Another jack pushed you out of your hiding spot. |
+| 489 | `spawn.jackBeaten.mp3` | 6 Spawning | When it happens in play | Another jack got there first. |
+| 490 | `spawn.habitat.creek.mp3` | 6 Spawning | When it happens in play | A small creek: shallow water and undercut banks. Bears catch fish most easily in creeks, and the bank cover gives jacks places to hide. |
+| 491 | `spawn.habitat.river.mp3` | 6 Spawning | When it happens in play | A river: deeper, faster water over coarse gravel. River sockeye are larger and deeper-bodied than creek fish, and bears find them harder to catch. |
+| 492 | `spawn.habitat.beach.mp3` | 6 Spawning | When it happens in play | A lake beach: still water along the shore. Beach spawners are the largest and deepest-bodied sockeye. Bears catch fish less easily here than in creeks, and there are few places for jacks to hide. |
+| 493 | `spawn.jackBeach.mp3` | 6 Spawning | When it happens in play | You are too small to fight. Hide behind a boulder, the only cover on the beach. When the big males clash, dart in beside the female. |
+| 494 | `spawn.reddReady.mp3` | 6 Spawning | When it happens in play | The redd is dug. Stay over it and wait for a male. |
+| 495 | `spawn.maleArrives.mp3` | 6 Spawning | When it happens in play | A male has joined you. He stays close while you dig. |
+| 496 | `spawn.maleAgain.mp3` | 6 Spawning | When it happens in play | Another male has come to your redd. |
+| 497 | `spawn.actStart.mp3` | 6 Spawning | When it happens in play | He is beside you over the redd. Keep still: the eggs are coming. |
+| 498 | `spawn.femaleChoice.mp3` | 6 Spawning | When it happens in play | Two males fight beside your redd. Fights are quick and mostly settled by size, and you will spawn with the winner. |
+| 499 | `spawn.waitMale.mp3` | 6 Spawning | When it happens in play | The redd is ready, but no male is beside it yet. Wait over it, inside its ring. |
+| 500 | `spawn.bury.mp3` | 6 Spawning | When it happens in play | Now cover the eggs: stay over the redd and sweep gravel over them with your tail. |
+| 501 | `spawn.buried.mp3` | 6 Spawning | When it happens in play | The eggs are covered. Guard the redd against other females for as long as your strength lasts. |
+| 502 | `spawn.superimposed.mp3` | 6 Spawning | When it happens in play | Another female dug into your redd, and some of your eggs were dug up. Face rivals and charge them off with a burst. |
+| 503 | `spawn.senescence.mp3` | 6 Spawning | When it happens in play | Your strength is fading, and here it will not come back. After weeks on the spawning grounds, salmon turn sluggish and ragged. |
+| 504 | `spawn.reddChoice.mp3` | 6 Spawning | When it happens in play | Two places to dig are marked. Further on, the best gravel among other redds: in the game more females come to dig at yours, but the crowd shares the bear's attention. Nearer where you came in, on its own: finer gravel, where the eggs get less oxygen, and fewer females, but you are alone when a bear looks. |
+| 505 | `spawn.reddChoice.short.mp3` | 6 Spawning | Shown and played in place of spawn.reddChoice | Two sites: the best gravel among other redds, or finer gravel alone, with fewer rivals in the game, no crowd. |
+| 506 | `spawn.siteQuiet.mp3` | 6 Spawning | When it happens in play | Finer gravel on its own. In the game few females come this far to dig, but no crowd here shares a bear's attention. |
+| 507 | `spawn.seasonPass.mp3` | 6 Spawning | When it happens in play | Eggs covered. Guard on, or let the season pass: the rest plays out as you have been guarding. |
+| 508 | `spawn.seasonPassed.mp3` | 6 Spawning | When it happens in play | The season passes. She guards her redd as she has been, to the end. |
+| 509 | `spawn.spentFemale.mp3` | 6 Spawning | When it happens in play | Your strength is gone. You guarded the redd for as long as you could. Females live several weeks after spawning, rarely more than a month. |
+| 510 | `spawn.spentMale.mp3` | 6 Spawning | When it happens in play | Your strength is gone. Like other Pacific salmon, a sockeye dies after spawning. |
+| 511 | `spawn.spentJack.mp3` | 6 Spawning | When it happens in play | Your strength is gone, and the season is over. |
+| 512 | `spawn.femaleReady.mp3` | 6 Spawning | When it happens in play | She is ready to spawn. Get beside her, now. |
+| 513 | `spawn.secondFemale.mp3` | 6 Spawning | When it happens in play | A second female has started to dig farther along the bed. In the game you can go to her or stay with the first; leaving costs strength and draws more bears. |
+| 514 | `spawn.maleLeaves.mp3` | 6 Spawning | When it happens in play | You leave her to look for another female. |
+| 515 | `spawn.maleStays.mp3` | 6 Spawning | When it happens in play | You stay near her. |
+| 516 | `spawn.maleSpawnedAgain.mp3` | 6 Spawning | When it happens in play | The second female releases her eggs and you fertilize them. |
+| 517 | `spawn.secondLost.mp3` | 6 Spawning | When it happens in play | She spawned with another male before you reached her. |
+| 518 | `spawn.jackCommon.mp3` | 6 Spawning | When it happens in play | Many jacks on the grounds this year: in the game, more of them compete for every opening, and each sneak is worth less. |
+| 519 | `spawn.jackRare.mp3` | 6 Spawning | When it happens in play | Few jacks on the grounds this year: in the game, less competition for the openings, and each sneak is worth more. |
+| 520 | `spawn.bearAtYou.short.mp3` | 6 Spawning | Shown and played in place of spawn.bearAtYou | Bear! Burst now, any way, out of its reach. |
+| 521 | `spawn.female.short.mp3` | 6 Spawning | Shown and played in place of spawn.female | Find gravel of medium cobble and dig the redd. |
+| 522 | `spawn.largeMale.short.mp3` | 6 Spawning | Shown and played in place of spawn.largeMale | Stay beside the female. Ram rivals side-on with a burst. |
+| 523 | `spawn.jack.short.mp3` | 6 Spawning | Shown and played in place of spawn.jack | Too small to fight. Hide under the bank, and dart in when the big males clash. |
+| 524 | `spawn.jackBeach.short.mp3` | 6 Spawning | Shown and played in place of spawn.jackBeach | Too small to fight. Hide behind a boulder, and dart in when the big males clash. |
+| 525 | `spawn.jackSuccess.short.mp3` | 6 Spawning | Shown and played in place of spawn.jackSuccess | In and out before the guard noticed. |
+| 526 | `spawn.bear.short.mp3` | 6 Spawning | Shown and played in place of spawn.bear | A bear wades into the shallows. Bears take the biggest males first. |
+| 527 | `spawn.habitat.creek.short.mp3` | 6 Spawning | Shown and played in place of spawn.habitat.creek | A small creek: shallow water and undercut banks. |
+| 528 | `spawn.habitat.river.short.mp3` | 6 Spawning | Shown and played in place of spawn.habitat.river | A river: deeper, faster water over coarse gravel. |
+| 529 | `spawn.habitat.beach.short.mp3` | 6 Spawning | Shown and played in place of spawn.habitat.beach | A lake beach: still water along the shore. |
+| 530 | `spawn.femaleChoice.short.mp3` | 6 Spawning | Shown and played in place of spawn.femaleChoice | Two males fight beside your redd. You will spawn with the winner. |
+| 531 | `spawn.superimposed.short.mp3` | 6 Spawning | Shown and played in place of spawn.superimposed | Another female dug into your redd. Face rivals and charge them off with a burst. |
+| 532 | `spawn.senescence.short.mp3` | 6 Spawning | Shown and played in place of spawn.senescence | Your strength is fading, and here it will not come back. |
+| 533 | `spawn.spentFemale.short.mp3` | 6 Spawning | Shown and played in place of spawn.spentFemale | Your strength is gone. You guarded the redd for as long as you could. |
+| 534 | `spawn.secondFemale.short.mp3` | 6 Spawning | Shown and played in place of spawn.secondFemale | A second female is digging farther along. Go to her, or stay with the first. |
+| 535 | `spawn.jackCommon.short.mp3` | 6 Spawning | Shown and played in place of spawn.jackCommon | Many jacks this year: in the game, each sneak is worth less. |
+| 536 | `spawn.jackRare.short.mp3` | 6 Spawning | Shown and played in place of spawn.jackRare | Few jacks this year: in the game, each sneak is worth more. |
+| 537 | `spawn.crowdBig.mp3` | 6 Spawning | When it happens in play | A big run: the gravel is crowded with pairs and redds, and later with the dead. In the game, crowded grounds bring more rivals and more openings, and give the bear more fish to choose from. |
+| 538 | `spawn.crowdSmall.mp3` | 6 Spawning | When it happens in play | A small run: only a few pairs on the gravel this year. In the game, fewer rivals and fewer openings, and the bear has fewer fish to choose from. |
+| 539 | `spawn.crowdReddTaken.mp3` | 6 Spawning | When it happens in play | Another female's redd is here. Find open gravel. |
+| 540 | `spawn.patchContested.mp3` | 6 Spawning | When it happens in play | Good gravel. In the game, good patches draw more females wanting the same spot, so expect to defend it. |
+| 541 | `spawn.crowdOpening.mp3` | 6 Spawning | When it happens in play | Males are clashing over another pair close by. That is an opening too. |
+| 542 | `spawn.charEggs.mp3` | 6 Spawning | When it happens in play | A char is after the loose eggs. Face it and charge it off, then cover the eggs. |
+| 543 | `spawn.charDriven.mp3` | 6 Spawning | When it happens in play | The char backs off, for now. |
+| 544 | `spawn.eggsSafe.mp3` | 6 Spawning | When it happens in play | Covered. In the game, buried eggs are out of the thieves' reach. |
+| 545 | `spawn.gullEggs.mp3` | 6 Spawning | When it happens in play | A gull has come down over this shallow redd to pick at loose eggs. In the game it can't be chased off: only covering the eggs stops it. |
+| 546 | `spawn.crowdBig.short.mp3` | 6 Spawning | Shown and played in place of spawn.crowdBig | A big run: the gravel is crowded with pairs and redds. |
+| 547 | `spawn.crowdSmall.short.mp3` | 6 Spawning | Shown and played in place of spawn.crowdSmall | A small run: only a few pairs on the gravel this year. |
+| 548 | `spawn.patchContested.short.mp3` | 6 Spawning | Shown and played in place of spawn.patchContested | Good gravel. In the game, it draws other females: expect to defend it. |
+| 549 | `spawn.gullEggs.short.mp3` | 6 Spawning | Shown and played in place of spawn.gullEggs | A gull is picking at loose eggs. Cover them. |
+| 550 | `spawn.heatToll.mp3` | 6 Spawning | When it happens in play | The warm river took its toll. This fish has less strength left for the grounds, and it will fade sooner. Spawn without delay. |
+| 551 | `spawn.heatToll.short.mp3` | 6 Spawning | Shown and played in place of spawn.heatToll | The warm river took its toll. Spawn without delay. |
+| 552 | `spawn.heatTollHigh.mp3` | 6 Spawning | When it happens in play | The warm river took a heavy toll. In warm, low-water years some salmon reach the grounds and die before they spawn. Spawn as soon as you can. |
+| 553 | `spawn.heatTollHigh.short.mp3` | 6 Spawning | Shown and played in place of spawn.heatTollHigh | A heavy toll from the warm river. Spawn as soon as you can. |
+| 554 | `spawn.heatToll.lowWater.mp3` | 6 Spawning | When it happens in play | The low water took its toll. In the game, shallow water warms even in a cool year. This fish has less strength left for the grounds, and it will fade sooner. Spawn without delay. |
+| 555 | `spawn.heatToll.lowWater.short.mp3` | 6 Spawning | Shown and played in place of spawn.heatToll.lowWater | The low water took its toll. Spawn without delay. |
+| 556 | `spawn.heatTollHigh.lowWater.mp3` | 6 Spawning | When it happens in play | The low water took a heavy toll. In the game, shallow water warms even in a cool year, and in low-water years some salmon reach the grounds and die before they spawn. Spawn as soon as you can. |
+| 557 | `spawn.heatTollHigh.lowWater.short.mp3` | 6 Spawning | Shown and played in place of spawn.heatTollHigh.lowWater | A heavy toll from the low water. Spawn as soon as you can. |
+| 558 | `spawn.warmCrowd.mp3` | 6 Spawning | When it happens in play | A crowded bed in warm water. Crowding in warm water may add to the strain on the spawners. |
+| 559 | `spawn.mateTaken.mp3` | 6 Spawning | When it happens in play | She spawned with another male while you were away from her. Another female is digging further along the grounds: get beside her, and stay there until she is ready. |
+| 560 | `spawn.mateTaken.short.mp3` | 6 Spawning | Shown and played in place of spawn.mateTaken | She spawned with another male. Another female is digging further along: go to her. |
+| 561 | `spawn.reddChoice.doc.mp3` | 6 Spawning | When it happens in play | Two faintly ringed sites: the best gravel among other redds, or finer gravel alone, with fewer rivals in the game. |
+| 562 | `death.yolk.mp3` | Deaths | On the death screen | The yolk ran out before the alevin left the gravel. An alevin has to swim up and start feeding before its stored food is gone. |
+| 563 | `death.scour.mp3` | Deaths | On the death screen | Washed out. A surge of water tore the alevin from the gravel. High flows that scour the gravel kill many eggs and alevin before they ever emerge. |
+| 564 | `death.trout.mp3` | Deaths | On the death screen | Taken by a Dolly Varden. Trout and Dolly Varden are the main predators of fry in the lake. |
+| 565 | `death.bird.mp3` | Deaths | On the death screen | Taken by a diving bird. Smolts near the surface are easy targets for mergansers and gulls. |
+| 566 | `death.gull.mp3` | Deaths | On the death screen | Taken by a gull. Birds take more smolts as they near the sea, where the gulls gather. |
+| 567 | `death.orca.mp3` | Deaths | On the death screen | Taken by an orca. |
+| 568 | `death.char.mp3` | Deaths | On the death screen | Taken by a char at the lake outlet. Larger fish gather where the smolts leave the lake. |
+| 569 | `death.merganser.mp3` | Deaths | On the death screen | Taken by a merganser. These diving ducks chase smolts underwater. |
+| 570 | `death.merganser.fry.mp3` | Deaths | On the death screen | Taken by a merganser. In the game, these diving ducks hunt fry near the surface and over the shallows; deep, open water is the escape. |
+| 571 | `death.seal.mp3` | Deaths | On the death screen | Taken by a seal. Seals gather at river mouths when the smolts run, and hunt salmon throughout their years at sea. |
+| 572 | `death.gillnet.mp3` | Deaths | On the death screen | Caught in a gillnet. The fish swims in, its head and teeth tangle, and it cannot back out. Larger males are caught most. |
+| 573 | `death.bear.mp3` | Deaths | On the death screen | Taken by a bear. Bears feed most easily in shallow creeks. They take males first, then large females. |
+| 574 | `death.exhaustion.mp3` | Deaths | On the death screen | Exhausted. Returning salmon do not eat, and this one ran out of stored energy before reaching home. |
+| 575 | `death.noSpawn.mp3` | Deaths | On the death screen | Spawning failed. The season ended before this fish could spawn. |
+| 576 | `death.sculpin.mp3` | Deaths | On the death screen | Taken by a sculpin. In the game, a sculpin probing the gravel finds an alevin that moves or lies high; one that keeps still, deep against a stone, is hard to find. |
+| 577 | `death.silt.mp3` | Deaths | On the death screen | Smothered. Where water stops moving through the gravel its oxygen runs out, and an alevin needs oxygen-rich water flowing over its gills. |
+| 578 | `death.sea.mp3` | Deaths | On the death screen | Lost at sea during a later year: orcas, salmon sharks or seals. Perhaps half of fish survive each extra year. Jacks, returning after one year, skip this risk. |
+| 579 | `death.shark.mp3` | Deaths | On the death screen | Taken by a salmon shark. |
+| 580 | `death.heat.mp3` | Deaths | On the death screen | Killed by heat stress in the hottest water of the river. Warm water holds less oxygen, and in warm, low-water years heat stress and low oxygen kill salmon on their way to spawn. |
+| 581 | `death.angler.mp3` | Deaths | On the death screen | Landed by an angler. Sport fishing takes returning salmon in the rivers, as the commercial nets do on the approach. |
+| 582 | `death.prespawn.mp3` | Deaths | On the death screen | Died before spawning. In warm, low-water years some salmon reach the spawning grounds and die before they spawn. This fish carried the strain of the warm river all the way up. |
+| 583 | `death.stranded.mp3` | Deaths | On the death screen | Stranded. The water drained away from the riffle and left the fish on the stones. |
+| 584 | `death.intake.mp3` | Deaths | On the death screen | Pinned against the intake screen while the pumps drew, until the fish had no strength left. |
+| 585 | `death.heat.dry.mp3` | Deaths | On the death screen | Killed by heat stress in the shallow, warm water of the dropping creek. Warm water holds less oxygen, and in low, warm water heat stress can kill salmon on their way to spawn. |
+| 586 | `death.noSpawn.mateLost.mp3` | Deaths | On the death screen | Spawning failed. The female spawned with another male while this fish was away from her side. |
+| 587 | `end.decay.mp3` | End of life | After spawning, as the life ends | Like other Pacific salmon, a sockeye dies after spawning. |
+| 588 | `end.forest.mp3` | End of life | After spawning, as the life ends | Its body feeds the stream, the insects, the bears and the trees along the bank. |
+| 589 | `end.hatch.mp3` | End of life | After spawning, as the life ends | Under the gravel, the next generation is already growing. |
+| 590 | `end.bearFemale.mp3` | End of life | After spawning, as the life ends | A bear took her from the grounds. Her eggs were already laid in the gravel. |
+| 591 | `end.bearMale.mp3` | End of life | After spawning, as the life ends | A bear took him from the grounds. He had already fertilized eggs in the gravel. |
+| 592 | `end.spentFemale.mp3` | End of life | After spawning, as the life ends | Spent, she guards the redd for as long as she can. Females live several weeks after spawning, rarely more than a month. |
+| 593 | `end.spentMale.mp3` | End of life | After spawning, as the life ends | Spawned out, he grows sluggish and ragged on the grounds. |
+| 594 | `end.carcass.mp3` | End of life | After spawning, as the life ends | The body settles among the stones and slowly breaks down. |
+| 595 | `end.seasons.mp3` | End of life | After spawning, as the life ends | Autumn turns to winter, and winter to spring. |

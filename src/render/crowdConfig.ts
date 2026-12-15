@@ -36,5 +36,11 @@ export const CROWD_FX = {
    * Redds: a darker pit inside a pale rim of cleaned gravel (colours, then tints by state: brightest while
    * being dug, dulling once spent), stretched along the stream; drawn just above the bed.
    */
+  /**
+   * The crowd's redds are see-through patches on the bed: drawn before the fish shadows (fishShadows.ts, renderOrder -1),
+   * so a fish over a redd keeps its shadow (review 19: the rim, at 0.9 alpha, was painted over the shadows of the fish
+   * guarding them).
+   */
+  reddOrder: -2,
   redd: { radius: 1.05, stretch: 1.35, pit: 0x5c5444, rim: 0xc9bc9c, alpha: 0.9, dug: [1.08, 1.06, 1.02] as const, buried: [1, 1, 1] as const, left: [0.86, 0.85, 0.82] as const, lift: 0.04 },
 } as const;

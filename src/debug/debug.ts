@@ -7,6 +7,7 @@ import { dryView, type DryView } from '../sim/challenges/dryRun';
 import { returnWaterView, seeps, type ReturnWaterView, type Seep } from '../sim/stages/returnWater';
 import { LOOK_TUNE, setLookSetting, type LookSetting } from '../render/look/look';
 import { quality } from '../render/quality';
+import { forceFishShadows } from '../render/shadowSwitch';
 
 export interface DebugHandle {
   app: App;
@@ -23,6 +24,8 @@ export interface DebugHandle {
   look(s: LookSetting): void;
   /** Measuring only (scripts/look-cost.mjs): replace the look's tuning overrides (look.ts, LOOK_TUNE) and rebuild. */
   lookTune(t: Record<string, unknown>): void;
+  /** Measuring and before-and-after shots: fish shadows on the bed off (false), on (true) or as the preset has them (null). */
+  fishShadows(on: boolean | null): void;
 }
 
 declare global {
@@ -58,5 +61,6 @@ export function installDebugHandle(app: App): void {
       Object.assign(LOOK_TUNE, t);
       app.renderer.applyQuality(quality, true);
     },
+    fishShadows: (on) => forceFishShadows(on),
   };
 }

@@ -1,7 +1,7 @@
 /**
  * Screens a player reaches only from a menu or at the end of a life, loaded as separate files when first wanted
  * (docs/performance.md, "Load"): the Lineages page, About and How to play, the end-of-life recap and offspring
- * choice, Settings (and its Play log tab), the field journal's page, the Running dry challenge's screens, the new-lineage setup page, and the ?debug=1 panel. They are left out of the file the title waits for, and fetched in the background
+ * choice, Settings (and its Play log tab), the field journal's page, the Running dry challenge's screens, the new-lineage setup page, the extinction screen, and the ?debug=1 panel. They are left out of the file the title waits for, and fetched in the background
  * a few seconds after the title has shown (`prefetchScreens`), so on a slow line the title comes sooner and a
  * later click still opens at once.
  *
@@ -24,6 +24,8 @@ export const settingsScreen = () => import('./screens/settings');
 export const journalPage = () => import('../ui/journalPage');
 /** The new-lineage setup page, from the title and the extinction screen (review 17: the grounds bear's short line took the title's file past its budget by 16 bytes). */
 export const setupScreen = () => import('./screens/setup');
+/** The extinction screen and the family tree, records and trait drift it draws (review 18: the title's file was at 494 of its 495 KB). */
+export const extinctionScreen = () => import('./screens/extinction');
 
 /**
  * Load a screen's module and use it. A failed fetch (a dropped connection) is tried again a few times, a second
@@ -31,11 +33,68 @@ export const setupScreen = () => import('./screens/setup');
  * only a console error; callers show a screen that says so and offers a reload).
  */
 export function withScreen<M>(load: () => Promise<M>, use: (m: M) => void, onFail?: () => void, tries = 4): void {
-  load().then(use, (err: unknown) => {
-    if (tries > 1) return void setTimeout(() => withScreen(load, use, onFail, tries - 1), 1000);
-    console.error(err);
-    onFail?.();
-  });
+  // The button just pressed says "Loading…" if the file takes a moment (review 16: on a slow line, Settings, Running
+  // dry or About did nothing visible until it came).
+  const done = busy(pressedNow());
+  const attempt = (left: number): void => {
+    load().then(
+      (m) => {
+        done();
+        use(m);
+      },
+      (err: unknown) => {
+        if (left > 1) return void setTimeout(() => attempt(left - 1), 1000);
+        done();
+        console.error(err);
+        onFail?.();
+      },
+    );
+  };
+  attempt(tries);
+}
+
+/** Milliseconds a load may take before its button says "Loading…" (a file already fetched opens with no flicker). */
+export const LOADING_AFTER_MS = 150;
+
+/** The words a button shows while its screen loads. */
+export const LOADING_WORDS = 'Loading…';
+
+/** The button the player pressed in this very task (a click, a tap, or Enter through the menu keys), or null. */
+let pressed: { el: HTMLElement; at: number } | null = null;
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'click',
+    (e) => {
+      const el = e.target instanceof Element ? e.target.closest<HTMLElement>('button, [role="button"]') : null;
+      pressed = el ? { el, at: performance.now() } : null;
+    },
+    true,
+  );
+}
+function pressedNow(): HTMLElement | null {
+  return pressed && performance.now() - pressed.at < 50 && pressed.el.isConnected ? pressed.el : null;
+}
+
+/**
+ * Mark a button as loading after LOADING_AFTER_MS (class `loading`, aria-busy, its words as LOADING_WORDS in a small
+ * line under its own); the returned function takes it off. Nothing happens for a load that finishes sooner.
+ */
+export function busy(el: HTMLElement | null): () => void {
+  if (!el) return () => undefined;
+  let note: HTMLElement | null = null;
+  const timer = setTimeout(() => {
+    if (!el.isConnected) return;
+    el.classList.add('loading');
+    el.setAttribute('aria-busy', 'true');
+    note = h('span', { class: 'loading-note', 'aria-hidden': 'true' }, LOADING_WORDS);
+    el.append(note);
+  }, LOADING_AFTER_MS);
+  return () => {
+    clearTimeout(timer);
+    el.classList.remove('loading');
+    el.removeAttribute('aria-busy');
+    note?.remove();
+  };
 }
 
 /** Seconds after the title shows before the other screens are fetched (the title's own work comes first). */
@@ -47,7 +106,7 @@ export function prefetchScreens(): void {
   if (prefetched) return;
   prefetched = true;
   setTimeout(() => {
-    for (const load of [endOfLifeScreens, lineagesScreen, aboutScreens, settingsScreen, playLogModule, challengeScreens, setupScreen, journalPage]) void load().catch(() => undefined);
+    for (const load of [endOfLifeScreens, lineagesScreen, aboutScreens, settingsScreen, playLogModule, challengeScreens, setupScreen, journalPage, extinctionScreen]) void load().catch(() => undefined);
   }, PREFETCH_AFTER_S * 1000);
 }
 

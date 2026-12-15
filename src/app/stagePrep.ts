@@ -12,13 +12,20 @@
  */
 import type { World } from '../sim/world';
 import { warmScene, type WarmJob } from '../render/shaderWarm';
+import { loadLookExtras, lookExtrasFailed, lookExtrasPending } from '../render/look/look';
 import type { App } from './App';
+
+/** How long a stage card waits for the photographic look's extras (ms). Timed, not counted in frames: under slow
+ *  software GL 180 frames had been about 15 s (review 19). */
+const EXTRAS_WAIT_MS = 3000;
 
 export class StagePrep {
   private job: WarmJob | null = null;
   private waited = false;
   /** The stage is being made behind its card: the world is not drawn yet. */
   holding = false;
+  /** When this card began waiting for the extras (performance.now()), or null. */
+  private extrasSince: number | null = null;
 
   /** Once a frame while there is a world: whether App draws it this frame. */
   frame(app: App, w: World): boolean {
@@ -31,6 +38,16 @@ export class StagePrep {
     }
     if (r.needsBuild(w)) {
       this.holding = true;
+      // The photographic look's extras (look/extras.ts) arrive first, so the stage is built once, with them; a fetch
+      // that fails or takes over EXTRAS_WAIT_MS builds without them.
+      if (lookExtrasPending() && !lookExtrasFailed()) {
+        this.extrasSince ??= performance.now();
+        if (performance.now() - this.extrasSince < EXTRAS_WAIT_MS) {
+          void loadLookExtras();
+          return false;
+        }
+      }
+      this.extrasSince = null;
       // One frame with nothing new to draw: the card that has just been put up is painted first.
       if (!this.waited) {
         this.waited = true;

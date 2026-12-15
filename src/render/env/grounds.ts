@@ -221,7 +221,7 @@ export function buildGrounds(w: World, detail: Detail): EnvParts {
     if (cover && kind === 'spawnBed') z = cover.pos.z - (cover.size?.z ?? 2) / 2 + range(rand, 0, 0.3);
     grass.push({ x, y: cover && kind === 'spawnBed' ? cover.pos.y + (cover.size?.y ?? 0.8) / 2 - 0.05 : 0.06, z, s: [1, -range(rand, 0.35, 0.8), 1], yaw: rand() * 6 });
   }
-  group.add(...instancedCells(grassGeo, envMaterial({ sway: { amp: 0.1, freq: 1.3, flowX: flow.x * 0.2 }, caustics: 0.4, side: THREE.DoubleSide }), grass));
+  group.add(...instancedCells(grassGeo, envMaterial({ sway: { amp: 0.1, freq: 1.3, flowX: flow.x * 0.2 }, caustics: 0.4, side: THREE.DoubleSide, plant: 0.35 }), grass));
 
   return { group, handles: ['cover'], ground, down: kind === 'lakeBeach' ? 0.62 : 0.75 };
 }
