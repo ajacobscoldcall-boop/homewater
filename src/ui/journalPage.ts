@@ -8,6 +8,11 @@ import type { StageId } from '../sim/types';
 import { h } from './dom';
 import { STAGE_TITLES } from './text';
 import type { FieldJournal, JournalData, JournalEntry, JournalSource } from './journal';
+// The journal's whole text, read here rather than from `FULL`: the copy the game loads at once keeps only
+// what unlocking and the toast need (vite.config.ts slimJournal; the title's download budget, round 9).
+import journalText from '../data/journal.json?raw';
+
+const FULL = JSON.parse(journalText) as JournalData;
 
 /** How sure each entry is (src/data/claims.json; tests/unit/claims.test.ts keeps it whole). */
 type ClaimTag = 'established' | 'simplified' | 'device';
@@ -47,7 +52,7 @@ export interface JournalOptions {
 
 /** The page to open on: the page of the newest unseen entry, else the last page looked at. */
 export function journalStartPage(journal: FieldJournal, opts: JournalOptions = {}): Page {
-  const fresh = journal.data.entries.filter((e) => opts.fresh?.has(e.id)).at(-1);
+  const fresh = FULL.entries.filter((e) => opts.fresh?.has(e.id)).at(-1);
   if (fresh) return fresh.stage;
   if (lastPage === 'life' && !opts.life) return 'facts';
   return lastPage;
@@ -67,7 +72,7 @@ export function journalPanel(journal: FieldJournal, onBack: () => void, page: Pa
   const tab = (p: Page, label: string, count?: string) =>
     h('button', { class: 'tab', 'aria-pressed': String(page === p), 'data-journal-page': p, onclick: () => go(p) }, label, count ? h('span', {}, count) : null);
   const stageCount = (s: StageId) => {
-    const all = journal.data.entries.filter((e) => e.stage === s);
+    const all = FULL.entries.filter((e) => e.stage === s);
     return `${all.filter((e) => journal.unlocked.has(e.id)).length}/${all.length}`;
   };
 
@@ -89,7 +94,7 @@ export function journalPanel(journal: FieldJournal, onBack: () => void, page: Pa
         : h('p', { class: 'muted' }, 'Nothing yet.'),
     );
   } else if (page === 'sources') {
-    const src = journal.data.sources;
+    const src = FULL.sources;
     body = h(
       'div',
       { class: 'journal-body sources' },
@@ -97,7 +102,7 @@ export function journalPanel(journal: FieldJournal, onBack: () => void, page: Pa
       h('ol', { class: 'source-list' }, ...src.items.map((s) => h('li', { 'data-source': s.id }, h('p', { class: 'cite' }, s.cite), h('p', { class: 'muted' }, s.about)))),
     );
   } else if (page === 'facts') {
-    const f = journal.data.facts;
+    const f = FULL.facts;
     body = h(
       'div',
       { class: 'journal-body' },
@@ -105,7 +110,7 @@ export function journalPanel(journal: FieldJournal, onBack: () => void, page: Pa
       h('ol', { class: 'facts' }, ...f.items.map((it) => h('li', {}, h('h3', {}, it.title), h('p', {}, it.text)))),
     );
   } else {
-    const entries = journal.data.entries.filter((e) => e.stage === page);
+    const entries = FULL.entries.filter((e) => e.stage === page);
     body = h(
       'div',
       { class: 'journal-body entries' },
@@ -116,7 +121,7 @@ export function journalPanel(journal: FieldJournal, onBack: () => void, page: Pa
               { class: `entry${opts.fresh?.has(e.id) ? ' fresh' : ''}`, 'data-entry': e.id },
               h('h3', {}, e.title, opts.fresh?.has(e.id) ? h('span', { class: 'new-badge' }, 'new') : null),
               h('p', {}, e.text),
-              ...entryFooter(journal.data, e, () => go('sources')),
+              ...entryFooter(FULL, e, () => go('sources')),
             )
           : h('article', { class: 'entry locked', 'data-entry': e.id }, h('h3', {}, 'Not yet seen'), h('p', {}, 'Live through it to fill in this page.')),
       ),
@@ -125,14 +130,14 @@ export function journalPanel(journal: FieldJournal, onBack: () => void, page: Pa
 
   panel.append(
     h('p', { class: 'label' }, `Field journal · ${journal.count} of ${journal.total} entries`),
-    h('h2', {}, page === 'facts' ? journal.data.facts.title : page === 'life' ? 'This life' : page === 'sources' ? journal.data.sources.title : STAGE_TITLES[page]),
+    h('h2', {}, page === 'facts' ? FULL.facts.title : page === 'life' ? 'This life' : page === 'sources' ? FULL.sources.title : STAGE_TITLES[page]),
     h(
       'nav',
       { class: 'tabs', 'aria-label': 'Journal pages' },
       tab('facts', 'Facts to remember'),
       opts.life ? tab('life', 'This life', String(opts.life.length)) : null,
       ...STAGES.map((s) => tab(s, STAGE_TITLES[s], stageCount(s))),
-      tab('sources', journal.data.sources.title),
+      tab('sources', FULL.sources.title),
     ),
     body,
     h('div', { class: 'row' }, h('button', { class: 'primary', id: 'btn-journal-back', onclick: onBack }, 'Back')),

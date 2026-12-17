@@ -432,7 +432,7 @@
     {
       "id": "return.lowWater",
       "stage": "return",
-      "title": "Warm, low water",
+      "title": "Warm water",
       "text": "Rivers vary from year to year. In warm, low-water years, heat stress and low oxygen kill fish before they can spawn: warm water holds less oxygen. In the game, warm water also burns stored energy faster, and deep pools and cold springs seeping up through the gravel stay cooler, so a fish can wait there for the heat to ease, though the wait still costs fat. In flood years the danger shifts to the eggs.",
       "unlock": [
         "return.heat",

@@ -126,6 +126,11 @@ body.paused #hud-view, body.photo-mode #hud-view { display: none; }
 /* A panel's main buttons stay in view while it scrolls (fresh look: the stage card's Begin and setup's Next sat
    below the fold on laptop and phone screens). */
 .sticky-actions { position: sticky; bottom: -24px; z-index: 1; margin: -8px calc(-1 * clamp(20px, 4vw, 36px)) calc(-1 * clamp(20px, 4vw, 36px)); padding: 12px clamp(20px, 4vw, 36px) clamp(16px, 3vw, 28px); background: linear-gradient(to bottom, rgba(10, 32, 38, 0.6), rgba(10, 32, 38, 0.97) 35%); border-radius: 0 0 8px 8px; }
+/* The setup page (AI first-timer round 8): the cards it scrolls over showed faintly through the pinned row and read as
+   covered; the row is solid, with an edge, and says when more choices lie below. */
+.panel.setup > .sticky-actions { background: rgb(10, 32, 38); border-top: 1px solid var(--rule); box-shadow: 0 -10px 16px rgba(10, 32, 38, 0.9); }
+.setup-more { margin: 0 0 0 auto; order: 2; color: var(--kype); align-self: center; }
+.setup-more::after { content: ' \25BE'; }
 .panel h1, .panel h2 { font-family: var(--f-display); margin: 0; line-height: 1; text-wrap: balance; }
 .panel h1 { font-size: clamp(48px, 9vw, 96px); font-weight: 800; letter-spacing: -0.035em; }
 .panel h1 span { color: var(--sockeye); }
@@ -196,7 +201,11 @@ input[type='text'] { font: 500 18px var(--f-body); color: var(--fg); background:
 /* A narrow arrow, so it points one way (AI first-timer and Wild playtests 7: the old 22 x 20 triangle was nearly
    equilateral, so it looked the same turned a third of the way round: "turn right" leaning up-right read as pointing
    left, "TRACK · TURN RIGHT" as up-left). Tip angle about 32 degrees against about 58. */
-.threat .arrow { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 24px solid currentColor; }
+/* AI playtests 8: still read backwards (its wide base taken for the head at 10-14 px, unoutlined), so now an arrow with a
+   shaft, outlined dark (hudView.ts ARROW_PATH): the tail end is plain at any size and on bright gravel. */
+.threat .arrow { width: 16px; height: 24px; }
+.threat .arrow svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.threat .arrow path { fill: currentColor; stroke: rgba(0, 0, 0, 0.8); stroke-width: 1.4px; stroke-linejoin: round; paint-order: stroke; }
 .threat.hot { color: var(--sockeye); }
 .threat.opening { color: var(--kype); }
 /* The magnetic track's pull on the return: soft blue, steady (not a threat). */
@@ -279,6 +288,8 @@ button.link:hover { background: none; color: #fff; }
 #guide { position: absolute; top: 64px; left: 16px; width: min(380px, calc(100% - 32px)); background: rgba(8, 26, 30, 0.82); border-left: 3px solid var(--kype); border-radius: 4px; padding: 10px 14px 12px; display: grid; gap: 6px; pointer-events: none; text-shadow: none; }
 #guide p { margin: 0; font-size: 15px; line-height: 1.45; }
 #guide .guide-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+/* AI first-timer round 8: "STEP 1 OF 8" wrapped, leaving the last number alone on a second line. */
+#guide .guide-head .label { white-space: nowrap; }
 #guide .guide-skip { pointer-events: auto; font: 500 11px var(--f-mono); padding: 3px 8px; color: var(--muted); background: transparent; }
 #guide .guide-skip:hover { color: var(--fg); background: var(--surface); }
 /* "more" / "less" for a step cut to its first lines on a short touch screen (touch.css); hidden elsewhere. */
@@ -402,13 +413,13 @@ button.link:hover { background: none; color: #fff; }
 /* Not threats (src/render/foodMarks.ts): food to swim to (a soft dashed gold ring, no pulse), a hunter passing far off (pale, thin). */
 .threat.food { color: #f3d58a; font-weight: 500; text-transform: none; letter-spacing: 0.02em; }
 .threat.food .ring { width: 30px; height: 30px; border-style: dashed; border-width: 1.5px; animation: none; opacity: 0.85; }
-.threat.food .arrow { border-left-width: 5px; border-right-width: 5px; border-bottom-width: 17px; opacity: 0.85; }
+.threat.food .arrow { width: 13px; height: 19.5px; opacity: 0.9; }
 .threat.sighting { color: #cfe3ea; font-weight: 500; text-transform: none; letter-spacing: 0.02em; opacity: 0.8; }
 .threat.sighting .ring { width: 30px; height: 30px; border-width: 1px; animation: none; }
 /* The return's next net gap close behind the one being crossed (crowded nets): the gap ring's colour, faint and still. */
 .threat.next { opacity: 0.5; font-weight: 500; text-transform: none; }
 .threat.next .ring { width: 26px; height: 26px; border-width: 1.5px; border-style: dashed; animation: none; }
-.threat.sighting .arrow { border-left-width: 5px; border-right-width: 5px; border-bottom-width: 17px; }
+.threat.sighting .arrow { width: 13px; height: 19.5px; }
 #hud-captions { width: min(calc(440px * var(--caption-scale, 1)), calc(100% - 32px)); }
 
 /* Colour-blind-safe threat colours (Okabe-Ito yellow, vermillion, sky blue), plus shape cues. */
@@ -420,7 +431,8 @@ button.link:hover { background: none; color: #fff; }
 /* High-contrast threat markers: thick rings with a dark outline, and labels on a solid backing. */
 :root[data-threats='contrast'] .threat { font-size: 14px; text-shadow: none; }
 :root[data-threats='contrast'] .threat .ring { width: 46px; height: 46px; border-width: 4px; box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #000; }
-:root[data-threats='contrast'] .threat .arrow { border-left-width: 9px; border-right-width: 9px; border-bottom-width: 30px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #000); }
+:root[data-threats='contrast'] .threat .arrow { width: 20px; height: 30px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #000); }
+:root[data-threats='contrast'] .threat .arrow path { stroke: #000; stroke-width: 2px; }
 :root[data-threats='contrast'] .threat span { background: #000; color: currentColor; padding: 1px 6px; border-radius: 3px; border: 1px solid currentColor; }
 
 /* Reduced motion: softer flashes, no pulsing or sliding. */
@@ -531,6 +543,7 @@ body.title-backdrop #screen { background: radial-gradient(ellipse 50% 70% at 50%
   /* A pinned row of buttons is one thin line, so it hides as little as it can of the choices it scrolls over: the
      summary sits beside the buttons, not under them. */
   .sticky-actions { bottom: -16px; margin-top: -4px; padding-top: 6px; padding-bottom: 8px; background: linear-gradient(to bottom, rgba(10, 32, 38, 0.82), rgba(10, 32, 38, 0.97) 30%); }
+  .panel.setup > .sticky-actions { background: rgb(10, 32, 38); }
   .sticky-actions button { padding: 8px 14px; }
   .sticky-actions input[type='text'] { padding: 6px 10px; font-size: 16px; }
   .setup-summary { flex: 1 1 220px; flex-basis: 220px; font-size: 12px; line-height: 1.35; }

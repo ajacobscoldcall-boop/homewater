@@ -7,6 +7,8 @@
  * Pure: times in ms of play. PlayHud builds the cues each frame; Messages speaks what this returns.
  */
 import { SPEECH } from '../ui/speechConfig';
+import { MARK_FRAME, MARK_WORDS } from '../ui/hudConfig';
+import { readFromFish, type FishFrameMemo, type MarkFish } from '../ui/vitals';
 
 export type Where = 'ahead' | 'left' | 'right' | 'behind' | 'above' | 'below';
 
@@ -18,6 +20,37 @@ export function whereOnScreen(p: { x: number; y: number; behind: boolean }, edge
   if (p.y < edge.top) return 'above';
   if (p.y > 1 - edge.bottom) return 'below';
   return 'ahead';
+}
+
+/**
+ * Where a place lies from the fish's own nose, as the marks' words say it (review 20; vitals.ts MarkWords, `MARK_FRAME`):
+ * since round 8 the marks say "ahead", "turn left/right" and "behind" from the fish's heading, while the chase camera sits
+ * beside the fish, so a direction read from the screen said "to your left" of a ring marked "ahead", or "ahead" of one
+ * marked "turn left" (about one read in five at a river bear's marks). Each cue keeps its reading between frames as a
+ * mark does (vitals.ts readFromFish). Above or below only for a place ahead, as the marks' rise and dive words; nearer
+ * than the marks' turn words reach, where the screen shows it.
+ */
+export class FishWhere {
+  private mem = new Map<string, FishFrameMemo>();
+  private seen = new Set<string>();
+
+  where(key: string, at: { x: number; y: number; z: number }, fish: MarkFish, screen: Where): Where {
+    const r = readFromFish(this.mem.get(key), at, fish);
+    this.mem.set(key, r.memo);
+    this.seen.add(key);
+    if (r.near) return screen;
+    if (r.behind) return 'behind';
+    if (!r.ahead) return r.side < 0 ? 'left' : 'right';
+    const dy = at.y - fish.pos.y;
+    if (Math.abs(dy) >= MARK_WORDS.vertical || (Math.abs(dy) >= MARK_FRAME.vMin && Math.abs(Math.atan2(dy, r.flat)) >= MARK_FRAME.elev)) return dy > 0 ? 'above' : 'below';
+    return 'ahead';
+  }
+
+  /** After a frame's cues: forget the places not asked about this frame. */
+  endFrame(): void {
+    for (const k of [...this.mem.keys()]) if (!this.seen.has(k)) this.mem.delete(k);
+    this.seen.clear();
+  }
 }
 
 /** Screen shares (presentation tuning) beyond which a point is "to your left" and so on. */

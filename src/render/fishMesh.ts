@@ -15,7 +15,7 @@ import { bell, col, decal, finPatch, GeoBuilder, hash3, keyed, loft, smooth, typ
 // Gore: wounds and senescence drawn in the fish shader (goreShader.ts, driven by gore.ts).
 import { goreUniforms, injectGore } from './goreShader';
 import { SWIM_GLSL } from './swimWave';
-import { realLook } from './look/look';
+import { LOOK_TUNE, lookSkin, realLook } from './look/look';
 import { SKIN } from './look/lookConfig';
 
 export type FishLook =
@@ -715,7 +715,7 @@ export interface FishUniforms {
  * back half and tail); the uniforms are shared through userData.
  * vertical: the wave bends the body up and down (whales), not side to side.
  */
-export function fishMaterial(opts: { transparent?: boolean; opacity?: number; vertical?: boolean; roughness?: number; metalness?: number } = {}): THREE.MeshStandardMaterial {
+export function fishMaterial(opts: { transparent?: boolean; opacity?: number; vertical?: boolean; roughness?: number; metalness?: number; skin?: string; eye?: readonly number[] | null } = {}): THREE.MeshStandardMaterial {
   const uniforms: FishUniforms = { uTime: { value: 0 }, uAmp: { value: 0.06 }, uRim: { value: new THREE.Color(0, 0, 0) }, uFill: { value: new THREE.Color(0, 0, 0) }, uLensOn: lensUniform(), ...goreUniforms() };
   const m = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -727,10 +727,14 @@ export function fishMaterial(opts: { transparent?: boolean; opacity?: number; ve
   });
   m.userData.uniforms = uniforms;
   const axis = opts.vertical ? 'y' : 'z';
-  // The photoreal look test (look/look.ts, High only, off by default): scales in the skin and a wetter, less plastic sheen.
+  // The photographic look (look/look.ts, High only): the third round's skin once its file has arrived (look/skin.ts:
+  // silver, sheen, caustics, speckles, the eye; docs/look3.md), else the first test's scales and a wetter sheen.
+  const skin = lookSkin();
+  const sk = skin?.fish(opts.skin ?? 'spawnFemale', { gore: true, eye: opts.eye ?? null });
+  if (sk) Object.assign(uniforms, sk.uniforms);
   if (realLook()) {
     const own = m as unknown as { defines?: Record<string, string> };
-    own.defines = { ...(own.defines ?? {}), HW_REAL_SKIN: '' };
+    own.defines = { ...(own.defines ?? {}), ...(sk ? sk.defines : { HW_REAL_SKIN: '' }) };
   }
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -763,6 +767,7 @@ export function fishMaterial(opts: { transparent?: boolean; opacity?: number; ve
         }`,
       );
     injectSkin(shader);
+    if (sk) skin!.patchFish(shader);
   };
   m.customProgramCacheKey = () => `fish-${axis}`;
   return m;
@@ -827,6 +832,25 @@ function injectSkin(shader: THREE.WebGLProgramParametersWithUniforms): void {
     );
 }
 
+/**
+ * The photographic look's skin on an instanced school or crowd material (crowd.ts, migrants.ts, the Renderer's schools),
+ * as its fish (look: a FishLook id): fixed when the material is built, nothing changed without the look's file.
+ */
+export function schoolSkin<M extends THREE.Material>(m: M, look: string): M {
+  const skin = lookSkin();
+  if (!skin || !(m as unknown as THREE.MeshStandardMaterial).isMeshStandardMaterial || LOOK_TUNE.xSchool === 0) return m;
+  const sk = skin.fish(look, { ownFin: true, school: true });
+  const own = m as unknown as { defines?: Record<string, string> };
+  own.defines = { ...(own.defines ?? {}), ...sk.defines };
+  const before = m.onBeforeCompile.bind(m);
+  m.onBeforeCompile = (shader, r) => {
+    before(shader, r);
+    Object.assign(shader.uniforms, sk.uniforms);
+    skin.patchFish(shader);
+  };
+  return m;
+}
+
 export function setSwim(obj: THREE.Object3D, phase: number, amp: number): void {
   const mat = (obj as THREE.Mesh).material as THREE.Material | undefined;
   const u = (mat?.userData.uniforms ?? obj.userData.uniforms) as FishUniforms | undefined;
@@ -837,7 +861,8 @@ export function setSwim(obj: THREE.Object3D, phase: number, amp: number): void {
 
 export function createFish(shape: FishShape, look: FishLook, opts: { transparent?: boolean; opacity?: number } = {}): THREE.Mesh {
   const silver = look === 'smolt' || look === 'ocean' || look === 'returnSilver' || look === 'herring' || look === 'pink';
-  const mesh = new THREE.Mesh(buildFishGeometry(shape, look), fishMaterial({ ...opts, metalness: silver ? 0.3 : 0.12, roughness: silver ? 0.35 : 0.5 }));
+  const geo = buildFishGeometry(shape, look);
+  const mesh = new THREE.Mesh(geo, fishMaterial({ ...opts, metalness: silver ? 0.3 : 0.12, roughness: silver ? 0.35 : 0.5, skin: look, eye: geo.userData.eye as number[] }));
   mesh.userData.look = look;
   mesh.userData.shapeKey = shapeKey(shape);
   return mesh;

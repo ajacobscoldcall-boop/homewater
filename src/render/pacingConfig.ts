@@ -49,5 +49,13 @@ export const PACING = {
     /** Brightness at full night, and how fast they twinkle. */
     bright: 0.55,
     twinkle: 1.7,
+    /**
+     * AI first-timer round 8: lake nights read near black. At full night this share of daylight is added to the light
+     * the scene is drawn with (the sim's 0.14 stays for the fish and its hunters), and the water's colour is drawn this
+     * far toward `moonFog`, a dim moonlit blue.
+     */
+    moonLight: 0.3,
+    moonTint: 0.55,
+    moonFog: 0x15324a,
   },
 } as const;

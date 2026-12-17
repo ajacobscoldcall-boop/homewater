@@ -22,7 +22,7 @@ import { depthOf, swimStep } from '../swim';
 import { worldClarity } from '../imprint';
 import type { Entity, Intent, Vec3 } from '../types';
 import { clamp, distXZ, v3 } from '../vec';
-import { heatStress, stepWater } from './returnWater';
+import { heatStress, stepWater, waterAt } from './returnWater';
 import type { World } from '../world';
 import { afterSwim, fallsCurrent, fallsFloor, FACE, inFallsZone, LIP_END, initFalls, isLipBear, leapPower, lipBearHolds, lipBearWarnScale, stepPlayerLeap, type FallsState } from './falls';
 import type { Box, StageDef } from './index';
@@ -30,7 +30,7 @@ import { stepReturnScent, type ScentLayout } from './returnScent';
 import { bearAim, bearStrike, spawnMigrants, stepMigrants } from './migrants';
 import { resetHeatToll, seedResumeToll } from './heatToll';
 import { say } from './returnSay';
-import { INLET_TROUGH, initLake, lakeCurrent, lakeEscapeView, lakeFloor, lakeGoView, spawnLakeBears, stepLake, type LakeLayout, type LakeState } from './returnLake';
+import { INLET_TROUGH, initLake, lakeCurrent, lakeEscapeView, lakeFloor, lakeGoView, lakeSwipeReaches, spawnLakeBears, stepLake, type LakeLayout, type LakeState } from './returnLake';
 
 const COAST = 90;
 const HALF = 40;
@@ -95,7 +95,19 @@ interface ReturnState {
    * A river bear's swipe has just missed this fish while it waited below: the time to swim past while the bear
    * rests (AI first-timer round 4; bearGoView). The bear's id, its stage-time end and its length (s).
    */
-  bearGo?: { id: number; until: number; total: number };
+  bearGo?: { id: number; until: number; total: number; last?: boolean };
+  /**
+   * How many times each river bear has swiped and missed this fish while it waited below (goWindow): after
+   * `return.bearMisses` of them the bear rests long (`return.bearGiveUp`; AI Wild playtest 9). Written only while that is on.
+   */
+  bearMissed?: Record<number, number>;
+  /**
+   * Each river bear's warning now under way: when it began and whether its time already allows for getting out of the
+   * swipe (return.bearLateReach; written only while that is on).
+   */
+  bearWarn?: Record<number, { start: number; covered: boolean }>;
+  /** Lures whose line has been said (return.lureEachSay; written only while that is on). */
+  luresSaid?: number[];
 }
 
 const st = (w: World) => w.stage as unknown as ReturnState;
@@ -285,8 +297,17 @@ function stepLures(w: World, intent: { burst: boolean; actionPressed: boolean; b
         // Every hook says what to do and how many pulls it takes (AI first-timer round 2: a second fish hooked got no
         // line at all, the once-a-fish line having gone, and a first one's line waited behind "give it a wide berth").
         w.emit('caption', 'return.hooked', { pulls: Math.ceil(p.get('return.hookPulls') - 1e-9) });
-      } else if (Math.hypot(lure.pos.x - fish.x, lure.pos.z - fish.z) < 7) {
-        w.emitOnce('caption', 'return.angler');
+      } else if (Math.hypot(lure.pos.x - fish.x, lure.pos.z - fish.z) < (p.get('return.lureEachSay') > 0 ? p.get('return.lureSay') : 7)) {
+        // Each lure, not only the first (AI Wild playtest 8: the lure below the fork hooked a fish at 8% fat with no
+        // line at all), and a little sooner, so there is time to dive under it. `return.lureEachSay` 0: the first lure
+        // only, at 7 u, as before (and nothing written).
+        if (p.get('return.lureEachSay') > 0) {
+          const said = (s.luresSaid ??= []);
+          if (!said.includes(lure.id)) {
+            said.push(lure.id);
+            w.emit('caption', 'return.angler');
+          }
+        } else w.emitOnce('caption', 'return.angler');
       }
     } else if (lure.state === 'hooked') {
       lure.timer -= dt;
@@ -331,11 +352,44 @@ function goWindow(w: World, bear: Entity, sameBranch: boolean): void {
   const below = bear.pos.x + RIVER_WARN_AHEAD - fish.x;
   if (below <= 0 || below > RIVER_WARN_REACH + p.get('return.goBack') || Math.abs(fish.z - s.homeMouth) > RIVER_HALF + 1) return;
   const way = bear.pos.x + p.get('return.bearGoPast') - fish.x;
-  const rest = Math.min(max, Math.max(p.get('return.bearRest'), p.get('return.bearReact') + way / p.get('return.bearGoSpeed')));
+  // The turn to face up the river counts too (AI Wild playtest 9: a fish that had waited facing downstream lost 0.5-1 s
+  // of the rest turning round before it could burst). return.bearGoTurn 0: as before.
+  const turn = p.get('return.bearGoTurn') > 0 ? Math.abs(Math.atan2(Math.sin(w.body.yaw), Math.cos(w.body.yaw))) / p.get('swim.turnRate') : 0;
+  let rest = Math.min(max, Math.max(p.get('return.bearRest'), p.get('return.bearReact') + turn + way / p.get('return.bearGoSpeed')));
+  // A bear that has missed this fish waiting below it `return.bearMisses` times rests long now (AI Wild playtest 9: one
+  // bear warned at a fish nine times, each wait and burst a little more fat, until the fish died below it).
+  const misses = p.get('return.bearMisses');
+  let last = false;
+  if (misses > 0 && p.get('return.bearGiveUp') > 0) {
+    const missed = ((s.bearMissed ??= {})[bear.id] ?? 0) + 1;
+    s.bearMissed[bear.id] = missed;
+    if (missed >= misses) {
+      rest = Math.max(rest, p.get('return.bearGiveUp'));
+      last = true;
+    }
+  }
   bear.timer = rest;
-  s.bearGo = { id: bear.id, until: w.stageTime + rest, total: rest };
+  s.bearGo = { id: bear.id, until: w.stageTime + rest, total: rest, ...(last ? { last } : {}) };
+  // (The shell says it as `return.bearGoLast` when the rest is the long one: bearGoView's `last`.)
   w.emit('caption', 'return.bearGo');
 }
+
+/**
+ * A fish holding its place (ease off, S) in the current with no steer key turns its head into the current, as a fish
+ * holding station in a stream does (AI Wild playtest 9: after waiting out a bear it was left facing down the river, and
+ * almost every "go now" mark was behind it). `return.holdFaceUp` rad/s; 0: it keeps its heading. Draws nothing.
+ */
+function faceIntoCurrent(w: World, intent: Intent, dt: number): void {
+  const rate = w.p.get('return.holdFaceUp');
+  if (rate <= 0 || !intent.hold || intent.turn !== 0 || intent.mouseX !== 0) return;
+  const c = w.arena.current(w.body.pos);
+  if (Math.hypot(c.x, c.z) < HOLD_FACE_CURRENT) return;
+  const want = Math.atan2(-c.z, -c.x);
+  const d = Math.atan2(Math.sin(want - w.body.yaw), Math.cos(want - w.body.yaw));
+  w.body.yaw += clamp(d, -rate * dt, rate * dt);
+}
+/** Below this current (u/s, before the year's flow) there is no "into the current" to face (the still lake). */
+const HOLD_FACE_CURRENT = 0.3;
 
 /**
  * A sibling that has just taken over mid-return (AI Documentary playtest 6: at the river mouth with 60% fat, and above
@@ -350,6 +404,31 @@ function resumeGrace(w: World): boolean {
 /** A river bear warns at a fish within this many u of it along the river, and not more than RIVER_WARN_AHEAD above it. */
 const RIVER_WARN_REACH = 12;
 const RIVER_WARN_AHEAD = 4;
+
+/**
+ * A warning river bear whose swipe comes to reach the fish only after the warning began (AI playtests round 8: a fish
+ * deep in a pool, or not yet up to the riffle, when the bear warned swam on up into the swipe; its warning had not
+ * allowed for getting out, and the mark said to swim out with the clock mostly gone): once, the warning is lengthened
+ * to a reaction and the quickest way out from here, as at its start, but never past `return.bearWarningMax` from its
+ * start. `return.bearLateReach` 0 switches it off (and writes nothing).
+ */
+function stepLateReach(w: World, bear: Entity, branchSide: number): void {
+  const s = st(w);
+  const rec = s.bearWarn?.[bear.id];
+  if (!rec || rec.covered || !bear.home) return;
+  const p = w.p;
+  const fish = w.body.pos;
+  const { reach, radius } = bearReachOf(w);
+  const soon = v3(fish.x + w.body.vel.x * ESCAPE_LOOK, 0, fish.z + w.body.vel.z * ESCAPE_LOOK);
+  // As the out-of-reach mark reckons it (bearEscapeView), so the time is there when the mark comes up.
+  const margin = p.get('return.escapeMargin');
+  if (!(Math.min(distXZ(bear.home, fish), distXZ(bear.home, soon)) < radius + margin && depthOf(w) < reach + margin)) return;
+  rec.covered = true;
+  const out = escapeFrom(w, bear.home, branchSide);
+  if (!out) return;
+  const left = p.get('return.bearWarningMax') * lipBearWarnScale(w, bear) - (w.stageTime - rec.start);
+  bear.timer = Math.max(bear.timer, Math.min(left, p.get('return.bearReact') + out.time));
+}
 
 function stepBear(w: World, bear: Entity, dt: number): void {
   const p = w.p;
@@ -389,10 +468,14 @@ function stepBear(w: World, bear: Entity, dt: number): void {
         const out = escapeFrom(w, bear.home, branchSide, then);
         if (out) bear.timer = Math.max(bear.timer, Math.min(p.get('return.bearWarningMax') * lipBearWarnScale(w, bear), react + coast + out.time));
       }
+      // Whether this warning's time already allows for getting out of the swipe (stepLateReach).
+      if (p.get('return.bearLateReach') > 0) (s.bearWarn ??= {})[bear.id] = { start: w.stageTime, covered: Math.min(distXZ(bear.home, fish), distXZ(bear.home, then)) < radius && depthOf(w) < reach };
       w.emit('warning', 'bear');
       w.emitOnce('caption', 'return.bear');
       if (isLipBear(bear) && s.falls && !s.falls.passed) w.emitOnce('caption', 'return.lipBear');
     }
+  } else if (bear.state === 'warn' && bear.timer > 0) {
+    stepLateReach(w, bear, branchSide);
   } else if (bear.state === 'warn' && bear.timer <= 0) {
     bear.state = 'strike';
     bear.timer = 0.6;
@@ -572,6 +655,7 @@ export const returnStage: StageDef = {
           regenScale: water.effects.regenFactor,
         });
     if (!leaping) afterSwim(w, intent, r.burst, dt);
+    if (!leaping) faceIntoCurrent(w, intent, dt);
     holdResumed(w, s, intent, dt);
     const fish = w.body.pos;
     const L = p.get('return.length');
@@ -810,12 +894,164 @@ export function bearEscapeView(w: World): BearEscape | null {
   return out ? { ...out, bear: bear.id, aim: bear.home } : null;
 }
 
+/**
+ * A river bear warns (or swipes) in the home river and its swipe would not reach the fish where it is: the fish is out
+ * of its reach (bearEscapeView is null) and below it, within the stretch where the go time opens after the swipe
+ * (goWindow). Here the way is to hold the place (ease off, S) until it swipes (AI playtests round 8: once a drifting
+ * fish was out of reach nothing said so, and with every key let go as the line said, the current carried it on down the
+ * whole rapids, past the go time, back into the pool below). The lip bear too: it warns at the top of the rapids. Pure.
+ */
+export interface RiverWait {
+  /** The warning bear's id. */
+  bear: number;
+}
+
+export function riverWaitView(w: World): RiverWait | null {
+  if (w.stageId !== 'return' || w.challenge || !w.stage || w.status !== 'playing') return null;
+  const s = st(w);
+  if (s.homeMouth === undefined) return null;
+  const p = w.p;
+  const fish = w.body.pos;
+  const L = p.get('return.length');
+  if (fish.x < COAST || fish.x > L || Math.abs(fish.z - s.homeMouth) > RIVER_HALF + 1) return null;
+  const bear = w.live('bear').find((b) => {
+    if ((b.state !== 'warn' && b.state !== 'strike') || b.pos.x > L) return false;
+    const below = b.pos.x + RIVER_WARN_AHEAD - fish.x;
+    if (below <= 0 || below > RIVER_WARN_REACH + p.get('return.goBack')) return false;
+    // Past the fork a bear works one branch.
+    const side = b.pos.x > FORK ? Math.sign(b.pos.z - s.homeMouth) : 0;
+    return side === 0 || fish.x < FORK || Math.sign(fish.z - s.homeMouth) === side;
+  });
+  if (!bear || bearEscapeView(w)) return null;
+  // Out of its reach, not merely with no spot found to escape to (review 20: pressing at the falls' face, where no way
+  // out is open water across the step, the lip bear's reach was called "out of its reach here: hold your place").
+  if (riverSwipeReaches(w, bear)) return null;
+  return { bear: bear.id };
+}
+
+/** Where a fish waiting out a river bear in warm water can wait cooler (hotWaitView). */
+export interface HotWait {
+  /** The water's temperature where the fish is (°C). */
+  here: number;
+  /** The nearest cooler spot out of the bear's reach, reachable in a straight line, or null if none is near. */
+  cool: { at: Vec3; temp: number } | null;
+}
+
+/**
+ * Out of a warning river bear's reach (riverWaitView), but in water near the temperature that kills a fish whose heat
+ * stress is full (within `return.hotWaitMargin` of it), or warm with the stress already past `return.hotWaitStress`:
+ * holding the place is no longer good advice (AI Wild playtest 9: "out of its reach
+ * here: hold your place" left a fish in 25 °C water, where it died of heat). The nearest cooler spot downstream of the
+ * bear, out of its swipe, deep enough and reachable in a straight line: near the bottom of a pool or by a seep, at
+ * least `return.hotWaitCooler` °C cooler than here, the cooler the better. `return.hotWaitReach` 0 switches it off
+ * (null). Pure: draws nothing, changes nothing.
+ */
+export function hotWaitView(w: World): HotWait | null {
+  const p = w.p;
+  const reachU = p.get('return.hotWaitReach');
+  if (reachU <= 0) return null;
+  const wait = riverWaitView(w);
+  if (!wait) return null;
+  const fish = w.body.pos;
+  // The search below looks at a few hundred places (about 0.4 ms), and the HUD, the spoken directions and the bear's line
+  // each ask for it every frame while a bear warns in a warm year (review 21): the answer is kept while nothing it reads
+  // has changed (the same world, sim time, place, heat stress, year and bear).
+  const memoKey = `${w.time}|${w.stageTime}|${fish.x}|${fish.y}|${fish.z}|${heatStress(w)}|${wait.bear}|${reachU}`;
+  const memo = HOT_WAIT_MEMO.get(w);
+  if (memo && memo.key === memoKey && memo.conditions === w.conditions) return memo.out;
+  const out = hotWaitSearch(w, wait, reachU);
+  HOT_WAIT_MEMO.set(w, { key: memoKey, conditions: w.conditions, out });
+  return out;
+}
+
+/** hotWaitView's last answer per world (a cache of a pure function; it changes nothing the sim reads). */
+const HOT_WAIT_MEMO = new WeakMap<World, { key: string; conditions: World['conditions']; out: HotWait | null }>();
+
+function hotWaitSearch(w: World, wait: RiverWait, reachU: number): HotWait | null {
+  const p = w.p;
+  const fish = w.body.pos;
+  const stressT = p.get('return.water.stressTemp');
+  const here = waterAt(w, fish).temp;
+  // Only where waiting would do real harm: water near the temperature that kills a fish whose stress is full, or warm
+  // water with the stress already high (a detour costs time and fat, and a fish sent further down the river met the
+  // bear again more often in the screen-only player's runs).
+  const nearLethal = here >= stressT + p.get('heat.lethalOver') - p.get('return.hotWaitMargin');
+  if (!nearLethal && !(here >= stressT && heatStress(w) >= p.get('return.hotWaitStress'))) return null;
+  const s = st(w);
+  const bear = w.entities.find((e) => e.id === wait.bear && e.alive);
+  const { reach, radius } = bearReachOf(w);
+  const margin = p.get('return.escapeMargin');
+  const need = here - p.get('return.hotWaitCooler');
+  const branch = fish.x > FORK - 2 ? s.homeMouth + s.homeSide * RIVER_HALF * 0.5 : s.homeMouth;
+  const half = fish.x > FORK - 2 ? RIVER_HALF * 0.5 - 0.6 : RIVER_HALF - 0.6;
+  let best: { at: Vec3; temp: number } | null = null;
+  let bestScore = Infinity;
+  for (let dx = -reachU; dx <= 1; dx += 1) {
+    const x = fish.x + dx;
+    if (x < COAST + 1) continue;
+    for (let dz = -half; dz <= half; dz += 1) {
+      const z = branch + dz;
+      const floor = w.arena.floor(x, z);
+      const water = w.arena.surfaceY - floor;
+      if (water < p.get('return.escapeWater')) continue;
+      const y = Math.min(w.arena.surfaceY - 0.5, floor + 0.8);
+      const at = v3(x, y, z);
+      // Out of the bear's swipe there too.
+      if (bear?.home && distXZ(bear.home, at) < radius + margin && w.arena.surfaceY - y < reach + margin) continue;
+      const temp = waterAt(w, at).temp;
+      if (temp > need) continue;
+      if (!openWay(w, fish, x, z)) continue;
+      const score = Math.hypot(dx, z - fish.z, y - fish.y) + 3 * Math.max(0, temp - (stressT - 1));
+      if (score < bestScore) {
+        bestScore = score;
+        best = { at, temp };
+      }
+    }
+  }
+  return { here, cool: best };
+}
+
+/** Whether a river bear's swipe would reach the fish now or a second on along its way, as bearEscapeView reckons it. Pure. */
+function riverSwipeReaches(w: World, bear: Entity): boolean {
+  if (!bear.home) return false;
+  const fish = w.body.pos;
+  const { reach, radius } = bearReachOf(w);
+  const margin = w.p.get('return.escapeMargin');
+  const soon = v3(fish.x + w.body.vel.x * ESCAPE_LOOK, 0, fish.z + w.body.vel.z * ESCAPE_LOOK);
+  return Math.min(distXZ(bear.home, fish), distXZ(bear.home, soon)) < radius + margin && depthOf(w) < reach + margin;
+}
+
+/**
+ * A lake bear this near the fish (u), warning while the fish is out of its reach, counts for bearOutOfReach. 16 -> 22 (AI
+ * Wild playtest 9): the home site's bear now notices a fish swimming at it further out (return.lake.bearNoticeLead), and
+ * one warned at 18 u had no hold chip and a line naming a mark that was not there.
+ */
+const LAKE_WAIT_NEAR = 22;
+
+/**
+ * A bear warns, and its swipe would not reach the fish where it is (AI playtests round 8: a fish that had drifted out of
+ * reach as told was shown nothing more, and with every key let go the current took it on down the whole rapids): the
+ * way is to hold the place there. River bears (riverWaitView) and the lake's. Pure.
+ */
+export function bearOutOfReach(w: World): boolean {
+  if (w.stageId !== 'return' || w.challenge || !w.stage || w.status !== 'playing') return false;
+  if (riverWaitView(w)) return true;
+  const L = w.p.get('return.length');
+  const fish = w.body.pos;
+  if (fish.x <= L || lakeEscapeView(w)) return false;
+  return w.live('bear').some((b) => b.pos.x > L && b.state === 'warn' && Math.hypot(b.pos.x - fish.x, b.pos.z - fish.z) < LAKE_WAIT_NEAR && !lakeSwipeReaches(w, b));
+}
+
 /** The time to swim past a river bear that has swiped and missed (goWindow): where to go and the share of it left. */
 export interface BearGo {
   /** Past the bear, mid-river at the fish's depth. */
   at: Vec3;
   /** 1 as the rest begins, 0 as the bear fishes again. */
   left: number;
+  /** The resting river bear's id (for the HUD to keep the lane it shows: wayCues.ts GoHold). */
+  bear?: number;
+  /** The bear's long rest after `return.bearMisses` missed swipes at this fish (AI Wild playtest 9). */
+  last?: boolean;
 }
 
 /** The go mark, while it is open and the fish is not yet past the bear (null otherwise). Pure. */
@@ -852,7 +1088,7 @@ export function bearGoView(w: World): BearGo | null {
   // playtest 5: "go now · past the bear" stayed up 20 screen reads after the bear was passed, saying to turn round).
   if (fish.x >= bear.pos.x - 1 && (x - fish.x) * Math.cos(w.body.yaw) + (z - fish.z) * Math.sin(w.body.yaw) < 0) return null;
   const y = Math.max(w.arena.floor(x, z) + 0.6, Math.min(w.arena.surfaceY - 0.5, fish.y));
-  return { at: v3(x, y, z), left: Math.max(0, Math.min(1, (g.until - w.stageTime) / g.total)) };
+  return { at: v3(x, y, z), left: Math.max(0, Math.min(1, (g.until - w.stageTime) / g.total)), bear: bear.id, ...(g.last ? { last: true } : {}) };
 }
 
 /**

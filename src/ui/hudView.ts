@@ -21,6 +21,27 @@ export interface VitalRing {
 
 const SVG = 'http://www.w3.org/2000/svg';
 
+/**
+ * The edge arrow's shape, pointing up in a 16 x 24 box: a head with a shaft behind it, outlined dark (AI playtests 8:
+ * the plain narrow triangle of round 7, at 10 to 14 px across and without an outline, read backwards: its wide base was
+ * taken for the head, so four arrows that pointed the way their words said were reported as pointing the other way).
+ * A shaft says which end is the tail at any size; the outline keeps it on bright gravel.
+ */
+export const ARROW_PATH = 'M8 0.8 L15.2 11.2 L10.6 11.2 L10.6 23.2 L5.4 23.2 L5.4 11.2 L0.8 11.2 Z';
+
+/** An edge arrow's element: `.arrow` holding the SVG shape (rotated by `threats` to point at its target). */
+function arrowGlyph(): HTMLElement {
+  const el = h('div', { class: 'arrow' });
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('d', ARROW_PATH);
+  svg.append(path);
+  el.append(svg);
+  return el;
+}
+
 export interface ThreatMarker {
   x: number;
   y: number;
@@ -47,6 +68,21 @@ export interface ThreatMarker {
   lateral?: number;
   /** How far above (+) or below (-) the fish the marked thing is, in world units, where known (vitals.ts MarkWords). */
   dy?: number;
+  /**
+   * The marked place in the world, where known (screens/play.ts gives every projection its point, and placeOnScreen
+   * keeps it): MarkWords measures turn words from the fish's heading with it (AI playtests 8).
+   */
+  at?: { x: number; y: number; z: number };
+  /** What MarkWords remembers this mark by across frames, where its label may change (the fry's "food" / "deep food"). */
+  memo?: string;
+  /**
+   * The fish is there and should keep still (the sea's food mark saying "stop and wait": foodMarks.ts seaMeeting): MarkWords
+   * adds no turn, rise or dive words (AI playtests 9: "wait here · rise" was read as a reason to climb, and the fish
+   * swam up past the bite it was waiting for).
+   */
+  still?: boolean;
+  /** What its words say (vitals.ts MarkWords): a side, rise (1) or dive (-1), straight ahead; agreeDrawn draws to it. */
+  says?: { side: number; v: number; ahead: boolean };
 }
 
 interface MarkerEl {
@@ -276,7 +312,7 @@ export class HudView {
       if (left !== m.left) m.el.style.left = m.left = left;
       if (top !== m.top) m.el.style.top = m.top = top;
       if (t.off !== m.off) {
-        const icon = t.off ? h('div', { class: 'arrow' }) : h('div', { class: 'ring' });
+        const icon = t.off ? arrowGlyph() : h('div', { class: 'ring' });
         m.icon.replaceWith(icon);
         m.icon = icon;
         m.off = t.off;

@@ -30,6 +30,11 @@ export const VITALS = {
   /** The water chip shows from this many °C below the heat-stress temperature, or with any heat stress or low oxygen. */
   water: { showBelow: 1.5, stressShown: 0.02 },
   /**
+   * The return's heat ring (AI Wild playtest 9): shown once heat stress passes `showAbove`, gone again below
+   * `hideBelow`; red past `critical`, or past `deadlyFrom` in water warm enough to kill (heatToll.ts lethalTemp).
+   */
+  heat: { showAbove: 0.12, hideBelow: 0.05, critical: 0.6, deadlyFrom: 0.3 },
+  /**
    * "Running dry": the water ring is full at full water and empty `range` units lower; it reads falling or rising
    * when the level moves faster than `trendShown` u/s; the heat ring shows above `heatShown` stress. While the pumps
    * start or draw, the chip calls the fish's spot a deep pool only if the water there stays at least `deepMargin`
@@ -67,9 +72,11 @@ export const VITALS = {
    * The lake's bird chip (AI first-timer playtest, item 5): while a merganser is about, whether the fry is deep enough
    * for it, read as the bird's mark reads it (threats.ts fryBirdRead). A new reading must hold `hold` s before it
    * replaces the one shown (AI Wild playtest 7: it changed words in half a second with no input); the chip coming or
-   * going is at once.
+   * going is at once. AI first-timer round 9: the hold moved into the reading itself (threats.ts FRY_ESCAPE.readHold),
+   * so the chip, the bird's mark and the deep water ring change words together; held here as well, the chip lagged the
+   * mark by half a second ("dive" beside "stay deep"). 0 here.
    */
-  bird: { hold: 0.5 },
+  bird: { hold: 0 },
   /**
    * The stage objective (top right) shows by itself for `show` s at the start of each stage and of each of the fry's
    * moments (summer, winter, spring), not only behind H (AI first-timer playtest: the fry's best instruction was
@@ -251,13 +258,77 @@ export const MARK_WORDS = {
 } as const;
 
 /**
+ * Turn words from the fish's own heading (vitals.ts MarkWords; AI playtests 8, docs/aiplay/fixes-marks8.md). The low
+ * chase camera sits beside and behind the fish, so the screen's left and right, its middle and "behind the camera" are
+ * not the fish's: a mark near the middle of the screen slid away as the fish swam at it, food straight overhead said
+ * "turn left" and "turn right" by turns, and weeds in front of the fish read "behind". A place to go is measured from
+ * the fish's nose in the horizontal plane (angles in rad):
+ *
+ * - `aheadIn` / `aheadOut`: within `aheadIn` of the heading it is "ahead" (no turn), and stays so out to `aheadOut`.
+ * - `behindIn` / `behindOut`: past `behindIn` it is "behind", and stays so down to `behindOut`.
+ * - `sideHold`: a turn once said is kept until the place lies this far the other side of the nose; `backHold` the same
+ *   past straight back (either turn is right there).
+ * - `near` (body lengths, at least `nearMin` u): nearer than this it is there: no turn words.
+ * - `vMin`, `elev`, `elevKeep`: besides `MARK_WORDS.vertical` u above or below, a place at least `vMin` u up or down and
+ *   steeper than `elev` from the fish says rise or dive (food straight overhead), kept down to `elevKeep`; `lead`: both
+ *   measured from where the fish's climb or sink takes it in that many seconds.
+ */
+export const MARK_FRAME = {
+  aheadIn: 0.26,
+  aheadOut: 0.4,
+  behindIn: 2.05,
+  behindOut: 1.8,
+  sideHold: 0.12,
+  backHold: 0.45,
+  near: 1.6,
+  nearMin: 0.3,
+  vMin: 0.6,
+  elev: 0.55,
+  elevKeep: 0.4,
+  /**
+   * Seconds of the fish's own climb or sink the rise and dive words allow for: a fish rising at 2.5 u/s toward food 1.5 u
+   * above reads nothing (let go), and once it would overshoot, "dive" (its pitch eases back slowly once rise is let go).
+   */
+  lead: 1.0,
+} as const;
+
+/**
+ * The lake wait's chip (ui/lakeFat.ts; AI first-timer round 9): shown with any fat (`always`; false: only below
+ * VITALS.fat.low, as before). Where the bed lies less than `bedClear` u below the rest depth, the way is out to deeper
+ * water rather than down.
+ */
+export const LAKE_REST_CHIP = { always: true, bedClear: 0.8 } as const;
+
+/**
+ * When a place to go says rise or dive (vitals.ts MarkWords `rise`): `lead` s of the fish's own climb or sink allowed for,
+ * then at least `vertical` u up or down, or `vMin` u and steeper than MARK_FRAME.elev. `play` everywhere (MARK_WORDS
+ * and MARK_FRAME's own values). `sea` at sea (AI first-timer and Wild playtests 9): the fish swims fast there and even a
+ * short rise or dive tilts it so far that, once let go, it goes on climbing or sinking for over a second (swim.ts eases
+ * the pitch back at 0.8/s); read 0.8 s late, "rise" and "dive" for a metre's difference swung a screen-reading fish from
+ * 12 u down to the surface and back, past every bite. So there the words allow for more of its climb and wait for a
+ * larger difference.
+ */
+export const RISE_WORDS = {
+  play: { lead: MARK_FRAME.lead, vertical: MARK_WORDS.vertical, vMin: MARK_FRAME.vMin },
+  sea: { lead: 2.0, vertical: 3, vMin: 1.6 },
+} as const;
+
+/**
  * The egg's pocket by sight (ui/eggWay.ts; AI phone playtest 4). The pocket counts once its stillness has reached
  * `pocketFrom`; the way out is `pocketOut` u past its edge (tried at `pocketTries` angles, `stoneClear` u off a stone's
  * surface); the alevin is in moving water above `stillBelow` (as the silt's chip). The sculpin's stone and chip are
  * sculpinWay.ts's (SCULPIN_WAY).
  */
 export const EGG_WAY = {
-  pocketFrom: 0.3,
+  /**
+   * From the moment the pocket begins (its caption): AI first-timer round 9 (T799) read "The water here has stopped"
+   * with no chip, then "in moving water" (0.3 before, judged by how still the water already was).
+   */
+  pocketFrom: 0.001,
+  /** The chip reads by place (round 9): inside `pocketEdge` × the pocket's radius, still water; outside, moving. false: by the water's flow as before. */
+  byPlace: true,
+  /** (0.85: where the pocket's stillness, full, leaves the water at `stillBelow`; eggThreats.ts gravelFlow.) */
+  pocketEdge: 0.85,
   pocketOut: 0.2,
   pocketTries: 16,
   stoneClear: 0.08,

@@ -6,8 +6,10 @@
  */
 import type { World } from '../../sim/world';
 import { h } from '../../ui/dom';
-import { caption, GUIDED_CARD_NOTE, OBJECTIVES, objectiveSaid, STAGE_TITLES, stageCardLine } from '../../ui/text';
+import { caption, GUIDED_CARD_NOTE, objectiveFor, objectiveSaid, STAGE_TITLES, stageCardLine } from '../../ui/text';
+import { riverWarmth } from '../../sim/stages/returnWater';
 import { stageYearLine, yearEffects } from '../../ui/yearView';
+import { yearFavours } from '../../sim/genetics';
 import type { App } from '../App';
 import { showScreen } from './screen';
 import { stageCardMap } from './stageMap';
@@ -25,7 +27,11 @@ export function showStageCard(app: App, w: World, note: string | null = null, no
   app.mode = 'menu';
   app.input.releaseLock();
   app.setHudVisible(false);
-  const yearLine = stageYearLine(app.params, w.stageId, w.conditions);
+  // A warm river the year's own line doesn't name (AI first-timer round 8: the card said "High water. A small run.",
+  // then the river said "Cooler water in the deep pool" and the journal "Warm, low water"): for this fish the river
+  // runs warm (yearEffects: a late run in a warmer-than-usual year), and its card says so.
+  const warmRiver = w.stageId === 'return' && !w.challenge && riverWarmth(w) >= w.p.get('return.water.refugeWarmth') && !yearFavours(w.conditions).includes('year.warm');
+  const yearLine = [stageYearLine(app.params, w.stageId, w.conditions), warmRiver ? (caption('card.warmRiver') ?? '') : ''].filter(Boolean).join(' ');
   const details = yearEffects(app.params, w.conditions, { stage: w.stageId });
   details.hidden = true;
   const toggle = h('button', { class: 'link', id: 'btn-this-year', 'aria-expanded': 'false', 'aria-controls': 'year-effects' }, 'This year');
@@ -50,7 +56,7 @@ export function showStageCard(app: App, w: World, note: string | null = null, no
       // (a Wild life, or a later one) sat under the sticky Begin button, below the fold. AI first-timer playtest:
       // a guided life's card had no word of what to do or which keys; it shows the objective too, and says the
       // Field guide will take it step by step.
-      h('p', { class: 'card-objective', id: 'card-objective' }, OBJECTIVES[w.stageId]),
+      h('p', { class: 'card-objective', id: 'card-objective' }, objectiveFor(w.stageId, marker)),
       app.guided(w) ? h('p', { class: 'muted small', id: 'card-guided' }, GUIDED_CARD_NOTE) : null,
       stageCardMap(app, w),
       h('div', { class: 'row sticky-actions' }, h('button', { class: 'primary', id: 'btn-play', onclick: () => app.play() }, w.stageIndex === 0 ? 'Begin' : 'Continue')),
@@ -62,5 +68,5 @@ export function showStageCard(app: App, w: World, note: string | null = null, no
   app.messages.speakLine(`card.place.${w.stageId}.${marker}`, noteSaid ? `${noteSaid} ${place}` : place);
   if (strayLine) app.messages.speakAfter(`card.strayAdult.${marker}`, strayLine);
   if (yearLine) app.messages.speakAfter(`card.year.${w.stageId}.${marker}`, yearLine);
-  app.messages.speakAfter(`card.objective.${w.stageId}.${marker}`, objectiveSaid(w.stageId));
+  app.messages.speakAfter(`card.objective.${w.stageId}.${marker}`, objectiveSaid(w.stageId, marker));
 }

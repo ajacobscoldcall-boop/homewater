@@ -97,6 +97,9 @@ export function squidGeometry(): THREE.BufferGeometry {
 }
 
 /** Draws the ocean food patch around the sim's food entities. */
+/** The surface's renderOrder is 1 (Renderer.ts); the sea's see-through food draws after it. */
+export const FOOD_AFTER_SURFACE = 2;
+
 export class FoodSwarm {
   readonly group = new THREE.Group();
   private krill: THREE.InstancedMesh;
@@ -168,6 +171,11 @@ export class FoodSwarm {
     this.patchGlow = new THREE.Points(pg, markAid(softPointsMaterial(fog, { minPx: P.minPx, maxPx: P.maxPx, fogShare: P.fogShare })));
     this.patchGlow.frustumCulled = false;
     this.group.add(this.patchGlow);
+    // After the water surface (AI first-timer playtest 9, turn 513: "a square-topped box of light"): the surface
+    // (renderOrder 1) writes no depth and paints every pixel whose view ray goes on to meet it, so a see-through thing
+    // drawn before it was cut off along the surface's far edge where it stood in front of it, as the light shafts once
+    // were (water.ts). The glow, the haze of specks and the see-through krill and squid draw after it.
+    for (const m of [this.patchGlow, this.haze, this.krill, this.squid]) m.renderOrder = FOOD_AFTER_SURFACE;
   }
 
   /** Each patch's centre (the food's shared `home`) and its live food, at most two, thickest first. Pure. */

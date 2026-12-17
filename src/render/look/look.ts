@@ -128,7 +128,20 @@ export interface LookExtras {
   material(o: { plant?: number; surface?: unknown }, defines: Record<string, string>, uniforms: Record<string, unknown>): void;
   /** The shader text for those defines (in place of the markers kit.ts leaves). */
   patch(shader: { vertexShader: string; fragmentShader: string }): void;
+  /** The third round (docs/look3.md): the fish's skin and the hunters' coats (look/skin.ts). */
+  skin: LookSkin;
 }
+
+/** Fish skin and animal coats in the photographic look (look/skin.ts); defines and uniforms fixed when a material is built. */
+export interface LookSkin {
+  fish(kind: string, o: { gore?: boolean; ownFin?: boolean; school?: boolean; eye?: readonly number[] | null }): { defines: Record<string, string>; uniforms: Record<string, THREE.IUniform> };
+  patchFish(shader: { vertexShader: string; fragmentShader: string }): void;
+  coat(kind: string): { defines: Record<string, string>; uniforms: Record<string, THREE.IUniform> };
+  patchCoat(shader: { vertexShader: string; fragmentShader: string }): void;
+}
+
+/** The skin while the look draws and its file has arrived; null otherwise (and then nothing about a material changes). */
+export const lookSkin = (): LookSkin | null => (realLook() && LOOK_TUNE.xSkin !== 0 ? (extras?.skin ?? null) : null);
 
 let extras: LookExtras | null = null;
 let extrasLoad: Promise<boolean> | null = null;

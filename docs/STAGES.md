@@ -24,7 +24,7 @@ The numbers live in `src/data/params.json`. The design here describes behaviour,
 | Shift | Burst: a fast dash forward that costs energy (hold it at the falls to leap) |
 | E | Stage action: dig, cover the eggs, or dart in |
 | R | Let the season pass (a female guarding covered eggs, once offered) |
-| V | Camera: low chase, high, first-person |
+| V | Camera: tap for the low chase or high view; hold for first-person |
 | H | Show or hide the detailed HUD |
 | J | Field journal |
 | G | Skip the Field guide steps |

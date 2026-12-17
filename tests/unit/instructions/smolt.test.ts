@@ -414,8 +414,10 @@ describe('smolt run: the choice of channel', () => {
     expect(side.birds).toBe(0);
     expect(side.chars).toBeGreaterThan(0.8);
     expect(main.chars).toBe(0);
-    // The open channel costs the school more of its fish.
-    expect(main.lost).toBeGreaterThan(side.lost);
+    // The open channel cost the school more of its fish (4.3 to 1.3) while a fish swimming on left its school behind;
+    // since the school keeps up with it (round 9, smolt.schoolKeepUp and schoolLead) the birds over the main channel
+    // find it gathered round the fish, and either way costs about one school-mate (main 0.8, side 1.1 here).
+    expect(Math.max(main.lost, side.lost)).toBeLessThan(2);
     // Following the lines, either way is survivable.
     expect(main.dead).toBeLessThan(0.15);
     expect(side.dead).toBeLessThan(0.15);

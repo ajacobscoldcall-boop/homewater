@@ -19,6 +19,17 @@ export function nightShare(light: number, duskLight: number, nightLight: number)
   return Math.min(1, Math.max(0, (duskLight - light) / Math.max(0.05, duskLight - nightLight)));
 }
 
+/**
+ * The lake night as drawn (AI first-timer round 8: "the lake's nights are nearly black, with nothing to do but wait"):
+ * by how far into night it is, a moonlit share of daylight added to the light the scene is drawn with, and how far
+ * the water's colour is drawn toward moonlit blue. Pure; render only.
+ */
+export function lakeNightLift(light: number, duskLight: number, nightLight: number): { light: number; tint: number } {
+  const k = nightShare(light, duskLight, nightLight);
+  const C = PACING.fryNight;
+  return { light: C.moonLight * k, tint: C.moonTint * k };
+}
+
 const black = new THREE.Color(0, 0, 0);
 const tmp = new THREE.Color();
 

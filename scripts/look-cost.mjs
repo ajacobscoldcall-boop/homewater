@@ -8,6 +8,8 @@
  *
  *   npm run build && PW_PORT=4492 node scripts/look-cost.mjs [--rounds=3] [--frames=5] [--only=egg,fry] [--looktune=<JSON>] [--variants=<JSON list>] [--dir=dist]
  *
+ * --warm draws one untimed photographic frame after each natural one, before the variants (the first is slower).
+ * --set=look3 times the third round's fish and hunter scenes (docs/look3.md) instead of the places.
  * --variants='[{}, {"shadow":0}, {"post":false}]' times each set of overrides of the photographic look (finish fields
  * and `shading`, look.ts LOOK_TUNE) in the same page, interleaved with the natural look, round after round.
  *
@@ -16,7 +18,7 @@
  */
 import { spawn } from 'node:child_process';
 import { chromium } from '@playwright/test';
-import { SCENES, dryScene, stageScene } from '../tests/smoke/lookScenes.mjs';
+import { LOOK3_SCENES, SCENES as PLACES, dryScene, stageScene } from '../tests/smoke/lookScenes.mjs';
 
 const port = Number(process.env.PW_PORT ?? 4492);
 const args = process.argv.slice(2);
@@ -27,6 +29,9 @@ const only = arg('only', null)?.split(',');
 const tune = arg('looktune', null);
 const dir = arg('dir', 'dist');
 const variants = JSON.parse(arg('variants', '[{}]'));
+const warm = args.includes('--warm');
+// --set=look3: the third round's fish and hunter scenes (docs/look3.md) instead of one per place.
+const SCENES = arg('set', 'places') === 'look3' ? LOOK3_SCENES : PLACES;
 
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(port), '--strictPort', '--outDir', dir], { stdio: 'pipe' });
 const base = `http://localhost:${port}/?quality=high${tune ? `&looktune=${encodeURIComponent(tune)}` : ''}`;
@@ -95,7 +100,7 @@ async function time(page, look, tuned) {
 // The fastest timing of each look: on a shared machine the slow ones are other work getting in the way.
 const median = (xs) => Math.min(...xs);
 const rows = [];
-const names = [...SCENES.map((s) => s.name), 'dry'].filter((n) => !only || only.includes(n));
+const names = [...SCENES.map((s) => s.name), ...(SCENES === PLACES ? ['dry'] : [])].filter((n) => !only || only.includes(n));
 try {
   let page = null;
   for (const name of names) {
@@ -111,6 +116,9 @@ try {
     const on = variants.map(() => []);
     for (let k = 0; k < rounds; k++) {
       off.push(await time(page, 'natural'));
+      // The first photographic frame after the natural one is slower whatever it draws (look3: about +40 ms on the
+      // grounds under SwiftShader), which favoured every variant but the first; --warm draws one untimed first.
+      if (warm) await time(page, 'photographic', variants[0]);
       for (const [i, v] of variants.entries()) on[i].push(await time(page, 'photographic', v));
     }
     for (const [i, v] of variants.entries()) {

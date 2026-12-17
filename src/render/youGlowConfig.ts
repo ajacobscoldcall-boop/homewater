@@ -11,7 +11,9 @@ export const YOU_GLOW = {
   /** The pulse at a stage's start: lasts `length` s, with a slow throb at `speed` rad/s. */
   pulse: { length: 5, speed: 4 },
   /** The steady glow among look-alikes, as a share of the peak: brood-mates (egg), the school (smolt), the crowd (spawn). */
-  steady: { egg: 0.45, smolt: 0.3, spawn: 0.3, migrants: 0.3 },
+  steady: { egg: 0.45, smolt: 0.3, spawn: 0.3, migrants: 0.3, fry: 0.4 },
+  /** In the lake, a Dolly Varden within this many units makes the glow steady (AI first-timer round 9: no ring on the fry while a char came). */
+  charNear: 14,
   /** Fellow migrants on the return within this many units make the glow steady too (AI Wild playtest 3: below the falls the player's fish could not be told from them). */
   migrantNear: 14,
   /**

@@ -199,6 +199,11 @@ export class CameraRig {
   /** Hunters at the lens: the eased press (hunterLens.ts). */
   private lens = new LensEase();
   private lensCut = 0;
+  /** Nosed into a bank (0..1, eased), and the swing round the fish (rad off its tail) chosen for the view (`CAMERA.nose`). */
+  private nose = 0;
+  private noseYaw = 0;
+  private noseScore = -1;
+  private noseAge = 0;
 
   /** Snap to the fish on the next update (a new stage, a teleport). */
   reset(): void {
@@ -233,12 +238,19 @@ export class CameraRig {
   update(f: FishPose, dt: number, probe: CameraProbe, reducedMotion: boolean, aim: CameraAim = {}): void {
     const c = CAMERA;
     const v = c.views[this.view];
-    const snap = !this.started;
     // The pitch the camera follows: the fish's, but no steeper than the way it is actually travelling, so a fish
     // still tilted down (or up) after it has reached the bed (or the surface) doesn't tip the view onto the mud
     // (AI first-timer playtest).
     const ep = travelPitch(f);
     const boomPitch = ep > 0 ? ep * c.viewPitch.riseShare : ep;
+    // A time skip (the fry's moments, a resume) moves the fish far in one frame: snap rather than sweep across.
+    if (this.started && Math.hypot(f.pos.x - this.pivot.x, f.pos.y - this.pivot.y, f.pos.z - this.pivot.z) > c.jump * Math.max(1, this.boom)) this.started = false;
+    const snap = !this.started;
+    // Nosed into a bank or rock: the boom swings round to where the view runs on past the fish into open water
+    // (round 8b, `CAMERA.nose`; chosen below).
+    const nosed = noseIn(f, probe);
+    if (snap) this.nose = nosed ? 1 : 0;
+    else this.nose += ((nosed ? 1 : 0) - this.nose) * follow(nosed ? c.nose.in : c.nose.out, dt);
     const fh = heading(f.yaw, ep, this.hf);
     // Side-on framing and the threat swing, smoothed.
     const sideWant = this.view === 'chase' ? Math.max(0, Math.min(1, aim.side ?? 0)) : 0;
@@ -318,9 +330,30 @@ export class CameraRig {
     }
     this.framing = framing;
     const lineUp = Math.max(0, Math.min(1, aim.lineUp ?? 0)) * (1 - side);
-    const baseWant = this.sideSign * (v.side * (1 - lineUp) + (c.frame.angle - v.side) * side);
+    let baseWant = this.sideSign * (v.side * (1 - lineUp) + (c.frame.angle - v.side) * side);
+    // Nosed into a bank: of a few swings round the fish (within `dodge.maxOff` of its tail), the one whose view runs
+    // furthest on past the fish before meeting the bank, with room for the boom. Chosen when it begins and looked at again
+    // every `nose.every` s, kept unless another is clearly better.
+    if (nosed) {
+      this.noseAge += dt;
+      if (this.nose < 0.05 || snap || this.noseAge >= c.nose.every) {
+        this.noseAge = 0;
+        const view = (off: number) => this.openView(o, f.pos, off, d, back, up, top, probe);
+        let best = -Infinity;
+        let bestOff = 0;
+        for (const off of c.nose.offsets) {
+          const sc = view(off);
+          if (sc > best) [best, bestOff] = [sc, off];
+        }
+        const kept = this.noseScore >= 0 ? view(this.noseYaw) : -Infinity;
+        if (best > kept * c.nose.better + c.nose.margin) [this.noseYaw, this.noseScore] = [bestOff, best];
+        else this.noseScore = kept;
+      }
+    } else if (this.nose < 0.05) this.noseScore = -1;
+    const nw = this.nose * (1 - side);
+    if (nw > 0) baseWant += (this.noseYaw - baseWant) * nw;
     if (snap) this.baseYaw = baseWant;
-    else this.baseYaw += (baseWant - this.baseYaw) * follow(reducedMotion ? c.frame.followReduced : c.frame.follow, dt);
+    else this.baseYaw += (baseWant - this.baseYaw) * follow(reducedMotion ? c.frame.followReduced : nw > 0.05 ? c.nose.follow : c.frame.follow, dt);
     let baseYaw = this.baseYaw + this.swing;
     const boomTo = (yawOffset: number, end: V3): V3 => {
       const h = heading(this.yaw + baseYaw + yawOffset, this.pitch, this.h);
@@ -449,7 +482,9 @@ export class CameraRig {
 
     // Gaze: a little ahead of the fish, along its own heading and its travel.
     const la = { ...v.look, ...c.lookLead };
-    const ahead = (la.perScale * f.scale + la.base) * (1 - 0.6 * side);
+    // The chase view looks further ahead along the heading (`aimAhead`), so the middle of the screen is ahead of the fish.
+    const aimAhead = this.view === 'chase' ? c.aimAhead * Math.max(0, this.boom) : 0;
+    const ahead = (la.perScale * f.scale + la.base + aimAhead * (1 - this.nose)) * (1 - 0.6 * side);
     let lx = f.vel.x * la.velLead;
     let ly = f.vel.y * la.velLead;
     let lz = f.vel.z * la.velLead;
@@ -463,7 +498,7 @@ export class CameraRig {
     const lw = this.lookWant;
     const vp = c.viewPitch;
     lw.x = f.pos.x + fh.x * ahead + lx;
-    lw.y = f.pos.y + (fh.y * ahead + ly) * vp.lookPitchShare - la.down * ahead;
+    lw.y = f.pos.y + (fh.y * ahead + ly) * vp.lookPitchShare - la.down * (la.perScale * f.scale + la.base) * (1 - 0.6 * side);
     lw.z = f.pos.z + fh.z * ahead + lz;
     // Side-on framing: centre on what is framed (the fish and a rival, say).
     const cen = aim.centre;
@@ -507,7 +542,47 @@ export class CameraRig {
       this.look.y += (lw.y - this.look.y) * k;
       this.look.z += (lw.z - this.look.z) * k;
     }
+    // Whatever else moved the gaze (its lag on a quick climb, the pitch limits, a threat), the fish stays in the picture.
+    keepInFrame(this.pos, this.look, f.pos, c.keep);
     this.started = true;
+  }
+
+  /**
+   * How good a view a swing of the boom `off` rad off the fish's tail gives of where the fish can go: how far the line
+   * from that camera through the fish runs on past the fish before it meets the ground, a wall or rock (to
+   * `nose.reach`), plus `nose.room` × the share of the boom that is clear. Round 8b.
+   */
+  private openView(o: V3, fish: V3, off: number, d: number, back: number, up: number, top: number, probe: CameraProbe): number {
+    const n = CAMERA.nose;
+    const h = heading(this.yaw + off, this.pitch, this.h);
+    const e = { x: o.x - h.x * d * back, y: 0, z: o.z - h.z * d * back };
+    e.y = Math.min(top, Math.max(probe.ground(e.x, e.z) + CAMERA.margin, o.y - h.y * d * back + up * d));
+    const b = this.march(o, e, probe);
+    const cl = Math.max(0.3, b.clear - CAMERA.margin);
+    const cx = o.x + b.dir.x * cl;
+    const cz = o.z + b.dir.z * cl;
+    // Level, at the fish's depth: how far the water runs on beyond the fish as seen from this side (a view looking down
+    // at the bed, as the high one does, would otherwise count the bed under the fish as a bank).
+    const dx = fish.x - cx;
+    const dz = fish.z - cz;
+    const fd = Math.max(1e-3, Math.hypot(dx, dz));
+    const u = { x: dx / fd, y: 0, z: dz / fd };
+    let open = 0;
+    const p = { x: 0, y: fish.y, z: 0 };
+    const steps = Math.ceil(n.reach / 0.5);
+    for (let i = 1; i <= steps; i++) {
+      const t = (n.reach * i) / steps;
+      p.x = fish.x + u.x * t;
+      p.z = fish.z + u.z * t;
+      if (blockedAt(p, probe, 0.05)) break;
+      open = t;
+    }
+    const hit = probe.rayHitHard ?? probe.rayHit;
+    if (hit) {
+      const r = hit(fish, u, n.reach);
+      if (Number.isFinite(r)) open = Math.min(open, r);
+    }
+    return open + n.room * Math.min(1, b.clear / b.len);
   }
 
   private march(o: V3, end: V3, probe: CameraProbe, hard = false): { clear: number; len: number; dir: V3 } {
@@ -578,4 +653,63 @@ export function travelPitch(f: { pitch: number; vel: V3 }): number {
   const tp = speed < CAMERA.viewPitch.travelSpeed ? 0 : Math.atan2(f.vel.y, h);
   if (Math.sign(tp) !== Math.sign(f.pitch)) return 0;
   return Math.abs(tp) < Math.abs(f.pitch) ? tp : f.pitch;
+}
+
+/**
+ * True when the fish is pushing into a bank, a wall or rock: ground, a wall or solid scenery lies within
+ * `CAMERA.nose.base + perScale × scale` straight ahead at its own depth, and it makes little headway (round 8b).
+ */
+export function noseIn(f: FishPose, probe: CameraProbe): boolean {
+  const n = CAMERA.nose;
+  const hx = Math.cos(f.yaw);
+  const hz = Math.sin(f.yaw);
+  if (f.vel.x * hx + f.vel.z * hz > n.slow * Math.max(0.4, f.scale)) return false;
+  const reach = n.base + n.perScale * f.scale;
+  const p = { x: 0, y: f.pos.y, z: 0 };
+  for (let i = 1; i <= n.samples; i++) {
+    const t = (reach * i) / n.samples;
+    p.x = f.pos.x + hx * t;
+    p.z = f.pos.z + hz * t;
+    if (blockedAt(p, probe, 0.05)) return true;
+  }
+  const hit = probe.rayHitHard ?? probe.rayHit;
+  return !!hit && Number.isFinite(hit(f.pos, { x: hx, y: 0, z: hz }, reach));
+}
+
+/**
+ * Turn the gaze (about the camera, keeping its distance) just far enough that the fish lies within `keep.yaw` rad across
+ * and `keep.pitch` rad up or down of it. Changes `look` only. Pure.
+ */
+export function keepInFrame(cam: V3, look: V3, fish: V3, keep: { yaw: number; pitch: number }): void {
+  const lx = look.x - cam.x;
+  const ly = look.y - cam.y;
+  const lz = look.z - cam.z;
+  const ld = Math.hypot(lx, ly, lz);
+  const fx = fish.x - cam.x;
+  const fy = fish.y - cam.y;
+  const fz = fish.z - cam.z;
+  if (ld < 1e-3 || Math.hypot(fx, fy, fz) < 0.3) return;
+  let yaw = Math.atan2(lz, lx);
+  let pitch = Math.atan2(ly, Math.hypot(lx, lz));
+  const fyaw = Math.atan2(fz, fx);
+  const fpitch = Math.atan2(fy, Math.hypot(fx, fz));
+  const dy = Math.atan2(Math.sin(fyaw - yaw), Math.cos(fyaw - yaw));
+  // Across: the angle seen on screen shrinks with the cosine of the pitch, so a steep look needs a wider yaw.
+  const yawLim = keep.yaw / Math.max(0.35, Math.cos(pitch));
+  let moved = false;
+  if (Math.abs(dy) > yawLim) {
+    yaw = fyaw - Math.sign(dy) * yawLim;
+    moved = true;
+  }
+  if (fpitch - pitch > keep.pitch) {
+    pitch = fpitch - keep.pitch;
+    moved = true;
+  } else if (pitch - fpitch > keep.pitch) {
+    pitch = fpitch + keep.pitch;
+    moved = true;
+  }
+  if (!moved) return;
+  look.x = cam.x + Math.cos(yaw) * Math.cos(pitch) * ld;
+  look.y = cam.y + Math.sin(pitch) * ld;
+  look.z = cam.z + Math.sin(yaw) * Math.cos(pitch) * ld;
 }

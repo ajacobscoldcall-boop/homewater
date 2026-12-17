@@ -248,7 +248,40 @@ export const LAKE_BIRD_HUNTS: ReadonlySet<string> = new Set(['warn', 'dive', 'ch
  * the bird's mark said "dive deep"). Over the shelf "deep" needs `FRY_ESCAPE.shelfClear` below the reach: a fry
  * pressed on a bed at the reach rocks across it (the playtest's flicker), and swimming out is the sure way there. Pure.
  */
-export function fryBirdRead(w: World, fish: { x: number; y: number; z: number } = w.body.pos): 'deep' | 'dive' | 'shallow' {
+export function fryBirdRead(w: World, fish?: { x: number; y: number; z: number }): 'deep' | 'dive' | 'shallow' {
+  const now = rawBirdRead(w, fish ?? w.body.pos);
+  if (fish || FRY_ESCAPE.readHold <= 0) return now;
+  // The fry's own reading is held for every reader alike (AI first-timer round 9, T136: the chip, which held its words
+  // half a second against flicker, still said "the bird can reach you: dive" while the bird's mark, read afresh,
+  // already said "stay deep"): "deep enough" must hold `readHold` s of sim time before it replaces a danger reading.
+  // Only along the fry's own way through the water: a jump in place or time (a resume, a tool or test placing the fish)
+  // reads afresh.
+  const b = w.body.pos;
+  const h = birdHolds.get(w);
+  const dt = h ? w.time - h.last : 0;
+  const moved = h ? Math.hypot(b.x - h.x, b.y - h.y, b.z - h.z) : 0;
+  if (h && dt === 0 && moved === 0) return h.read;
+  // A reading of danger (dive, too shallow) shows at once, so no way out is ever late; only "deep enough" waits.
+  if (!h || dt <= 0 || dt > FRY_ESCAPE.readJump || moved > FRY_ESCAPE.readJumpU || h.read === now || now !== 'deep') {
+    birdHolds.set(w, { read: now, cand: now, at: w.time, last: w.time, x: b.x, y: b.y, z: b.z });
+    return now;
+  }
+  h.last = w.time;
+  h.x = b.x;
+  h.y = b.y;
+  h.z = b.z;
+  if (h.cand !== now) {
+    h.cand = now;
+    h.at = w.time;
+  }
+  if (w.time - h.at >= FRY_ESCAPE.readHold) h.read = now;
+  return h.read;
+}
+
+/** The fry's held bird reading, per world (fryBirdRead): what it reads, the new reading waiting, since when, and where and when it was last read. */
+const birdHolds = new WeakMap<World, { read: 'deep' | 'dive' | 'shallow'; cand: 'deep' | 'dive' | 'shallow'; at: number; last: number; x: number; y: number; z: number }>();
+
+function rawBirdRead(w: World, fish: { x: number; y: number; z: number }): 'deep' | 'dive' | 'shallow' {
   const surf = w.arena.surfaceY;
   const reach = w.p.get('fry.mergReach');
   const depth = surf - fish.y;
@@ -378,6 +411,11 @@ export type { Entity };
 export const FRY_ESCAPE = {
   /** Look this far (u) for water deeper than the merganser's reach. */
   searchRadius: 16,
+  /** The fry's reading against the bird turns to "deep enough" only once that has held this long (s of sim time; 0: read afresh each time). */
+  readHold: 0.5,
+  /** More than this much sim time (s) or this far (u) since the last reading is a jump, not the fry swimming: read afresh. */
+  readJump: 0.25,
+  readJumpU: 0.6,
   /** Bed this much deeper than the reach counts as deep water (u). */
   deepMargin: 1.5,
   /** Over shallower water (the weed shelf), the fry counts as below the bird's reach only this far below it (u). */
@@ -506,7 +544,10 @@ export function fryCharWay(w: World): 'weeds' | 'away' | null {
  * next move, which the chip then says).
  */
 export function smoltEscapes(w: World): ActiveThreat[] {
-  if (w.stageId !== 'smolt' || !w.live('birdShadow').some((b) => b.state === 'warn') || !tooShallowToDive(w)) return [];
+  if (w.stageId !== 'smolt') return [];
+  const pass = mergPass(w);
+  const out: ActiveThreat[] = pass ? [pass] : [];
+  if (!w.live('birdShadow').some((b) => b.state === 'warn') || !tooShallowToDive(w)) return out;
   const fish = w.body.pos;
   // Straight across to the river's deep middle: turning across the current also takes the fish off the line the bird
   // aimed along (it leads its target), and in mid-river a dive gets below its reach. With the probe's player (round
@@ -514,8 +555,87 @@ export function smoltEscapes(w: World): ActiveThreat[] {
   const x = fish.x + SMOLT_ESCAPE.ahead;
   const at = { x, y: Math.min(w.arena.surfaceY - 0.4, fish.y), z: 0 };
   // A burst across (the probe's literal player on Wild: 48 of 72 at the edge lived swimming there, 72 of 72 bursting).
-  return [{ id: -11, kind: 'deep', marker: at, at, label: 'deep water · burst across', hot: false, opening: true }];
+  out.push({ id: -11, kind: 'deep', marker: at, at, label: 'deep water · burst across', hot: false, opening: true });
+  return out;
 }
+
+/** The merganser's way past (mergPass): its words. */
+export const MERG_PASS_LABEL = 'past it · burst';
+
+/**
+ * Where to burst past a merganser on the smolt run (AI Wild playtest 8, T270-272: told to "burst past it downstream",
+ * the player turned toward "downstream · to the sea" and burst, the bird right in its way, and was taken 1.5 s after
+ * the warning). While a merganser warns, dives or chases this fish, a green mark down the river and off to the side
+ * away from the bird's line (MERG_PASS; the other side if that is bank), moving on with the fish, so a player bursting
+ * at it swims past the bird to one side instead of into it. Pure.
+ */
+export function mergPass(w: World): ActiveThreat | null {
+  if (w.stageId !== 'smolt' || smoltView(w)?.section === 'estuary') {
+    passLatch.delete(w);
+    return null;
+  }
+  const fish = w.body.pos;
+  const m = w.live('merganser').find((e) => e.state === 'warn' || e.state === 'dive' || (e.state === 'chase' && !e.value));
+  if (!m) {
+    passLatch.delete(w);
+    return null;
+  }
+  // Once shown, the spot stays put for this bird's hunt (AI Wild playtest 9, death 1: worked out afresh each frame from
+  // the bird and the fish, the mark moved three times while the player burst at it, right and up, then left, then
+  // ahead and down). It goes once the fish has reached it or gone past it.
+  const held = MERG_PASS.hold ? passLatch.get(w) : undefined;
+  if (held && held.bird === m.id) {
+    if (held.done) return null;
+    if (Math.hypot(held.at.x - fish.x, held.at.z - fish.z) < MERG_PASS.reached || fish.x > held.at.x + MERG_PASS.past) {
+      held.done = true;
+      return null;
+    }
+    return { id: -13, kind: 'pass', marker: held.at, at: held.at, label: MERG_PASS_LABEL, hot: false, opening: true };
+  }
+  // Level with the bird, or a little down the river if the fish is already past it.
+  const x = Math.max(m.pos.x, fish.x + MERG_PASS.ahead);
+  // Open water all the way there (not the island, the side channel's roots or a bank).
+  const open = (z: number) => {
+    for (let i = 1; i <= 4; i++) {
+      const px = fish.x + ((x - fish.x) * i) / 4;
+      const pz = fish.z + ((z - fish.z) * i) / 4;
+      if (w.arena.surfaceY - w.arena.floor(px, pz) < MERG_PASS.water) return false;
+    }
+    return true;
+  };
+  const off = fish.z - m.pos.z;
+  let z = fish.z;
+  if (Math.abs(off) < MERG_PASS.clear) {
+    // Away from its line (toward the river's middle when right on it); the other way if that side is bank.
+    const side = Math.abs(off) > 0.2 ? Math.sign(off) : fish.z > 0 ? -1 : 1;
+    const a = m.pos.z + side * MERG_PASS.gap;
+    const b = m.pos.z - side * MERG_PASS.gap;
+    z = open(a) ? a : open(b) ? b : a;
+  }
+  const at = { x, y: Math.max(w.arena.floor(x, z) + 0.6, Math.min(w.arena.surfaceY - 0.6, fish.y)), z };
+  if (MERG_PASS.hold) passLatch.set(w, { bird: m.id, at, done: false });
+  return { id: -13, kind: 'pass', marker: at, at, label: MERG_PASS_LABEL, hot: false, opening: true };
+}
+
+/** The way-past spot as first shown, per world, for the merganser hunting now (mergPass). */
+const passLatch = new WeakMap<World, { bird: number; at: { x: number; y: number; z: number }; done: boolean }>();
+
+/** Forget the held way-past spot (tests that move the fish to see where a fresh one would go). */
+export function forgetMergPass(w: World): void {
+  passLatch.delete(w);
+}
+
+/**
+ * mergPass: while the fish is within `clear` u of the merganser's line, the mark lies `gap` u to one side of the bird,
+ * level with it (or `ahead` u down the river from a fish already past it); past that, straight on. `water`: open water
+ * at least this deep (u) all the way there. The literal screen player (a lone fish on Wild, every other hunter gone,
+ * reading 0.8 s late): following "downstream · to the sea" as before, taken 6 times in 24; following this mark, once
+ * (tests/unit/aifixMarks8.test.ts). A mark that moved on with the fish, 34 degrees off straight down, did worse (4 in 24):
+ * the turn took the fish off its run. `hold` (AI Wild playtest 9): the spot is kept from its first showing for that
+ * bird's hunt, until the fish is within `reached` u of it or `past` u beyond it, then the mark goes (false: worked out
+ * afresh every frame, as before).
+ */
+export const MERG_PASS = { gap: 4, ahead: 4, clear: 4, water: 1.2, hold: true, reached: 1.5, past: 0.5 };
 
 /**
  * The smolt run's split (AI Wild playtest 2b: at night the island, the roots and the second channel could not be seen,

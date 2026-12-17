@@ -536,9 +536,20 @@ function stepLakeBear(w: World, s: LakeState, bear: Entity, dt: number): boolean
       const span = q ? q.half : 8;
       bear.pos.x = (bear.value ?? bear.pos.x) + span * 0.8 * Math.sin(w.stageTime * 0.08 + bear.id);
     }
-    const near = Math.hypot(fish.x - bear.pos.x, fish.z - bear.pos.z) < p.get('return.lake.bearNotice');
+    // A fish swimming at it is noticed further out, by the way it covers in a reaction and its way running off once let
+    // go (AI Wild playtest 9: at 11 u a fish arriving at full swim was already in the swipe before it could stop).
+    const dist = Math.hypot(fish.x - bear.pos.x, fish.z - bear.pos.z);
+    const toward = dist > 1e-6 ? Math.max(0, (w.body.vel.x * (bear.pos.x - fish.x) + w.body.vel.z * (bear.pos.z - fish.z)) / dist) : 0;
+    // (The home site's bear, at a fish ready to go home and swimming in: the one that must pass it. A wrong site's
+    // bear, and fish milling about while their colours come on, are noticed as before.)
+    const lead = s.ripe >= 1 && toward >= LEAD_SWIMMING && lakeBearSite(s.layout, bear)?.home ? p.get('return.lake.bearNoticeLead') : 0;
+    const near = dist < p.get('return.lake.bearNotice') + toward * lead;
     if (near && depthOf(w) < reachDepth + 1) {
-      const warn = p.get('return.bearWarning');
+      // Noticed early, it swipes when it would have, had it noticed the fish at return.lake.bearNotice: the warning is
+      // longer by the time the fish takes to come that far, and the swipe lands where it would have. A fish that keeps
+      // on swims past as before; one that stops when warned, as the line says, stops well short of it.
+      const early = toward > 1e-6 ? Math.max(0, dist - p.get('return.lake.bearNotice')) / toward : 0;
+      const warn = p.get('return.bearWarning') + early;
       bear.state = 'warn';
       bear.timer = warn;
       const tx = fish.x + w.body.vel.x * warn;
@@ -582,6 +593,18 @@ function stepLakeBear(w: World, s: LakeState, bear: Entity, dt: number): boolean
   return false;
 }
 
+/**
+ * Whether a lake bear's swipe would reach the fish now or a second on along its way, as lakeEscapeView reckons it
+ * (review 20: "out of its reach here" must never be said of a fish the swipe can reach). Pure.
+ */
+export function lakeSwipeReaches(w: World, bear: Entity): boolean {
+  if (!bear.home) return false;
+  const fish = w.body.pos;
+  const margin = w.p.get('return.escapeMargin');
+  const soon = v3(fish.x + w.body.vel.x, 0, fish.z + w.body.vel.z);
+  return Math.min(distXZ(bear.home, fish), distXZ(bear.home, soon)) < bearRadius(w) + margin && depthOf(w) < bearReachDepth(w) + margin;
+}
+
 /** A bear's swipe radius for this fish (as the river's: return.ts bearReachOf). */
 function bearRadius(w: World): number {
   return w.p.get('return.bearStrikeRadius') * (0.75 + 0.35 * (w.progress.adultSize ?? 1));
@@ -611,11 +634,33 @@ export function lakeBearSite(lay: LakeLayout, bear: Entity): LakeSite | null {
 function lakeGoPoint(w: World, lay: LakeLayout, q: LakeSite, bear: Entity): Vec3 {
   const fish = w.body.pos;
   if (q.kind === 'inflow') {
-    const x = lay.end + 4;
+    // From a fish waiting off to one side (it is warned further out now: return.lake.bearNoticeLead), the straight way
+    // up the stream can cross the shallows by its mouth, where the fish runs aground: first out in front of the mouth.
+    const front = lay.end - LAKE_MOUTH_FRONT;
+    const aside = Math.abs(fish.z - q.z) > LAKE_MOUTH_LANE;
+    const x = w.p.get('return.lake.bearNoticeLead') > 0 && fish.x < front + 1 && (aside || !lakeOpen(w, fish, lay.end + 4, q.z)) ? front : lay.end + 4;
     return v3(x, clamp(fish.y, w.arena.floor(x, q.z) + 0.6, w.arena.surfaceY - 0.6), q.z);
   }
   const x = q.x + (bear.pos.x > q.x ? -1 : 1) * q.half * 0.6;
   return v3(x, clamp(fish.y, w.arena.floor(x, q.z) + 0.6, w.arena.surfaceY - 0.6), q.z);
+}
+
+/** A fish coming toward the home site's bear at least this fast (u/s) counts as swimming in (return.lake.bearNoticeLead). */
+const LEAD_SWIMMING = 1.5;
+
+/** The go mark's first point lies this far (u) out in front of an inflow's mouth when the straight way in is not open. */
+const LAKE_MOUTH_FRONT = 4;
+/** A fish further than this (u) to one side of an inflow's middle is not lined up with its mouth. */
+const LAKE_MOUTH_LANE = 1.5;
+
+/** Whether the straight way from `from` to (x, z) keeps to water deep enough to swim (as return.ts openWay samples it). */
+function lakeOpen(w: World, from: Vec3, x: number, z: number): boolean {
+  const need = w.p.get('return.escapeWater') * 0.6;
+  for (let i = 1; i <= 6; i++) {
+    const t = i / 7;
+    if (w.arena.surfaceY - w.arena.floor(from.x + (x - from.x) * t, from.z + (z - from.z) * t) < need) return false;
+  }
+  return true;
 }
 
 /** A fish waiting this far (u) from the home site's bear still gets the go time once it has swiped. */
@@ -638,7 +683,10 @@ function lakeGoWindow(w: World, s: LakeState, bear: Entity): void {
   const fish = w.body.pos;
   if (distXZ(fish, bear.pos) > LAKE_GO_NEAR || atSite(w, s.layout, q, fish)) return;
   const go = lakeGoPoint(w, s.layout, q, bear);
-  const rest = Math.min(max, Math.max(p.get('return.bearRest'), p.get('return.bearReact') + distXZ(fish, go) / p.get('return.bearGoSpeed')));
+  // The turn to face the way past it counts too (AI Wild playtest 9; return.bearGoTurn, as in the river).
+  const want = Math.atan2(go.z - fish.z, go.x - fish.x);
+  const turn = p.get('return.bearGoTurn') > 0 ? Math.abs(Math.atan2(Math.sin(want - w.body.yaw), Math.cos(want - w.body.yaw))) / p.get('swim.turnRate') : 0;
+  const rest = Math.min(max, Math.max(p.get('return.bearRest'), p.get('return.bearReact') + turn + distXZ(fish, go) / p.get('return.bearGoSpeed')));
   bear.timer = rest;
   s.bearGo = { id: bear.id, until: w.stageTime + rest, total: rest };
   w.emit('caption', 'return.bearGo');

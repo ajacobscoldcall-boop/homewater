@@ -54,7 +54,11 @@ export function pocketWayOut(w: World): { x: number; y: number; z: number } | nu
 export function eggWayChipId(w: World): string {
   if (inPocket(w)) {
     const a = alevinView(w)!;
-    return a.flowHere >= EGG_WAY.stillBelow ? 'egg.cue.stream' : 'egg.cue.pocketOut';
+    // By where the alevin lies, not by how still the water is yet (AI first-timer round 9, T799: "The water here has
+    // stopped" beside "in moving water" while the pocket was still forming round it): inside the pocket's edge it is
+    // still water from the moment the caption says so; past its edge, moving water.
+    const inside = Math.hypot(w.body.pos.x - a.pocket.x, w.body.pos.z - a.pocket.z) < a.pocket.radius * EGG_WAY.pocketEdge;
+    return EGG_WAY.byPlace ? (inside ? 'egg.cue.pocketOut' : 'egg.cue.stream') : a.flowHere >= EGG_WAY.stillBelow ? 'egg.cue.stream' : 'egg.cue.pocketOut';
   }
   return '';
 }

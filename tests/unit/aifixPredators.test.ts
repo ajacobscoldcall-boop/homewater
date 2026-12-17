@@ -136,7 +136,8 @@ describe('the smolt run: one warning at a time', () => {
     };
     const now = tally({});
     await breathe();
-    const before = tally({ 'smolt.warnGap': 0, 'smolt.sayAgainGap': 0 });
+    // (Round 9's school keeping up with the fish, off here too: it shields a lone reader 0.8 s late from mergansers as well.)
+    const before = tally({ 'smolt.warnGap': 0, 'smolt.sayAgainGap': 0, 'smolt.schoolKeepUp': 0, 'smolt.schoolLead': 0 });
     expect(now.merganser ?? 0).toBeLessThanOrEqual(1);
     expect(before.merganser ?? 0).toBeGreaterThanOrEqual(4);
   });

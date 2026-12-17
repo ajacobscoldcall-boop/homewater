@@ -20,7 +20,7 @@ import { buildEnvironment, buildGravelPatch, type Detail, type EnvScene } from '
 import { bodyLook } from './bodyChange';
 import { SCENT_FLOOR, SCENT_LAKE_SCALE, SCENT_LOOK, SCENT_SCALE, scentNearFade } from './bodyConfig';
 import { DRIFT_LOOK } from './foodLookConfig';
-import { buildFishGeometry, createFish, setSwim, shapeKey, type FishLook, type FishShape, type FishUniforms } from './fishMesh';
+import { buildFishGeometry, createFish, schoolSkin, setSwim, shapeKey, type FishLook, type FishShape, type FishUniforms } from './fishMesh';
 import { FoodSwarm } from './krill';
 import { LightShafts, MarineSnow, sharedWater, surfaceMaterial } from './water';
 // The world above the water (sky, shore, the bear's bulk) and splashes: see above.ts, splash.ts.
@@ -34,9 +34,8 @@ import { BoatLayer } from './boats';
 import { softDisc, Splashes } from './splash';
 // Gore: wounds, senescence, death beats and the carcass (render only).
 import { GoreLayer } from './gore';
-import { ScavengerLayer } from './scavengers';
 import { OceanLife } from './oceanLife';
-import { fryNightPlayer, NightPlankton } from './fryNight';
+import { fryNightPlayer, lakeNightLift, NightPlankton } from './fryNight';
 import { lakeWaitLook } from './lakeWait';
 import { PACING } from './pacingConfig';
 // Cinematic camera moments (render only): see cinematics.ts. Hook is in updateCamera.
@@ -48,6 +47,7 @@ import { quality, type Quality } from './quality';
 import { adaptDetail, frameQuality, pixelRatioFor, skipInstance } from './qualityRender';
 // Fellow migrants on the return and their splashes at the falls (migrants.ts).
 import { MIGRANT_FX, MIGRANT_LENS, MigrantLayer } from './migrants';
+import { migrantVeil, migrantVeilOn } from './lensVeil';
 // The crowd on the spawning grounds: other spawners, their redds and the dead (crowd.ts).
 import { CROWD_KINDS, CrowdLayer } from './crowd';
 import { Finish } from './look/finish';
@@ -86,6 +86,7 @@ import { smoltView } from '../sim/stages/smolt';
 import { drawnBedTop, easeLift, restLift, type DrawnPatch } from './bedRest';
 // Fish shadows on the bed load with the first stage, not with the title (the title's download budget, tests/smoke/load.spec.ts).
 type ShadowModule = typeof import('./fishShadows');
+type ScavengerModule = typeof import('./scavengers');
 import { BED } from './bedConfig';
 import { ReddThreats } from './reddThreats';
 import { fleckNearFade, REDD_FX } from './reddThreatsConfig';
@@ -128,6 +129,8 @@ const wxGrey = new THREE.Color();
 const SILT = new THREE.Color(0x6e5c3c);
 const UP = new THREE.Vector3(0, 1, 0);
 const migRipe = new THREE.Color(PACING.lakeWait.migrantRipe);
+const veilA = { x: 0, y: 0, z: 0 };
+const veilB = { x: 0, y: 0, z: 0 };
 /** Ring and circle geometry faces +z. */
 const FACING = new THREE.Vector3(0, 0, 1);
 const tmpTarget = new THREE.Vector3();
@@ -169,8 +172,24 @@ export class Renderer {
   private readonly trackGlow = new TrackGlow();
   /** "This is you": a soft glow round the player's fish at each stage's start and among the brood (fresh look). */
   private readonly youGlow = new YouGlow(this.scene);
+  /** The lake night's moonlit water colour (fryNight.ts lakeNightLift). */
+  private readonly moonFog = new THREE.Color();
 
-  /** The view key: low chase, high, then through the fish's eyes. The third-person view is kept in access().cameraView. */
+  /**
+   * The view key's tap (src/input/viewKey.ts; camera round 8b): chase and high, the two views that show the fish; from
+   * first person, back to the third-person view it came from (kept in access().cameraView).
+   */
+  toggleView(): void {
+    if (this.cameraMode === 'first') this.cameraMode = 'third';
+    else setAccess({ cameraView: access().cameraView === 'chase' ? 'high' : 'chase' });
+  }
+
+  /** The view key held: through the fish's eyes. */
+  firstPerson(): void {
+    this.cameraMode = 'first';
+  }
+
+  /** For review scripts: low chase, high, then through the fish's eyes, then chase. */
   cycleView(): void {
     if (this.cameraMode === 'first') {
       this.cameraMode = 'third';
@@ -233,7 +252,7 @@ export class Renderer {
     this.sun.position.set(20, 60, 10);
     this.scene.add(this.hemi, this.sun);
     this.scene.add(this.stageGroup, this.entityGroup, this.shafts.group, this.snow.points, this.food.group, this.splash.group);
-    this.scene.add(this.scavengers.group, this.plankton.points, this.plankton.glow, this.boats.group, this.oceanLife.group, this.nightPlankton.points);
+    this.scene.add(this.plankton.points, this.plankton.glow, this.boats.group, this.oceanLife.group, this.nightPlankton.points);
     // The photographic look (look/look.ts): drawn only on High; the shadow map is switched on the first time it draws.
     setSurfaceAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
     // The game's aids move to a layer of their own while the photographic look draws (look.ts); the camera sees it.
@@ -384,8 +403,23 @@ export class Renderer {
   private surfaceMat: THREE.ShaderMaterial | null = null;
   private above = new AboveWater();
   private splash = new Splashes();
-  /** Gulls, the eagle and carcasses on the spawning grounds (src/render/scavengers.ts). */
-  private scavengers = new ScavengerLayer();
+  /**
+   * Gulls, the eagle and carcasses on the spawning grounds (src/render/scavengers.ts): a file of its own, loaded with the
+   * first stage built (as the fish shadows), so the title's download stays in its budget (review 20). Until it arrives,
+   * or if it can't be fetched, the grounds have no scavengers.
+   */
+  private scavengers: InstanceType<ScavengerModule['ScavengerLayer']> | null = null;
+  private scavengerLoad: Promise<void> | null = null;
+  private loadScavengers(): void {
+    this.scavengerLoad ??= import('./scavengers')
+      .then((m) => {
+        this.scavengers = new m.ScavengerLayer();
+        this.scene.add(this.scavengers.group);
+      })
+      .catch(() => {
+        // Offline or the file missing: the grounds play on without scavengers.
+      });
+  }
   /** Pacing stream: seabirds on the sea overhead (oceanLife.ts), the fry's moonlit plankton (fryNight.ts), the lake wait's days (lakeWait.ts). */
   private oceanLife = new OceanLife();
   private nightPlankton = new NightPlankton();
@@ -513,7 +547,7 @@ export class Renderer {
     this.gore.update(w, frameDt, this.player, this.objects, this.camera, { wide: this.lensCare && this.cameraMode !== 'first' && !photo, reducedMotion: access().reducedMotion, probe: this.cameraProbe(w) });
     // Scavengers: after the gore layer has laid the carcass down at the end of a life.
     const end = this.gore.endScene;
-    this.scavengers.update(w, frameDt, { bears: this.bearsSeen, objects: this.objects, ending: end && end !== 'spent' && this.player ? this.player.position : null, ground: (x, z) => this.groundAt(w, x, z), gore: this.gore.mode === 'unflinching' ? 1 : 0 });
+    this.scavengers?.update(w, frameDt, { bears: this.bearsSeen, objects: this.objects, ending: end && end !== 'spent' && this.player ? this.player.position : null, ground: (x, z) => this.groundAt(w, x, z), gore: this.gore.mode === 'unflinching' ? 1 : 0 });
     this.above.beginBears();
     for (const obj of this.bearsSeen) {
       obj.updateMatrixWorld(true);
@@ -693,7 +727,12 @@ export class Renderer {
         if (L.sky === 'winter') this.above.setSky('winter', 'winter', 0, skyLight);
         else this.above.setSky('day', L.sky === 'autumn' ? 'dusk' : 'day', L.sky === 'autumn' ? 0.4 : 0, skyLight);
       } else this.above.setSky('day', 'dusk', this.lakeLook.dusk, skyLight);
-      this.hemi.intensity = (night ? 0.55 : 1.1) * dim;
+      // The lake's nights (AI first-timer round 8: near black, with nothing to see): a moonlit floor under the light the
+      // scene is drawn with, and the water's colour drawn toward moonlit blue (fryNight.ts `lakeNightLift`; render only,
+      // the sim's light and every hunter's sight are unchanged).
+      const lift = fry && (fry.phase === 'summer' || fry.phase === 'second') ? lakeNightLift(fry.light, w.p.get('fry.duskLight'), w.p.get('fry.nightLight')) : null;
+      const seen = dim + (lift?.light ?? 0) * (1 - (moment?.fade ?? 0));
+      this.hemi.intensity = (night ? 0.55 : 1.1) * seen;
       this.sun.intensity = (night ? 0.45 : 1.3) * dim;
       // Time skips close in with dark water, then open on the next moment.
       this.fog.density = this.baseDensity * (sea ? this.seaLook.density : 1) * (1 + 30 * (moment?.fade ?? 0));
@@ -701,6 +740,7 @@ export class Renderer {
       // Deeper water is darker.
       const depth = Math.max(0, w.arena.surfaceY - this.camera.position.y);
       this.fog.color.copy(this.baseFog).multiplyScalar((1 - Math.min(0.55, depth / 45)) * (night ? 0.55 : 1) * dim);
+      if (lift && lift.tint > 0) this.fog.color.lerp(this.moonFog.setHex(PACING.fryNight.moonFog).multiplyScalar(1 - (moment?.fade ?? 0)), lift.tint);
       // The return in a warm year: cool refuges clearer and bluer, hot shallows hazier; seeps shimmer.
       this.waterFeel.tint(this.fog, w, frameDt);
       this.waterFeel.update(w, frameDt);
@@ -777,6 +817,7 @@ export class Renderer {
 
   private buildStage(w: World): void {
     this.loadShadows();
+    this.loadScavengers();
     this.seaSnap = true;
     this.builtFor = w;
     this.builtStage = w.stageIndex;
@@ -875,7 +916,8 @@ export class Renderer {
     // The glow's geometry, material and texture live as long as the Renderer: freeing them each stage deleted its shader.
     const trackKind: EntityKind = 'track';
     this.instanced.get(trackKind)!.mesh.userData.shared = true;
-    this.makeInstanced('smolt', buildFishGeometry({ depth: 0.95, hump: 0, kype: 0, yolk: 0 }, 'smolt', { lod: 'low' }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.3, emissive: new THREE.Color(NIGHT.schoolGlow) }), 80);
+    // The schools take the photographic look's skin as the player's own fish do (docs/look3.md; nothing without it).
+    this.makeInstanced('smolt', buildFishGeometry({ depth: 0.95, hump: 0, kype: 0, yolk: 0 }, 'smolt', { lod: 'low' }), schoolSkin(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.3, emissive: new THREE.Color(NIGHT.schoolGlow) }), 'smolt'), 80);
     // Pink salmon in a crowded ocean year: silver at sea, a little smaller than the player.
     // Other returning sockeye travelling the home river with the player (migrants.ts).
     const mig = this.migrants.make();
@@ -884,11 +926,11 @@ export class Renderer {
     const migMesh = this.instanced.get('migrant' as EntityKind)!.mesh;
     for (let i = 0; i < 40; i++) migMesh.setColorAt(i, tmpC.setRGB(1, 1, 1));
     // Other sockeye at sea, passing in loose schools between encounters (sim: oceanLife.ts).
-    if (w.stageId === 'ocean') this.makeInstanced('sockeye', buildFishGeometry({ depth: 0.95, hump: 0, kype: 0, yolk: 0 }, 'ocean', { lod: 'low' }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 }), 40);
+    if (w.stageId === 'ocean') this.makeInstanced('sockeye', buildFishGeometry({ depth: 0.95, hump: 0, kype: 0, yolk: 0 }, 'ocean', { lod: 'low' }), schoolSkin(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 }), 'ocean'), 40);
     // After the surface: the surface (renderOrder 1, no depth write) paints over anything drawn before it whose view ray
     // goes on to meet it, which hid the track's glows and the scent specks whenever they were above the fish (instruction audit).
     for (const [kind, inst] of this.instanced) if (kind === 'migrant' || kind === 'track' || kind === 'scent') inst.mesh.renderOrder = 2; // migrants: see migrants.ts
-    this.makeInstanced('pink', buildFishGeometry({ depth: 0.95, hump: 0, kype: 0, yolk: 0 }, 'pink', { lod: quality.fishDetail }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 }), 60);
+    this.makeInstanced('pink', buildFishGeometry({ depth: 0.95, hump: 0, kype: 0, yolk: 0 }, 'pink', { lod: quality.fishDetail }), schoolSkin(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 }), 'pink'), 60);
     if (w.stageId === 'spawn') {
       // The crowd: one instanced draw per kind (crowd.ts).
       for (const kind of CROWD_KINDS) {
@@ -985,6 +1027,21 @@ export class Renderer {
     }
   }
 
+  /** How much of a fellow migrant to draw (lensVeil.ts): 0 at the lens or across the line of sight to the player. */
+  private migrantVeil(w: World, e: Entity, size: number): number {
+    if (!this.lensCare) return 1;
+    const half = MIGRANT_LENS.half * size;
+    const hx = Math.cos(e.yaw) * half;
+    const hz = Math.sin(e.yaw) * half;
+    veilA.x = e.pos.x - hx;
+    veilA.y = e.pos.y;
+    veilA.z = e.pos.z - hz;
+    veilB.x = e.pos.x + hx;
+    veilB.y = e.pos.y;
+    veilB.z = e.pos.z + hz;
+    return migrantVeil(this.camera.position, w.body.pos, veilA, veilB, Math.max(0.05, w.body.scale));
+  }
+
   private writeInstance(w: World, e: Entity, mesh: THREE.InstancedMesh, i: number): void {
     tmpP.set(e.pos.x, e.pos.y, e.pos.z);
     tmpQ.identity();
@@ -1007,6 +1064,10 @@ export class Renderer {
       }
       case 'migrant': {
         this.migrants.pose(e, tmpP, tmpQ, tmpS);
+        // One at the lens or across the line of sight to the player's fish is not drawn (lensVeil.ts; camera round 8b).
+        // Not in photo mode (review 20: a migrant framed between the photo camera and the fish vanished from the picture,
+        // as plants and hunters at the lens are left whole there).
+        if (migrantVeilOn(this.cameraMode, this.photo.active, w.stageId)) tmpS.multiplyScalar(this.migrantVeil(w, e, tmpS.x));
         // In the lake their colours come on with the player's (pacing stream).
         const lk = w.stageId === 'return' ? lakeView(w) : null;
         const ripe = lk && e.pos.x > lk.layout.start ? lk.ripe : 0;

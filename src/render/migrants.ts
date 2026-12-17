@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import type { Entity } from '../sim/types';
 import type { World } from '../sim/world';
-import { buildFishGeometry } from './fishMesh';
+import { buildFishGeometry, schoolSkin } from './fishMesh';
 import { quality } from './quality';
 import type { Splashes } from './splash';
 import { SWIM_GLSL } from './swimWave';
@@ -65,6 +65,8 @@ export class MigrantLayer {
         );
     };
     mat.customProgramCacheKey = () => 'migrant-fish';
+    // The photographic look's skin (docs/look3.md), as the player's own returning fish.
+    schoolSkin(mat, 'returnBlush');
     return { geo, mat };
   }
 

@@ -177,6 +177,185 @@ export const SCENES = [
   })),
 ];
 
+/** An adult at sea: a later season, the fish at its adult size, a hunter placed beside it (or none). */
+const sea = (name, hunter, cam) => ({
+  name,
+  stage: 3,
+  marker: 6,
+  setup: () => {
+    const w = window.__hw.app.world;
+    for (const e of w.entities) if (['seal', 'orca', 'shark', 'sockeye', 'pink'].includes(e.kind)) e.alive = false;
+    w.stage.predatorDone = true;
+    w.body.pos = { x: 0, y: -4, z: 0 };
+    w.body.vel = { x: 0, y: 0, z: 0 };
+    w.body.yaw = 0;
+    w.body.pitch = 0;
+  },
+  after: new Function(`
+    const w = window.__hw.app.world;
+    w.body.scale = 1;
+    const kind = ${JSON.stringify(hunter)};
+    if (kind) {
+      const at = kind === 'seal' ? { x: 4.2, y: -3.6, z: -1.4 } : { x: 9, y: -5, z: 7 };
+      const e = w.spawn(kind, at, { radius: 1.2, state: 'warn', timer: 99 });
+      e.vel = { x: -1, y: 0, z: -0.4 };
+      e.yaw = Math.atan2(e.vel.z, e.vel.x);
+    }
+  `),
+  steps: 6,
+  cam,
+});
+
+/** The third round's scenes (docs/look3.md): the fish and hunters at play distance and close (look3-shots.mjs, look-cost.mjs --set=look3). */
+export const LOOK3_SCENES = [
+  {
+    name: 'fry',
+    stage: 1,
+    // The player's fry on the lake's weed shelf, close.
+    setup: () => {
+      const w = window.__hw.app.world;
+      for (const e of w.entities) if (['trout', 'merganser'].includes(e.kind)) e.alive = false;
+      w.stage.lessonTimer = 1e9;
+      w.body.pos.y = Math.max(w.body.pos.y, w.arena.floor(w.body.pos.x, w.body.pos.z) + 0.6);
+    },
+    cam: { back: 0.55, side: 0.3, up: 0.12, ahead: 0.1, dy: -0.02 },
+  },
+  {
+    name: 'char',
+    stage: 1,
+    // A Dolly Varden cruising past the fry, at play distance.
+    setup: () => {
+      const w = window.__hw.app.world;
+      for (const e of w.entities) if (['merganser'].includes(e.kind)) e.alive = false;
+      w.stage.lessonTimer = 1e9;
+      w.body.pos.y = Math.max(w.body.pos.y, w.arena.floor(w.body.pos.x, w.body.pos.z) + 0.8);
+      w.body.yaw = 0;
+      const t = w.live('trout')[0];
+      if (t) {
+        t.pos = { x: w.body.pos.x + 2.2, y: w.body.pos.y - 0.1, z: w.body.pos.z + 0.9 };
+        t.state = 'patrol';
+        t.vel = { x: -0.2, y: 0, z: 0 };
+        t.yaw = Math.PI;
+      }
+    },
+    steps: 2,
+    cam: { back: 1.6, side: 1.0, up: 0.3, ahead: 1.4, dy: -0.1 },
+  },
+  {
+    name: 'smolt',
+    stage: 2,
+    marker: 1,
+    // The smolt school in the estuary at first light, the school moved on with the fish.
+    setup: () => {
+      const w = window.__hw.app.world;
+      const shift = w.p.get('smolt.estuaryStart') + 45 - w.body.pos.x;
+      w.body.pos.x += shift;
+      w.body.pos.y = -2.4;
+      w.body.yaw = 0;
+      for (const e of w.live('smolt')) e.pos.x += shift;
+      for (const e of w.entities) if (['birdShadow', 'seal', 'merganser', 'trout', 'gull'].includes(e.kind)) e.alive = false;
+    },
+    steps: 30,
+    cam: { back: 1.6, side: 1.0, up: 0.2, ahead: 0.8, dy: -0.1 },
+  },
+  sea('sea', null, { back: 0.5, side: 1.8, up: 0.3, ahead: 0.1, dy: -0.05 }),
+  sea('seaclose', null, { back: 0.25, side: 0.85, up: 0.12, ahead: 0.05, dy: -0.02 }),
+  sea('seal', 'seal', { back: 0.6, side: -1.2, up: 0.1, ahead: 2.6, dy: 0.15 }),
+  sea('orca', 'orca', { back: 4.5, side: -3, up: 0.3, ahead: 5, dy: -0.4 }),
+  {
+    name: 'grounds',
+    stage: 5,
+    habitat: 'creek',
+    // The creek grounds in a typical run: the player's female among the crowd, close.
+    setup: () => {
+      const w = window.__hw.app.world;
+      w.stage.bearTimer = 1e9;
+      for (const b of w.live('bear')) {
+        b.state = 'patrol';
+        b.timer = 99;
+      }
+    },
+    after: () => {
+      const w = window.__hw.app.world;
+      const ps = w.live('gravelPatch').sort((a, b) => a.pos.x - b.pos.x);
+      const g = ps[Math.floor(ps.length / 2)];
+      if (g) {
+        w.body.pos = { x: g.pos.x - 1.2, y: w.arena.floor(g.pos.x, g.pos.z) + 0.5, z: g.pos.z };
+        w.body.vel = { x: 0, y: 0, z: 0 };
+        w.body.yaw = 0;
+        w.body.pitch = 0;
+        // A few of the crowd beside her.
+        const crowd = w.entities.filter((e) => e.alive && ['crowdMale', 'crowdFemale', 'crowdJack'].includes(e.kind)).slice(0, 4);
+        crowd.forEach((e, i) => {
+          e.pos = { x: g.pos.x - 0.2 + i * 0.9, y: w.arena.floor(g.pos.x, g.pos.z) + 0.55, z: g.pos.z + 1.2 + (i % 2) * 0.7 };
+          e.vel = { x: 0, y: 0, z: 0 };
+          e.yaw = 0.15 * (i - 1.5);
+        });
+      }
+    },
+    steps: 600,
+    cam: { back: 0.3, side: 1.1, up: 0.25, ahead: 0.2, dy: -0.05 },
+  },
+  {
+    name: 'crowd',
+    stage: 5,
+    habitat: 'river',
+    // The river grounds at play distance: the crowd over the gravel.
+    setup: () => {
+      const w = window.__hw.app.world;
+      w.stage.bearTimer = 1e9;
+      for (const b of w.live('bear')) {
+        b.state = 'patrol';
+        b.timer = 99;
+      }
+    },
+    after: () => {
+      const w = window.__hw.app.world;
+      const ps = w.live('gravelPatch').sort((a, b) => a.pos.x - b.pos.x);
+      const g = ps[Math.floor(ps.length / 2)];
+      if (g) {
+        w.body.pos = { x: g.pos.x - 1.2, y: w.arena.floor(g.pos.x, g.pos.z) + 0.5, z: g.pos.z };
+        w.body.vel = { x: 0, y: 0, z: 0 };
+        w.body.yaw = 0;
+        w.body.pitch = 0;
+      }
+    },
+    steps: 600,
+    cam: { back: 2.6, side: 1.6, up: 0.55, ahead: 1.6, dy: -0.35 },
+  },
+  {
+    name: 'bear',
+    stage: 5,
+    habitat: 'creek',
+    // The grounds bear lunging into the shallows (held mid-strike), seen from under the water.
+    setup: () => {
+      const w = window.__hw.app.world;
+      w.stage.bearTimer = 1e9;
+      for (const b of w.live('bear')) {
+        b.state = 'patrol';
+        b.timer = 99;
+      }
+    },
+    after: () => {
+      const w = window.__hw.app.world;
+      const b = w.live('bear')[0];
+      w.stage.bearSide = -1;
+      b.pos = { x: 18, y: 0.8, z: -8.6 };
+      b.home = { x: 18, y: 0, z: -7.2 };
+      b.state = 'strike';
+      b.timer = 0.15;
+      b.vel = { x: 0, y: 0, z: 0 };
+      w.body.pos = { x: 15.2, y: -1.3, z: -6.9 };
+      w.body.yaw = 0;
+      // Hold the bear mid-strike: the sim does not step again.
+      w.step = () => {};
+    },
+    // A few steps first: until the stage has been stepped and drawn, the title's backdrop is still the one drawn.
+    steps: 6,
+    fixed: { pos: [15.2, -0.7, -6.9], at: [18, 0.1, -8.4] },
+  },
+];
+
 export async function stageScene(page, sc) {
   await page.evaluate(([k, habitat]) => {
     const app = window.__hw.app;
@@ -216,7 +395,16 @@ export async function stageScene(page, sc) {
       app.world.step = () => {};
       app.mode = 'playing';
     }
-  }, sc.cam);
+  }, sc.cam ?? { back: 1, side: 0, up: 0, ahead: 0, dy: 0 });
+  if (sc.fixed) {
+    await page.evaluate((f) => {
+      const r = window.__hw.app.renderer;
+      r.updateCamera = () => {
+        r.camera.position.set(f.pos[0], f.pos[1], f.pos[2]);
+        r.camera.lookAt(f.at[0], f.at[1], f.at[2]);
+      };
+    }, sc.fixed);
+  }
 }
 
 /** Running dry's creek at full water, the fish in a pool below the first riffle. */

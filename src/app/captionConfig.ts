@@ -1,4 +1,7 @@
 import { alevinView } from '../sim/stages/egg';
+import { bearEscapeView, bearGoView, bearOutOfReach, hotWaitView } from '../sim/stages/return';
+import { POOL_START } from '../sim/stages/falls';
+import { lakeView } from '../sim/stages/returnLake';
 import type { World } from '../sim/world';
 
 /**
@@ -17,6 +20,9 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'egg.floodComing',
   'egg.flood',
   'egg.tooEarly',
+  // The yolk is spent: swim up now (AI first-timer round 8: as a do-line it waited behind "The flow flushes the silt
+  // out…" and showed at 1% yolk, the ring already critical; a warning cuts in).
+  'egg.ready',
   'egg.pocket',
   'egg.gasping',
   'egg.siltComing',
@@ -40,12 +46,30 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'ocean.orca',
   'ocean.shark',
   'ocean.seal',
+  // A second hunter of a kind at sea (AI first-timer 9 #4: the sim says each hunter's line once a stage).
+  'ocean.orcaAgain',
+  'ocean.sharkAgain',
+  'ocean.sealAgain',
   'return.bear',
   'return.bearAgain',
   'return.bearGo',
+  // The bear's long rest after missing a fish twice, and the hold line in warm water (AI Wild playtest 9).
+  'return.bearGoLast',
+  'return.bearHot',
   'return.bearLowFat',
   'return.lipBear',
   'return.lipBearAbove',
+  // A river bear's lines by the way out its mark shows (AI playtests round 8; bearWayLine).
+  'return.bear.swim',
+  'return.bear.clear',
+  'return.bearAgain.swim',
+  'return.bearAgain.clear',
+  'return.bearLowFat.swim',
+  'return.bearLowFat.clear',
+  'return.lipBear.swim',
+  'return.lipBear.drift',
+  'return.lake.bear.clear',
+  'return.angler.lowFat',
   'return.leapMiss.slow',
   'return.leapMiss.deep',
   'return.leapMiss.close',
@@ -108,6 +132,10 @@ export const WARNING_CAPTIONS: readonly string[] = [
   'spawn.charEggs',
   'spawn.gullEggs',
   'spawn.crowdOpening',
+  // A charge that worked (AI first-timer round 9, T774): "Driven off." waited 4 s behind a science line and came up when
+  // the player had done nothing; said the moment the rival or char turns away.
+  'spawn.chargeWorked',
+  'spawn.charDriven',
   // Over the falls (AI first-timer round 4): said the moment it lands, not ~4 s later under the lip bear's line.
   'return.firstLeap',
   'dry.drawComing',
@@ -125,7 +153,6 @@ export const WARNING_CAPTIONS: readonly string[] = [
 /** Lines that tell the player what to do (guide-critical). They come before science lines. */
 export const GUIDE_CAPTIONS: readonly string[] = [
   'help.mouseLock',
-  'egg.ready',
   'fry.controls',
   'fry.lesson',
   'fry.day',
@@ -295,6 +322,13 @@ Object.assign(SUPERSEDES as Record<string, readonly string[]>, {
   ...Object.fromEntries(LEAP_MISSES.map((id) => [id, PRACTICE_LINES])),
 });
 
+// AI first-timer round 8: "Slack water behind the boulder. Rest here…" stayed up through the leap; at the falls (and
+// over them) the rapids' lines are past.
+Object.assign(SUPERSEDES as Record<string, readonly string[]>, {
+  'return.falls': [...(SUPERSEDES['return.falls'] ?? []), 'return.eddy', 'return.rapids'],
+  'return.firstLeap': [...(SUPERSEDES['return.firstLeap'] ?? []), 'return.eddy', 'return.rapids'],
+});
+
 // AI Wild playtest 6: "Reserves are running low" stayed on screen through the leap and the next bear, over the newer
 // lines. Any newer warning on the return replaces it (it has been said); and one bear's two lines at the falls replace
 // each other rather than queueing.
@@ -419,7 +453,13 @@ export const SHORT_CAPTIONS: Readonly<Record<string, string>> = Object.fromEntri
     'ocean.huntZone',
     'return.netSlip',
     'return.bear',
-    'return.heat',
+    'return.bearAgain',
+    'return.bearLowFat',
+    'return.bear.swim',
+    'return.bear.clear',
+    'return.bearHot',
+    'return.lipBear.swim',
+      'return.heat',
     'return.coolSeep',
     'return.coolPool',
     'return.track',
@@ -487,6 +527,11 @@ export const CAPTION_QUEUE = {
   maxWaiting: 4,
   /** A line cut short by a warning goes back to the front of the queue if it had shown for less than this. */
   requeueUnderMs: 2000,
+  /**
+   * ...and if it can't come back within this of the cut, it is out of date and goes to the journal (AI first-timer round
+   * 8: lines came back 7-8 s later, after a bear's warning and its "go now", when they no longer applied).
+   */
+  requeueKeepMs: 4000,
   /** Fade-out time; matches the CSS transition on .caption (ms). */
   fadeMs: 500,
 } as const;
@@ -524,6 +569,17 @@ export function addedWarningLines(events: readonly { type: string; key?: string 
   // The spawning grounds (AI Wild playtest 7): the sim's bear line is said once a fish, and is about which fish bears
   // take; every warning whose swipe will reach this fish gets `spawn.bearAtYou`, which says what escapes it.
   if (stage === 'spawn') return bearAtYou && events.some((ev) => ev.type === 'warning' && ev.key === 'bear') ? ['spawn.bearAtYou'] : [];
+  // At sea (AI first-timer playtest 9 #4): the sim says each hunter's line once a stage, so the second orca a year later
+  // came with a mark only and took the fish; a warning with no line of its kind gets its "again" line.
+  if (stage === 'ocean') {
+    const out: string[] = [];
+    for (const kind of ['orca', 'shark', 'seal'] as const) {
+      const warned = events.some((ev) => ev.type === 'warning' && ev.key === kind);
+      const said = events.some((ev) => ev.type === 'caption' && (ev.key === `ocean.${kind}` || ev.key === `ocean.${kind}Again`));
+      if (warned && !said) out.push(`ocean.${kind}Again`);
+    }
+    return out;
+  }
   if (stage !== 'return') return [];
   const warned = events.some((ev) => ev.type === 'warning' && ev.key === 'bear');
   const said = events.some((ev) => ev.type === 'caption' && !!ev.key && BEAR_LINES.includes(ev.key));
@@ -586,4 +642,115 @@ export function heldBack(id: string, w: World): boolean {
     return ph === 'forming' || ph === 'still' || ph === 'clearing' || !!a?.ready;
   }
   return false;
+}
+
+/**
+ * The river's low-fat line in the lake's wait for the colours (AI first-timer round 9, T715): "Don't burst now: swim on
+ * steadily" came while the fish rested deep and still as the guide and the chip said. In the lake, until the colours are
+ * on, the low-fat line is the lake's own: rest deep and still, for the least fat. Pure.
+ */
+export function lakeWaitLine(id: string, w: World): string {
+  if (id !== 'return.lowFat' && id !== 'return.lowFat.rapids') return id;
+  if (w.stageId !== 'return' || w.challenge) return id;
+  const v = lakeView(w);
+  return v && v.entered && v.inside && v.ripe < 1 ? 'return.lake.restLowFat' : id;
+}
+
+/**
+ * Lines the screen holds back (waiting, not ageing) while something they contradict is under way, shown once it is not
+ * (CaptionQueue.hold). AI first-timer round 8: "Ready for the sea: swim on out to the open sea" came up with gulls over
+ * the fish while the guide said "dive until they strike"; the sim waits for the gulls before saying it
+ * (estuary.readyWaitBirds), but the line waited behind a seal's and came up after the gulls had arrived. Pure.
+ */
+export function heldNow(w: World): ReadonlySet<string> {
+  const out = new Set<string>();
+  if (w.stageId === 'smolt' && w.live('birdShadow').length > 0) out.add('estuary.ready');
+  return out;
+}
+
+/**
+ * A bear's line by the way out its mark shows (AI playtests round 8): every river bear line said "let go of every key
+ * and drift back (marked)", while the out-of-reach mark beside it often said to turn and swim (the quickest way out is
+ * not always downstream), and when the fish was already out of reach there was no mark at all. Following the line
+ * against the mark, two fish were taken. Now the line says what the mark shows: drift back, swim to it, or, out of reach
+ * already, hold the place there (S); a drift or a swim also ends in holding the place, as a fish that let go of every key
+ * was carried on down the whole rapids. At the falls the lip bear's line too, and below the plunge pool (the top of the
+ * rapids, where it also warns) its "drop deep into the pool" is the river bear's line instead.
+ */
+export type BearWay = 'drift' | 'swim' | 'clear' | 'hot';
+
+/** The way out of a warning bear's reach now (null when no river or lake bear warns at the fish). Pure. */
+export function bearWay(w: World): BearWay | null {
+  if (w.stageId !== 'return' || w.challenge) return null;
+  const e = bearEscapeView(w);
+  if (e) return e.drift ? 'drift' : 'swim';
+  if (!bearOutOfReach(w)) return null;
+  // Out of reach, but in water that builds heat stress, with cooler water near (AI Wild playtest 9: the fish held its
+  // place in 25 °C water as the line said and died of heat): wait there instead.
+  return hotWaitView(w)?.cool ? 'hot' : 'clear';
+}
+
+const WAY_BEAR_LINES = new Set(['return.bear', 'return.bearAgain', 'return.bearLowFat']);
+export function bearWayLine(id: string, way: BearWay | null, fishX: number): string {
+  if (id === 'return.lipBear' && fishX < POOL_START) id = 'return.bearAgain';
+  if (WAY_BEAR_LINES.has(id)) return way === 'hot' ? 'return.bearHot' : way === 'swim' || way === 'clear' ? `${id}.${way}` : id;
+  if (id === 'return.lipBear') return way === 'swim' || way === 'drift' ? `${id}.${way}` : id;
+  if (id === 'return.lake.bear') return way === 'clear' ? 'return.lake.bear.clear' : id;
+  // Just over the lip and out of its reach already: no "(marked)" way out to swim to.
+  if (id === 'return.lipBearAbove') return way === 'clear' ? 'return.bearAgain.clear' : way === 'hot' ? 'return.bearHot' : id;
+  return id;
+}
+
+/**
+ * In the lake, a bear's later warning is the lake bear's line, not the river's "A bear again… drift back" (AI Wild
+ * playtest 9: at the home stream's mouth it named a drift and a mark the lake did not show). Pure.
+ */
+export function lakeBearLine(id: string, w: World): string {
+  if (id !== 'return.bearAgain' || w.stageId !== 'return') return id;
+  const end = w.p.get('return.length');
+  return w.body.pos.x > end ? 'return.lake.bear' : id;
+}
+
+/**
+ * The go line after a river bear's second missed swipe at this fish (AI Wild playtest 9; return.bearMisses): it rests long
+ * now, so the line says there is no need to rush. Pure.
+ */
+export function goLine(id: string, w: World): string {
+  return id === 'return.bearGo' && w.stageId === 'return' && bearGoView(w)?.last ? 'return.bearGoLast' : id;
+}
+
+/** The angler's line when fat is low (AI Wild playtest 8: hooked at 8% fat, five pulls cost more than it had). */
+export const LOW_FAT_LURE = 0.2;
+export function lureLine(id: string, fat: number): string {
+  return id === 'return.angler' && fat < LOW_FAT_LURE ? 'return.angler.lowFat' : id;
+}
+
+/**
+ * Each of those lines has the same place in the caption tables as the line it stands for: what supersedes the one
+ * supersedes the others, and the one's own supersedes go with them.
+ */
+export const LINE_VARIANTS: Readonly<Record<string, readonly string[]>> = {
+  'return.bear': ['return.bear.swim', 'return.bear.clear', 'return.bearHot'],
+  'return.bearAgain': ['return.bearAgain.swim', 'return.bearAgain.clear', 'return.bearHot'],
+  'return.bearLowFat': ['return.bearLowFat.swim', 'return.bearLowFat.clear', 'return.bearHot'],
+  'return.bearGo': ['return.bearGoLast'],
+  'return.lipBear': ['return.lipBear.swim', 'return.lipBear.drift'],
+  'return.lake.bear': ['return.lake.bear.clear'],
+  'return.angler': ['return.angler.lowFat'],
+};
+{
+  const t = SUPERSEDES as Record<string, readonly string[]>;
+  const widen = (list: readonly string[]) => [...new Set(list.flatMap((id) => [id, ...(LINE_VARIANTS[id] ?? [])]))];
+  for (const k of Object.keys(t)) t[k] = widen(t[k]!);
+  for (const [base, vs] of Object.entries(LINE_VARIANTS)) for (const v of vs) if (t[base]) t[v] = widen([...(t[v] ?? []), ...t[base]!]);
+  // Hooked: the hook's line, at once, over a bear's (AI Wild playtest 8: dashing past a bear as its line said, the
+  // fish was hooked; the bear's line stayed up through all five pulls and the hook's own line never showed).
+  // One river bear's lines (or the lake's) replace each other, whichever way out they name (review 20: out of reach
+  // when it warned, the fish swam on into the swipe; "Swim out of its reach (marked)" then queued behind "Its swipe
+  // can't reach you here: hold your place", a warning that a warning doesn't cut, until after the swipe).
+  for (const family of [['return.bear', 'return.bearAgain', 'return.bearLowFat'], ['return.lipBear'], ['return.lake.bear']]) {
+    const all = widen(family);
+    for (const id of all) t[id] = widen([...(t[id] ?? []), ...all.filter((x) => x !== id)]);
+  }
+  t['return.hooked'] = widen([...(t['return.hooked'] ?? []), 'return.bear', 'return.bearAgain', 'return.bearLowFat', 'return.lipBear', 'return.lipBearAbove', 'return.bearGo', 'return.lipBearSwiped']);
 }

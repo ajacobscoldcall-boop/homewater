@@ -502,6 +502,10 @@ export function stepPlayerLeap(w: World, dt: number): boolean {
 /** Say why a burst in the pool started no leap (not too often). At the practice ledge, too slow or too deep says what the ledge needs, not the falls. */
 function hint(w: World, f: FallsState, why: NoLeapReason, practice = false): void {
   if (f.hintT > 0) return;
+  // At the practice ledge a burst that starts no hop says nothing (AI Wild playtest 8: "Not quite…" and "Face upstream
+  // to leap" came again and again to a fish only bursting up the rapids along that bank, as the rapids' line says).
+  // A hop that was tried says how it went (stepPlayerLeap). `return.practiceHints` 1: as before.
+  if (practice && w.p.get('return.practiceHints') <= 0) return;
   f.hintT = w.p.get('return.leapHintGap');
   w.emit('caption', practice && (why === 'slow' || why === 'deep') ? 'return.practiceMiss' : `return.noLeap.${why}`);
 }
@@ -538,6 +542,12 @@ function tryLeap(w: World, f: FallsState, intent: Intent): boolean {
   const atFace = !practice && FACE - b.pos.x < p.get('return.leapTooClose') + 0.4;
   const now = (fresh && inWhite) || atLine || pitched || atFace;
   if (!now) return false;
+  // At the practice ledge, after a first try, only a hop that will clear it starts (AI Wild playtest 8: a fish bursting
+  // up the rapids along that bank, as the rapids' line says, was thrown back again and again by hops it never meant, each
+  // with "Not quite…"); a slower burst there just swims on against the ledge. The first try still says how it went.
+  // `return.practiceHints` 1: any burst there hops, and says why not, as before.
+  const clears = launch >= p.get('return.practiceSpeed') && depth <= p.get('return.leapDepthMax') && upstream && b.energy >= p.get('energy.exhaustedBelow');
+  if (practice && p.get('return.practiceHints') <= 0 && f.practiceTries >= 1 && !clears) return false;
   const explicit = fresh || atFace;
   if (b.energy < p.get('energy.exhaustedBelow')) return hint(w, f, 'tired', practice), false;
   if (!upstream) return explicit && hint(w, f, 'heading', practice), false;

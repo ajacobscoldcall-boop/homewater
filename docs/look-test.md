@@ -130,7 +130,7 @@ environment): checklist item 687 asks the owner.
 
 - **The models are now the weakest part of every picture.** The code-built salmon, crowd fish, bear, char and gulls read
   as smooth toys against scanned stone and sand. This needs sculpted or scanned models with real textures (a modelling
-  job or a purchase), not a shader change.
+  job or a purchase), not a shader change. (The third round, `docs/look3.md`, did what a shader can: silver, sheen, mottle, the eye.)
 - **Plants (second round, `docs/look2.md`):** weeds, grass, sedge, eelgrass and drifting kelp are now photo cutouts of
   real grass blades, leafy stems and tufts; what is left is that they are grass standing in for water plants (no CC0
   scans of pondweed, eelgrass or kelp were found), that a lake weed is stretched when its bed is deep, and that the

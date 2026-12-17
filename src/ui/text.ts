@@ -55,8 +55,8 @@ export function spokenWords(text: string): string {
 }
 
 /** A stage's objective as read aloud (keyboard-and-voice playtest: stage cards read it): no key names. */
-export function objectiveSaid(stage: StageId): string {
-  return spokenWords(objectiveText(stage));
+export function objectiveSaid(stage: StageId, marker = 0): string {
+  return spokenWords(objectiveText(stage, marker));
 }
 
 export const STAGE_TITLES: Record<StageId, string> = {
@@ -118,7 +118,7 @@ function resumeCardLine(stage: StageId, oceanYears: number | null, marker: numbe
 const OBJECTIVE_TEXT: Record<StageId, string> = {
   egg: 'Face into the current {key:steer}. Stay low {key:dive} in surges, and deep through the flood. Crawl {key:forward} to moving water; for a sculpin, crawl to a big stone and keep still low against it. When the yolk is nearly used, swim up {key:rise}.',
   fry: 'Live the lake days: deep by day, up at dusk and dawn to feed. Dart into the weeds when a Dolly Varden chases, or out in the deep swim away into the dark; from a merganser, go to the deep water mark and dive. Rest through the winter. In spring, follow the current out or stay another year.',
-  smolt: 'Ride the current to the sea with the school. Each hunter\'s mark says what to do: go deep for birds; a short burst on downstream past a merganser; for a seal, turn side-on and hold still, then burst as it lunges. Let go of burst once it is past. In the estuary, hold in the brackish water until you are ready for salt.',
+  smolt: 'Ride the current to the sea with the school. Each hunter\'s mark says what to do: go deep for birds; a short burst on downstream past a merganser, to one side of it; for a seal, turn side-on and hold still, then burst as it lunges. Let go of burst once it is past. In the estuary, hold in the brackish water until you are ready for salt.',
   ocean: 'Each season, feed where the food is thick (hunters come there) or thin (safer). Swim across a charging hunter’s path; a seal, as at the river mouth, you burst as it lunges: here keep away from its bubbles and turn hard as you burst.',
   return: 'Follow the faint magnetic track to the coast. Slip through the nets, find the right river mouth, then swim upstream and follow the scent across the lake. Wait there until the spawning colours come on.',
   spawn: 'Spawn before your strength runs out. It will not come back. Female: dig on medium gravel {hold:act}, wait for a male, cover the eggs {hold:act}. Male: stay beside her and face rivals with a burst {key:burst}. Jack: hide, and dart in {key:act} when the big males fight.',
@@ -130,12 +130,29 @@ const OBJECTIVE_TEXT: Record<StageId, string> = {
  */
 const OBJECTIVE_DOC_TEXT: Partial<Record<StageId, string>> = {
   fry: 'Live the lake days: deep by day, up at dusk and dawn to feed. Dart into the weeds when a Dolly Varden chases (its shadow is on the bed), or out in the deep swim away into the dark; from a merganser, swim out over deep water, toward the soft green light, and dive. Rest through the winter. In spring, follow the current out or stay another year.',
-  smolt: 'Ride the current to the sea with the school. Go deep from the shadows of birds; a short burst on downstream past a merganser; for a seal, turn side-on and hold still, then burst as it lunges (a pale flash at the edge). Let go of burst once it is past. In the estuary, hold in the brackish water until you are ready for salt.',
+  smolt: 'Ride the current to the sea with the school. Go deep from the shadows of birds; a short burst on downstream past a merganser, to one side of it; for a seal, turn side-on and hold still, then burst as it lunges (a pale flash at the edge). Let go of burst once it is past. In the estuary, hold in the brackish water until you are ready for salt.',
+};
+
+/**
+ * The return's objective from a checkpoint up it (AI first-timer round 8: a sibling resumed at the river mouth was
+ * told "Follow the faint magnetic track to the coast. Slip through the nets…", all of it behind her). Marker 1 the
+ * river mouth, 2 above the falls, 3 the lake (return.ts checkpoints).
+ */
+const RETURN_FROM: Readonly<Record<number, string>> = {
+  1: 'Swim on up the home river, past its bears and anglers, and leap the falls. Take the home branch at the fork and follow the scent across the lake. Wait there until the spawning colours come on.',
+  2: 'Swim on up the home river, take the home branch at the fork, and follow the scent across the lake. Wait there until the spawning colours come on.',
+  3: 'Wait in the lake until the spawning colours come on, then follow the scent of home across it.',
 };
 
 /** A stage's objective text with its placeholders: Documentary view's where it has one and the view is on. */
-function objectiveText(stage: StageId): string {
+function objectiveText(stage: StageId, marker = 0): string {
+  if (stage === 'return' && marker > 0 && RETURN_FROM[marker]) return RETURN_FROM[marker]!;
   return (docWords ? OBJECTIVE_DOC_TEXT[stage] : undefined) ?? OBJECTIVE_TEXT[stage];
+}
+
+/** The objective for this stage from the checkpoint the fish has reached in it (`marker`; 0 the stage's start). */
+export function objectiveFor(stage: StageId, marker = 0): string {
+  return withKeys(objectiveText(stage, marker));
 }
 
 /** Under the objective on a guided life's stage card (stageCard.ts). */
@@ -224,4 +241,14 @@ export function siblingWords(n: number): string {
   const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
   const word = words[n] ?? String(n);
   return `${word} sibling${n === 1 ? '' : 's'}`;
+}
+
+/**
+ * The death screen's line under its heading, without the heading said again (AI first-timer round 9, T412: "Taken by an
+ * orca" over "Taken by an orca."). A line that opens with the cause keeps only what follows it; one that is nothing but
+ * the cause shows nothing. Pure.
+ */
+export function deathBody(title: string, science: string): string {
+  if (!science.startsWith(title)) return science;
+  return science.slice(title.length).replace(/^[.!?:;,]*\s*/, '');
 }

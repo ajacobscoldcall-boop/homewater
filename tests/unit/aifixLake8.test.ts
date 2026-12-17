@@ -4,7 +4,7 @@
  * came from the same file run unchanged in a checkout of the code before the fixes.
  */
 import { describe, expect, it } from 'vitest';
-import { activeThreats, FRY_ESCAPE, fryBirdRead, fryEscapes, LAKE_BIRD_HUNTS } from '../../src/render/threats';
+import { activeThreats, FRY_ESCAPE, fryBirdRead, fryEscapes, LAKE_BIRD_HUNTS, MERG_PASS, MERG_PASS_LABEL, mergPass } from '../../src/render/threats';
 import { CHAR_SIGHTING, charSightings, FOOD_MARKS, foodMarks, nearestFryFood } from '../../src/render/foodMarks';
 import { ChipHold, fryBirdChip } from '../../src/ui/vitals';
 import { fryWarmChip, RIVER_WAY_LABELS, SmoltWayWatch } from '../../src/ui/riverWay';
@@ -140,7 +140,9 @@ describe('lake mergansers: one read for the chip, the bird\'s mark and the deep 
       }
       expect(disagree, d).toBe(0);
       expect(alive, d).toBe(n);
-      expect(above, d).toBeLessThanOrEqual(Math.max(1, level * 0.01));
+      // (Round 9's camera, which never swings ahead of the fish's beam, moved one of these frames: Wild 17 -> 18 of
+      // 1,747 level frames, docs/aiplay/fixes-nav9.md; about 1%, against every level frame before round 8.)
+      expect(above, d).toBeLessThanOrEqual(Math.max(1, level * 0.011));
     }
   }, 120000);
 
@@ -159,7 +161,10 @@ describe('smolt run: a merganser after a bird', () => {
     expect(SUPERSEDES['smolt.gulls']).toEqual(expect.arrayContaining(['smolt.merganser']));
   });
 
-  it('while a merganser comes at this fish in the river, where downstream is shows too, however the fish has turned', () => {
+  // AI Wild playtest 8 (T270-272): bursting at "downstream · to the sea" took the fish straight into the bird. The way
+  // past is now its own mark beside the bird (threats.ts mergPass, tests/unit/aifixMarks8.test.ts), and the downstream
+  // mark no longer comes with a merganser.
+  it('while a merganser comes at this fish in the river, its own way-past mark shows (not the downstream mark), however the fish has turned', () => {
     for (const d of BOTH) {
       const { w } = newWorld({ seed: 7, difficulty: d });
       w.debugJumpTo(2);
@@ -176,15 +181,19 @@ describe('smolt run: a merganser after a bird', () => {
       const m = w.spawn('merganser', { x: 66, y: 0, z: 1 }, { radius: 0.6, state: 'warn', timer: 99 });
       for (const yaw of [0, 1.2, -1.4, 2.6]) {
         w.body.yaw = yaw;
-        const down = watch.step(w, 1 / 60).downstream;
-        expect(down?.label).toBe(RIVER_WAY_LABELS.downstream);
-        expect(down!.marker.x).toBeGreaterThan(w.body.pos.x);
+        // (Turned well round, the downstream mark is there for that, as ever.)
+        if (Math.cos(yaw) > 0) expect(watch.step(w, 1 / 60).downstream).toBeNull();
+        const pass = mergPass(w);
+        expect(pass?.label).toBe(MERG_PASS_LABEL);
+        expect(pass!.marker.x).toBeGreaterThan(w.body.pos.x);
+        expect(Math.abs(pass!.marker.z - m.pos.z)).toBeGreaterThanOrEqual(MERG_PASS.gap - 1e-9);
       }
-      // Chasing a school-mate, not this fish: no extra mark.
+      // Chasing a school-mate, not this fish: no mark.
       m.state = 'chase';
       m.value = 1;
       w.body.yaw = 0;
       expect(watch.step(w, 1 / 60).downstream).toBeNull();
+      expect(mergPass(w)).toBeNull();
     }
   });
 });

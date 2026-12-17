@@ -88,8 +88,36 @@ export const CAMERA = {
    * own angle off the tail included), so the camera never swings ahead of the fish (camera round 8: the wide swings,
    * which reached 2.6 rad, put it in front of the fish in the rapids); still cramped there, it may come up against the
    * soft keep-out round the rapids' boulders (CameraProbe.rayHitHard).
+   *
+   * Round 9 (AI Wild playtest 9 item 6: "the fish is seen head-on or side-on more often than from behind"; docs/aiplay/
+   * fixes-nav9.md): `maxOff` 1.7 rad left the camera up to 7 degrees ahead of the fish's beam, its head nearer the
+   * camera than its tail, which the swings toward a river bear behind it (`clockSwing`), side-on framing with a threat
+   * and the wide dodges in the rapids all reached (about 2% of the frames of the home river's scenes). At 1.35 rad
+   * (77 degrees) the camera always sees the fish a little from behind, every swing included.
    */
-  dodge: { below: 0.45, offsets: [0.5, -0.5, 1.0, -1.0, 1.5, -1.5] as readonly number[], follow: 3, snapBelow: 0.42, cutGain: 0.15, wide: [2.0, -2.0, 2.6, -2.6] as readonly number[], maxOff: 1.7 },
+  dodge: { below: 0.45, offsets: [0.5, -0.5, 1.0, -1.0, 1.5, -1.5] as readonly number[], follow: 3, snapBelow: 0.42, cutGain: 0.15, wide: [2.0, -2.0, 2.6, -2.6] as readonly number[], maxOff: 1.35 },
+  /**
+   * Camera round 8b (AI playtests 8; docs/aiplay/fixes-camera8b.md).
+   *
+   * - `nose`: a fish pushing into a bank, a wall or rock (ground or solid scenery within `base` + `perScale` × its size
+   *   straight ahead at its own depth, `samples` points) and making less than `slow` × its size u/s of headway swings
+   *   the boom round the fish (both views) to the one of `offsets` (rad off its tail) whose line of sight runs furthest
+   *   on past the fish before meeting scenery (up to `reach` u), plus `room` × the share of the boom that is clear;
+   *   looked at again every `every` s and changed only for a score `better` × the kept one plus `margin`. It comes in at
+   *   `in` and goes at `out` (1/s), the boom swinging at `follow`: the view runs along the bank into open water instead
+   *   of the whole screen being bank (AI Wild 8 T640-644 at the coast; first-timer 8 at the fork, 25 s nosed in).
+   * - `aimAhead`: the chase view's gaze sits this share of the boom's length further ahead along the fish's heading, so
+   *   a thing straight ahead of the fish is near the middle of the screen and the fish a little to one side of it
+   *   (first-timer 8 item 1: a mark in the middle of the screen was not ahead of the fish). Less in side-on framing.
+   * - `keep`: the fish's middle never further than `yaw` rad across or `pitch` rad up or down from the middle of the
+   *   picture, after every other rule (first-timer 8: climbing in the lake the fish was half off the top).
+   * - `jump`: the fish moved further than this × the boom's length in a frame (a time skip): the camera snaps to it
+   *   instead of sweeping across the lake.
+   */
+  nose: { base: 0.6, perScale: 1.2, samples: 4, slow: 0.9, in: 4, out: 1.4, follow: 3.5, every: 0.5, offsets: [-1.35, -1.1, -0.9, -0.5, 0, 0.5, 0.9, 1.1, 1.35] as readonly number[], reach: 10, room: 3, better: 1.25, margin: 0.5 },
+  aimAhead: 1.5,
+  keep: { yaw: 0.42, pitch: 0.36 },
+  jump: 3,
   /** Solid scenery closer to the fish than this is ignored by the camera's ray (the fish is touching it). */
   rayNear: 0.3,
   /** Samples along the boom when looking for ground and walls. */
@@ -158,12 +186,19 @@ export const PLANT_NEAR = {
  *   looks `lookShare` of the way from the fish toward the killer's middle.
  */
 export const LENS = {
-  kinds: ['trout', 'merganser', 'seal', 'orca', 'shark', 'birdShadow', 'gull'] as readonly string[],
+  // The sculpin too (AI first-timer round 9: probing beside the alevin its body hid it whole).
+  kinds: ['trout', 'merganser', 'seal', 'orca', 'shark', 'birdShadow', 'gull', 'sculpin'] as readonly string[],
   /**
    * School-mates at the lens (AI Wild playtest 2b: one swam across the lens and hid the player's fish): a smolt
    * nearer the camera than `gone` × the player's length is not drawn, fully drawn again by `full` ×.
    */
   mates: { gone: 1.1, full: 2.2 },
+  /**
+   * Fellow migrants that would hide the player's fish (lensVeil.ts; camera round 8b): not drawn nearer the lens than
+   * `gone` × the player's length (whole by `full` ×), nor across the line of sight to the fish (stopping `line.short` ×
+   * short of it): within `line.inner` × of it, whole again by `line.outer` ×.
+   */
+  migrants: { gone: 1.1, full: 2.2, line: { inner: 0.3, outer: 0.6, short: 0.6 } },
   radiusShare: 0.8,
   outer: 0.55,
   inner: 0.2,

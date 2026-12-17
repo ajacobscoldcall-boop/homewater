@@ -154,7 +154,12 @@ const EXPECTED: Record<string, string[]> = {
   // Re-recorded for the AI first-timer's third playtest (12 Dec, docs/aiplay/fixes-firsttimer3.md): a smolt pushing into a
   // bank that runs at a slant slides along it instead of being put back where it was each step (src/sim/bankSlide.ts,
   // smolt.bankSlide). The scripted fish meets such a bank in the last quarter; with smolt.bankSlide 0 it hashes as before.
-  smolt: ['d5b015bc', 'a16e415d', '2ff3d3ae', '39db18bc'],
+  // Re-recorded for the polish after the ninth AI playtests (docs/aiplay/fixes-polish9.md): school-mates may swim as
+  // fast as the player goes while it is not bursting (smolt.schoolKeepUp) and their places are led by the player's own
+  // way through the water (smolt.schoolLead), so the school moves from the start (every quarter); and once ready for
+  // salt the estuary's gulls and seals come less often (estuary.readyCalm). With POLISH9_OFF it hashes exactly as
+  // before (BEFORE_POLISH9); no other case moved.
+  smolt: ['aa46b408', 'e5bb5532', 'fc7207f3', 'd0cbf09b'],
   // Pacing stream: the season's hunter shows itself once at the edge of sight before it hunts (its hunt waits for the
   // pass) and passing schools of other sockeye cross between encounters (oceanLife.ts). Both draw nothing from World.rng,
   // but they are entities (ids shift, so hunters' personalities change) and the hunt starts later. Only the ocean case
@@ -257,8 +262,18 @@ const BEFORE_WILD3: Record<string, string[]> = {
 /** The smolt run before the AI playtests' predator fixes (11 Dec): with smolt.warnGap and smolt.sayAgainGap at 0 it hashes as this. */
 const BEFORE_PREDATOR_FIX = ['d5b015bc', 'a16e415d', 'a79dc74d', '92a54f75'];
 
+/**
+ * Round 9's polish switched off (docs/aiplay/fixes-polish9.md): the smolt run as it hashed before it. Every "switched
+ * off" check below compares with hashes recorded before round 9, so they take it too (hashCase adds it when given any
+ * switches).
+ */
+const POLISH9_OFF = { 'smolt.schoolKeepUp': 0, 'smolt.schoolLead': 0, 'estuary.readyCalm': 1 };
+const BEFORE_POLISH9: Record<string, string[]> = { smolt: ['d5b015bc', 'a16e415d', '2ff3d3ae', '39db18bc'] };
+/** Every case as it hashed before round 9 (the fallback of the switched-off checks, which run with POLISH9_OFF). */
+const PRE9: Record<string, string[]> = { ...EXPECTED, ...BEFORE_POLISH9 };
+
 function hashCase(c: Case, extra: Record<string, number> = {}): { hashes: string[]; w: World } {
-  const set = { ...extra, ...Object.fromEntries((c.off ?? []).map((id) => [id, 0])) };
+  const set = { ...(Object.keys(extra).length ? POLISH9_OFF : {}), ...extra, ...Object.fromEntries((c.off ?? []).map((id) => [id, 0])) };
   const { w } = newWorld({ seed: c.seed, sex: c.sex, preset: c.preset, difficulty: c.difficulty, startStage: c.stage, set, firstLife: c.firstLife });
   const hashes: string[] = [];
   let i = 0;
@@ -287,21 +302,21 @@ describe('simulation determinism', () => {
   it('with the choice of channel and the Wild sibling\'s shorter nest switched off, every case hashes as before them', () => {
     for (const c of CASES) {
       const { hashes } = hashCase(c, { ...OFF, ...owner13Off(c) });
-      expect(hashes, c.name).toEqual(BEFORE_CHANNEL[c.name] ?? BEFORE_WILD2[c.name] ?? BEFORE_WILD3[c.name] ?? EXPECTED[c.name]);
+      expect(hashes, c.name).toEqual(BEFORE_CHANNEL[c.name] ?? BEFORE_WILD2[c.name] ?? BEFORE_WILD3[c.name] ?? PRE9[c.name]);
     }
   });
 
   it('with the second Wild playtest\'s rule changes switched back, every case hashes as before them', () => {
     for (const c of CASES) {
       const { hashes } = hashCase(c, { ...WILD2_OFF, ...WILD3_OFF, ...owner13Off(c) });
-      expect(hashes, c.name).toEqual(BEFORE_WILD2[c.name] ?? BEFORE_WILD3[c.name] ?? EXPECTED[c.name]);
+      expect(hashes, c.name).toEqual(BEFORE_WILD2[c.name] ?? BEFORE_WILD3[c.name] ?? PRE9[c.name]);
     }
   });
 
   it('with the third Wild playtest\'s rule changes switched off, every case hashes as before them', () => {
     for (const c of CASES) {
       const { hashes } = hashCase(c, { ...WILD3_OFF, ...owner13Off(c) });
-      expect(hashes, c.name).toEqual(BEFORE_WILD3[c.name] ?? BEFORE_FT5[c.name] ?? EXPECTED[c.name]);
+      expect(hashes, c.name).toEqual(BEFORE_WILD3[c.name] ?? BEFORE_FT5[c.name] ?? PRE9[c.name]);
     }
   });
 
@@ -309,11 +324,21 @@ describe('simulation determinism', () => {
   // in reach, a resumed return, the plunge pool's rest or a faint scent at the fork. Switched off they hash the same.
   it('with the sixth Wild playtest\'s river rules switched off, every case hashes as with them on', () => {
     const WILD6_OFF = { 'return.escapePath': 0, 'return.bearReact': 0.9, 'return.bearWarningMax': 2.6, 'return.goMarkClear': 0, 'return.goBack': 10, 'return.poolRestHold': 0, 'return.siblingSameHome': 0, 'return.forkMisbranchScale': 1, 'return.forkClearReach': 0 };
-    for (const c of CASES) expect(hashCase(c, { ...WILD6_OFF, ...owner13Off(c) }).hashes, c.name).toEqual(BEFORE_OWNER13[c.name] ?? EXPECTED[c.name]);
+    for (const c of CASES) expect(hashCase(c, { ...WILD6_OFF, ...owner13Off(c) }).hashes, c.name).toEqual(BEFORE_OWNER13[c.name] ?? PRE9[c.name]);
+  });
+
+  // The river rules after the AI playtests of round 8 (docs/aiplay/fixes-river8.md: a warning lengthened once when the
+  // swipe comes to reach the fish late, quiet practice-ledge hops, every lure's line) moved no hash: the return case
+  // never meets a bear's warning, the ledge or a lure's swing within reach. Switched off they hash the same, and they
+  // write nothing to the stage scratch (bearWarn, luresSaid).
+  it('with the eighth AI playtests\' river rules switched off, every case hashes as with them on', () => {
+    const RIVER8_OFF = { 'return.bearLateReach': 0, 'return.practiceHints': 1, 'return.lureEachSay': 0 };
+    for (const c of CASES) expect(hashCase(c, { ...RIVER8_OFF, ...owner13Off(c) }).hashes, c.name).toEqual(BEFORE_OWNER13[c.name] ?? PRE9[c.name]);
+    for (const c of CASES) expect(hashCase(c, RIVER8_OFF).hashes, c.name).toEqual(PRE9[c.name]);
   });
 
   it('with the Wild grounds bear\'s warning back at 1.6 s (before the owner\'s decision of 13 Dec), every case hashes as before it', () => {
-    for (const c of CASES) expect(hashCase(c, owner13Off(c)).hashes, c.name).toEqual(BEFORE_OWNER13[c.name] ?? EXPECTED[c.name]);
+    for (const c of CASES) expect(hashCase(c, { ...POLISH9_OFF, ...owner13Off(c) }).hashes, c.name).toEqual(BEFORE_OWNER13[c.name] ?? PRE9[c.name]);
   });
 
   it('with smolt.warnGap and smolt.sayAgainGap at 0 the smolt run hashes as before the AI playtests\' predator fixes', () => {
@@ -324,6 +349,10 @@ describe('simulation determinism', () => {
   it('with smolt.bankSlide at 0 the smolt run hashes as before the bank slide (AI first-timer, round three)', () => {
     const c = CASES.find((k) => k.name === 'smolt')!;
     expect(hashCase(c, { 'smolt.bankSlide': 0 }).hashes).toEqual(['d5b015bc', 'a16e415d', '2ff3d3ae', '1ddaf56b']);
+  });
+
+  it('with round 9\'s polish switched off (school keeping up, a calmer estuary once ready), every case hashes as before it', () => {
+    for (const c of CASES) expect(hashCase(c, POLISH9_OFF).hashes, c.name).toEqual(BEFORE_POLISH9[c.name] ?? PRE9[c.name]);
   });
 
   it('a Wild egg case with a sibling restarting the nest hashes as before with the shorter nest switched off', () => {

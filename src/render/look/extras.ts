@@ -16,6 +16,7 @@ import { BEDS, type BedName, type SurfaceName } from './lookConfig';
 import { surfacePlace, textureUrl } from './surfaces';
 import { BED_FILES, BED_OVERLAYS, BED_SCANS, EXTRAS_ON, FILM, FILM_SURFACES, PLANT_FILES, PLANT_LOOK, PLANT_MEAN, PLANT_PROFILES, PLANT_REGIONS, type PlantKind } from './extrasConfig';
 import { LOOK_TUNE, type LookExtras } from './look';
+import { coatFor, patchCoat, patchSkin, skinFor } from './skin';
 
 // ---------------------------------------------------------------------------
 // The plant atlas
@@ -396,4 +397,10 @@ function patch(shader: { vertexShader: string; fragmentShader: string }): void {
   shader.fragmentShader = shader.fragmentShader.replace('/*XP*/', FRAG_PARS).replace('/*X0*/', COLOR_PRE).replace('/*X1*/', COLOR_POST);
 }
 
-export const EXTRAS: LookExtras = { plants: (d, o) => (off('xPlants') ? null : plantGeometry(d, o)), material, patch };
+export const EXTRAS: LookExtras = {
+  plants: (d, o) => (off('xPlants') ? null : plantGeometry(d, o)),
+  material,
+  patch,
+  // The third round (docs/look3.md); `?looktune={"xSkin":0}` leaves it out, for measuring (look.ts lookSkin).
+  skin: { fish: skinFor, patchFish: patchSkin, coat: coatFor, patchCoat },
+};

@@ -52,7 +52,8 @@ export class Input {
       this.down.add(e.code);
       if (action && (SWIM_ACTIONS as readonly string[]).includes(action)) e.preventDefault();
       const ui = action ? UI_CODE[action] : undefined;
-      if (ui) this.onKey(ui);
+      // The view key acts on its press and its hold (viewKey.ts): a key repeat is neither.
+      if (ui && !(e.repeat && action === 'view')) this.onKey(ui);
     });
     window.addEventListener('keyup', (e) => this.down.delete(e.code));
     window.addEventListener('blur', () => {
@@ -122,6 +123,11 @@ export class Input {
 
   touchUp(id: number): void {
     this.touch.up(id);
+  }
+
+  /** True while any bound key, the gamepad or a touch control holds this action (the view key's hold, viewKey.ts). */
+  isHeld(a: Action): boolean {
+    return this.held(a);
   }
 
   /** True while any bound key, the gamepad or a touch control holds this action. */

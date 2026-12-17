@@ -13,6 +13,7 @@ import { AudioEngine } from '../audio/engine';
 import type { Phase } from '../audio/mood';
 import paramFile from '../data/params.json';
 import { Input } from '../input/input';
+import { ViewKey } from '../input/viewKey';
 import { Renderer } from '../render/Renderer';
 import { Graphics, isQualitySetting, quality } from '../render/quality';
 import { detectSoftwareGL } from '../render/qualityRender';
@@ -41,7 +42,7 @@ import type { DebugPanel } from './debugPanel';
 import { PlayLog } from '../telemetry/playLog';
 import { access } from '../ui/accessibility';
 import { Messages, screenId } from './messages';
-import { addedWarningLines, fatAwareLine, heldBack, placeLine, strayLine } from './captionConfig';
+import { addedWarningLines, bearWay, bearWayLine, fatAwareLine, goLine, heldBack, lakeBearLine, lakeWaitLine, lureLine, placeLine, strayLine } from './captionConfig';
 import { atFallsPool, inRapids } from '../ui/wayCues';
 import { fryTwoHunters } from '../render/threats';
 import { buildSave } from './saving';
@@ -200,6 +201,10 @@ export class App {
     // update, which also sets it): a warning in a stage's first frame had the ordinary words.
     useDocWords(access().documentaryView);
     const w = this.world;
+    // The view key: acted on when it comes up, or held long enough for first person (viewKey.ts).
+    const viewAct = this.viewKey.step(now, this.input.isHeld('view'));
+    if (viewAct === 'toggle') this.toggleView();
+    else if (viewAct === 'first') this.renderer.firstPerson();
     // "Let the season pass" runs the rest of the season in one step, a frozen moment on a slow device: its card is
     // put up first and painted, and the pass runs on the next frame (src/ui/seasonCover.ts; bug hunt 8).
     const passNow = this.passPending(w);
@@ -278,7 +283,9 @@ export class App {
           if (ev.key === 'smolt.mainChannel' || ev.key === 'smolt.sideChannel') this.smoltChannel = ev.key === 'smolt.sideChannel' ? 'side' : 'main';
           // Low on fat, a bear line offers only the wait out of reach (captionConfig.ts fatAwareLine).
           // A stray adult's own words where a line calls this river its home (captionConfig.ts strayLine).
-          const key = this.world ? strayLine(placeLine(fatAwareLine(ev.key, this.world.stageId, this.world.progress.fat), inRapids(this.world), atFallsPool(this.world)), this.world.strayAdult) : ev.key;
+          // A bear's line says the way out its mark shows (captionConfig.ts bearWayLine), a lure's that a hook is more
+          // than low fat can pay (lureLine); a bear's second missed swipe at this fish says it rests long now (goLine).
+          const key = this.world ? goLine(lakeWaitLine(strayLine(this.bearLine(placeLine(fatAwareLine(lureLine(ev.key, this.world.progress.fat), this.world.stageId, this.world.progress.fat), inRapids(this.world), atFallsPool(this.world))), this.world.strayAdult), this.world), this.world) : ev.key;
           // "Sink deeper" while the pocket's still water says crawl out (AI first-timer round 4): not said then.
           if (this.world && heldBack(key, this.world)) continue;
           this.messages.caption(key, ev.vars);
@@ -295,7 +302,13 @@ export class App {
     }
     // Every bear warning on the return says something (keyboard-and-voice playtest: the sim says its bear line once a
     // stage, so a second bear took the last fish of the brood with no caption and nothing read aloud).
-    if (this.world && !this.world.challenge && this.world.status === 'playing') for (const id of addedWarningLines(events, this.world.stageId, atFallsPool(this.world), fryView(this.world)?.phase === 'lesson', fryTwoHunters(this.world), this.world.stageId === 'spawn' && bearSwipeAtHer(this.world))) this.messages.caption(fatAwareLine(id, this.world.stageId, this.world.progress.fat));
+    if (this.world && !this.world.challenge && this.world.status === 'playing') for (const id of addedWarningLines(events, this.world.stageId, atFallsPool(this.world), fryView(this.world)?.phase === 'lesson', fryTwoHunters(this.world), this.world.stageId === 'spawn' && bearSwipeAtHer(this.world))) this.messages.caption(this.bearLine(fatAwareLine(lakeBearLine(id, this.world), this.world.stageId, this.world.progress.fat)));
+  }
+
+  /** A return bear line as the way out of its reach is now (captionConfig.ts bearWayLine). */
+  private bearLine(id: string): string {
+    const w = this.world;
+    return w && w.stageId === 'return' ? bearWayLine(id, bearWay(w), w.body.pos.x) : id;
   }
 
   /** "Let the season pass" pressed and not yet run by a sim step (the season cover's frame logic, seasonCover.ts). */
@@ -340,7 +353,7 @@ export class App {
     if (this.journalKey(code)) return;
     if (code === 'Escape' && this.mode === 'playing') this.pause();
     else if (code === 'Escape') this.menuBack();
-    else if (code === 'KeyV') this.toggleView();
+    else if (code === 'KeyV') this.viewKey.press(performance.now());
     else if (code === 'KeyH') this.hudDetailed = !this.hudDetailed;
     else if (code === 'KeyM') this.toggleMute();
   }
@@ -351,9 +364,12 @@ export class App {
     if (!this.menuNav.back() && this.mode === 'paused') this.resume();
   }
 
-  /** Third-person or first-person camera. */
+  /** The view key (viewKey.ts): a tap switches chase and high (and leaves first person), a hold goes to first person. */
+  private readonly viewKey = new ViewKey();
+
+  /** Chase or high view; from first person, back to the one it came from. */
   toggleView(): void {
-    this.renderer.cycleView();
+    this.renderer.toggleView();
   }
 
   setHudVisible(visible: boolean): void {

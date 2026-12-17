@@ -37,7 +37,7 @@ Your fish carries heritable traits (size, run timing, years at sea, homing, body
 | Shift | Burst: fast, but burns energy |
 | E | Act: dig or cover the redd, or dart in as a jack |
 | R | Let the season pass (a female guarding her eggs, once offered) |
-| V | Camera: low chase, high, or first-person |
+| V | Camera: tap for the low chase or high view, hold for first-person |
 | H | Show details: energy, fat, oxygen, growth, depth |
 | J | Field journal |
 | P | Photo mode |

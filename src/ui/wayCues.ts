@@ -19,7 +19,7 @@
  */
 import { alevinView } from '../sim/stages/egg';
 import { fallsView, RAPIDS_START } from '../sim/stages/falls';
-import { bearEscapeView, bearGoView, escapeStillGood, forkWay, hookView, returnLayout, type BearEscape } from '../sim/stages/return';
+import { bearEscapeView, bearGoView, escapeStillGood, forkWay, hookView, hotWaitView, openWay, returnLayout, bearOutOfReach, type BearEscape, type BearGo } from '../sim/stages/return';
 import { lakeHomeView } from '../sim/stages/returnLake';
 import { bankTurnSide } from './riverWay';
 import { FALLS_WAY, fallsWayPoint } from './fallsWay';
@@ -131,9 +131,58 @@ export class EscapeHold {
   }
 }
 
+/**
+ * The go mark's lane, kept (AI Wild playtest 8, T663-697: after each swipe the "go now" ring moved ahead and to one side
+ * as the player steered at it, 10-15 s of zigzag per bear). bearGoView picks the lane afresh each frame from where the
+ * fish is (the first lane it can reach in a straight line, return.ts goLane), so as the fish moved the lane did too.
+ * Once shown for a bear's rest, the lane stays while the way to it is still open water (return.ts openWay); its depth
+ * follows the fish as before. A new bear, a new stage of the way (round the divider's end, then past) or a lane that
+ * is no longer reachable takes the view's own. Null whenever bearGoView is.
+ */
+export class GoHold {
+  private key = '';
+  private bear = '';
+  private x = 0;
+  private z = 0;
+  /** How long the view has pointed at another stage of the way (another x) than the one held. */
+  private other = 0;
+  private lastTime = 0;
+
+  view(w: World): BearGo | null {
+    const g = bearGoView(w);
+    const dt = Math.max(0, Math.min(0.1, w.time - this.lastTime));
+    this.lastTime = w.time;
+    if (!g || g.bear === undefined) {
+      this.key = '';
+      this.bear = '';
+      return g;
+    }
+    const bear = `${w.fish.id}|${w.stageIndex}|${g.bear}`;
+    const a = w.arena;
+    const held = (x: number, z: number): BearGo => ({ ...g, at: { x, y: Math.max(a.floor(x, z) + 0.6, Math.min(a.surfaceY - 0.5, w.body.pos.y)), z } });
+    // Another stage of the way (round the divider's end, or on into the branch) is taken once the view has pointed
+    // there for `GO_HOLD.switch` s (AI Wild playtest 8, T1137-1146: near the fork the two swapped as the fish crossed the
+    // river's middle, and the mark jumped 5 u back and forth), or at once if the held point can no longer be reached.
+    if (bear === this.bear && Math.abs(g.at.x - this.x) > 0.05) {
+      this.other += dt;
+      if (this.other < GO_HOLD.switch && openWay(w, w.body.pos, this.x, this.z)) return held(this.x, this.z);
+    } else this.other = 0;
+    const key = `${bear}|${g.at.x.toFixed(1)}`;
+    if (key === this.key && this.z !== g.at.z && openWay(w, w.body.pos, g.at.x, this.z)) return held(g.at.x, this.z);
+    this.key = key;
+    this.bear = bear;
+    this.x = g.at.x;
+    this.z = g.at.z;
+    this.other = 0;
+    return g;
+  }
+}
+
+/** GoHold: seconds the go view must point at another stage of the way before the mark moves there. */
+export const GO_HOLD = { switch: 0.8 };
+
 /** The go mark while a river bear rests after a swipe that missed (null otherwise). */
-export function goMark(w: World, project: Project): ThreatMarker | null {
-  const g = bearGoView(w);
+export function goMark(w: World, project: Project, g: BearGo | null = bearGoView(w)): ThreatMarker | null {
   if (!g) return null;
   return { ...placeOnScreen(project(g.at.x, g.at.y, g.at.z)), label: GO_LABEL, hot: false, opening: true, left: g.left, dy: g.at.y - w.body.pos.y };
 }
@@ -155,6 +204,37 @@ export function ledgeMark(w: World, project: Project): ThreatMarker | null {
   const x = (f.practiceX[0] + f.practiceX[1]) / 2;
   const z = (f.practiceZ[0] + f.practiceZ[1]) / 2;
   return { ...placeOnScreen(project(x, w.arena.surfaceY - 0.5, z)), label: 'ledge · hop', hot: false, opening: true };
+}
+
+/**
+ * The hold chip: its caption, or null. Out of reach in water warm enough to build heat stress, with cooler water near,
+ * it says to drop back to that instead (AI Wild playtest 9: "hold your place" left a fish in 25 °C water, where it died
+ * of heat; return.ts hotWaitView).
+ */
+export function holdChipId(w: World): string | null {
+  if (!bearOutOfReach(w)) return null;
+  return hotWaitView(w)?.cool ? 'return.cue.holdHot' : 'return.cue.hold';
+}
+
+/** The cooler water a fish waiting out a bear in warm water is sent to (return.ts hotWaitView), or null. */
+export function coolMark(w: World, project: Project): ThreatMarker | null {
+  const c = hotWaitView(w)?.cool;
+  if (!c) return null;
+  return { ...placeOnScreen(project(c.at.x, c.at.y, c.at.z)), label: COOL_LABEL, hot: false, opening: true, dy: c.at.y - w.body.pos.y };
+}
+
+/** The cool-water mark's words (AI Wild playtest 9). */
+export const COOL_LABEL = 'cool water · wait here';
+
+/**
+ * How far up the rapids the fish is, as a whole percentage (AI Wild playtest 8: with fat as the clock, nothing showed
+ * progress up the rapids), or null outside them. Pure.
+ */
+export function rapidsProgress(w: World): number | null {
+  if (!inRapids(w)) return null;
+  const f = fallsView(w)!;
+  const share = (w.body.pos.x - f.rapidsStart) / (f.poolStart - f.rapidsStart);
+  return Math.round(Math.max(0, Math.min(1, share)) * 10) * 10;
 }
 
 /** The hooked chip's caption and vars, or null when not hooked. */
@@ -332,7 +412,28 @@ export const STUCK = {
    */
   headwayAfter: 3,
   headwayGain: 1.5,
+  /**
+   * Against the bank (AI playtests 9: above the falls a fish nosed into the narrow river's banks again and again with
+   * nothing on screen; sliding along a bank it made headway, so it was never "stuck"): swimming (thrust at least
+   * `bankThrust`) with the bank just ahead of the nose (`ahead`, `bankWater`) for `bankAfter` s shows the upstream mark
+   * in the home river and a chip naming the turn toward the way on, anywhere on the return; it goes once the nose has
+   * been clear of the bank for `bankClear` s.
+   */
+  bankThrust: 0.2,
+  bankAfter: 0.8,
+  bankClear: 0.6,
 } as const;
+
+/**
+ * Which of the stuck and bank cues are on (all, in the game). Tests turn them off for the build before the AI playtests
+ * of round 9 (docs/aiplay/fixes-nav9.md): `bank`, the bank cue; `current`, telling a fish held by the current from one
+ * held by a bank.
+ */
+export interface StuckCues {
+  bank: boolean;
+  current: boolean;
+}
+export const ALL_STUCK_CUES: StuckCues = { bank: true, current: true };
 
 /**
  * Stuck and lost on the return (AI Wild playtest 3: a fish pushed its nose into a bank for 70 s, fat falling from 87%
@@ -358,6 +459,12 @@ export class StuckWatch {
   private sideAt = 0;
   /** Stage time a river bear last warned, struck or rested with a go time open. */
   private bearAt = -Infinity;
+  /**
+   * A bear warns, strikes or rests with its go time open this frame: the way is its own marks' (out of reach, cool water,
+   * go now), so no "upstream" mark points back up at it (review 21: pressed along a bank for 0.8 s while dropping back out
+   * of a bear's reach, the bank cue brought "upstream" toward the bear beside "out of its reach here: hold your place").
+   */
+  private bearNow = false;
   /** Swimming on the spot (the chip). */
   stuck = false;
   /** Which way to turn off the bank (riverWay.ts bankTurnSide), chosen as the chip comes and held while it stays. */
@@ -368,6 +475,22 @@ export class StuckWatch {
   noHeadway = false;
   private hwX = -Infinity;
   private hwT = 0;
+  /** Seconds pressing into the bank, and seconds since the nose was last against it. */
+  private bankT = 0;
+  private bankFree = 0;
+  /**
+   * Against the bank for `STUCK.bankAfter` s (the bank chip; in the home river the upstream mark), sliding along it or
+   * held by it.
+   */
+  bank = false;
+  /**
+   * Why a stuck fish gets nowhere: a bank or rock ahead of it ('bank'), or, facing upstream with open water ahead, the
+   * current ('current': AI Wild playtest 9, a weak, heat-stressed fish was told "stuck: turn right, away from the bank"
+   * mid-river, where turning does nothing and the water by the banks is slower). Null while not stuck.
+   */
+  pinned: 'bank' | 'current' | null = null;
+
+  constructor(private readonly cues: StuckCues = ALL_STUCK_CUES) {}
 
   /** `known`: the fork's other branch has been tried (BranchMemory), as the home mark is given it. */
   /**
@@ -387,9 +510,13 @@ export class StuckWatch {
       this.noWayT = 0;
       this.leaveSaid = false;
       this.bearAt = -Infinity;
+      this.bearNow = false;
       this.noHeadway = false;
       this.hwT = 0;
       this.hwX = -Infinity;
+      this.bankT = this.bankFree = 0;
+      this.bank = false;
+      this.pinned = null;
     }
     this.leaving = false;
     if (w.stageId !== 'return' || w.challenge || !playing) return;
@@ -403,20 +530,35 @@ export class StuckWatch {
     const nowhere = along < STUCK.speed && (bankAhead || ground < STUCK.speed);
     if (b.thrust >= STUCK.pushing && nowhere && !atFalls) this.stuckT += dt;
     else if (along > STUCK.free || b.thrust < STUCK.pushing) this.stuckT = 0;
-    const was = this.stuck;
+    const was = this.stuck || this.bank;
     this.stuck = this.stuckT >= STUCK.after;
+    // Against the bank, sliding along it or not (STUCK.bankAfter).
+    if (b.thrust >= STUCK.bankThrust && bankAhead && !atFalls) {
+      this.bankT += dt;
+      this.bankFree = 0;
+    } else {
+      this.bankFree += dt;
+      if (this.bankFree >= STUCK.bankClear || b.thrust < STUCK.bankThrust) this.bankT = 0;
+    }
+    this.bank = this.cues.bank && this.bankT >= STUCK.bankAfter;
+    // Held by the current: facing upstream with open water ahead (not a bank to turn from).
+    this.pinned = !this.stuck ? null : this.cues.current && !bankAhead && Math.cos(b.yaw) > STUCK.upCos ? 'current' : 'bank';
+    const engaged = this.stuck || this.bank;
+    // A bear warning, striking, or resting after it swiped (its go time): its own marks lead (bearMarkPoint).
+    this.bearNow = w.live('bear').some((e) => e.state === 'warn' || e.state === 'strike') || !!bearGoView(w);
     // Where the upstream mark shows (point), the chip names the turn toward it (review 13: the two named opposite keys).
     // Where a way-on mark shows (the falls' mark, the fork's, or "upstream"), the chip keeps naming the turn toward it as
     // the fish turns, so the two never name opposite keys (AI Wild playtest 5: "stuck: turn right (D)" beside "upstream ·
     // turn left (A)"); it changes side only once the other turn is clearly shorter (STUCK.sideHold rad).
-    const mark = this.stuck ? (stuckMarkPoint(w, known, this, falls) ?? coast) : null;
-    if (this.stuck && mark) {
+    // While a bear warns the turn is toward its way out (review 21), as the play screen's marks name it.
+    const mark = engaged ? ((this.bearNow ? bearMarkPoint(w) : null) ?? stuckMarkPoint(w, known, this, falls) ?? coast) : null;
+    if (engaged && mark) {
       const d = turnNeeded(w, mark.x, mark.z);
       // (At both ends: nearly straight ahead, and nearly straight behind, where the shorter turn swaps sides with every
       // wobble of the heading; review 15.)
       if (!was || ((d > 0 ? 1 : -1) !== this.side && Math.abs(d) > STUCK.sideHold && Math.abs(d) < Math.PI - STUCK.sideHold)) this.side = d >= 0 ? 1 : -1;
       this.sideAt = this.stuckT;
-    } else if (this.stuck && !was) {
+    } else if (engaged && !was) {
       this.side = stuckTurnSide(w, known, coast, falls);
       this.sideAt = this.stuckT;
     } else if (this.stuck && this.stuckT - this.sideAt >= STUCK.retry) {
@@ -431,7 +573,7 @@ export class StuckWatch {
     // A bear warning, striking, or resting after it swiped (its go time): dropping back from it, as its marks say, is on
     // purpose, and so for a few seconds after (AI Wild playtest 5: following "out of reach · let go, drift back" brought
     // "You are swimming back down the home river toward the sea").
-    const bearNow = w.live('bear').some((e) => e.state === 'warn' || e.state === 'strike') || !!bearGoView(w);
+    const bearNow = this.bearNow;
     if (bearNow) this.bearAt = w.stageTime;
     const fleeing = bearNow || w.stageTime - this.bearAt < STUCK.bearAfter;
     if (inRiver && c < STUCK.downCos && b.thrust > 0.2 && !fleeing) this.downT += dt;
@@ -486,7 +628,7 @@ export class StuckWatch {
     if (!lay) return null;
     const f = w.body.pos;
     const inRiver = f.x > lay.coast && f.x < lay.riverEnd && Math.abs(f.z - lay.homeMouth) <= lay.riverHalf + 1;
-    if (inRiver && (this.stuck || this.lostWay || this.noHeadway)) return this.upstreamAt(w, known);
+    if (inRiver && (this.stuck || this.lostWay || this.noHeadway || this.bank)) return this.upstreamAt(w, known);
     // Back out at the coast the home river's mouth is marked by coastWay.ts (homeMouthMark), one mark for both (review 12:
     // this watch and coastWay each drew a "home river" ring there).
     return null;
@@ -504,7 +646,7 @@ export class StuckWatch {
     const f = w.body.pos;
     const inRiver = f.x > lay.coast && f.x < lay.riverEnd && Math.abs(f.z - lay.homeMouth) <= lay.riverHalf + 1;
     if (!inRiver) return null;
-    if (this.stuck || this.lostWay || this.noHeadway || this.turnedT >= STUCK.docTurned || this.noWayT >= STUCK.docNoWay) return this.upstreamAt(w, known);
+    if (this.stuck || this.lostWay || this.noHeadway || this.bank || this.turnedT >= STUCK.docTurned || this.noWayT >= STUCK.docNoWay) return this.upstreamAt(w, known);
     return null;
   }
 
@@ -513,6 +655,9 @@ export class StuckWatch {
     const lay = returnLayout(w);
     if (!lay) return null;
     const f = w.body.pos;
+    // Not while a bear warns or its go time is open: "upstream" pointed back at the bear beside its out-of-reach, cool
+    // water and go marks (review 21).
+    if (this.bearNow) return null;
     {
       // One mark per place (merge of the phone, first-timer and Wild fixes of 13 Dec): in the plunge pool the falls'
       // own mark leads (fallsWay.ts), and by the fork its HOME or "back out" mark does (forkWay), so "upstream" never
@@ -612,6 +757,14 @@ function stuckMarkPoint(w: World, known: boolean, watch: StuckWatch, falls?: { x
   const inRiver = !!lay && f.x > lay.coast && f.x < lay.riverEnd && Math.abs(f.z - lay.homeMouth) <= lay.riverHalf + 1;
   if (!inRiver) return null;
   return (inPlungePool(w) ? poolMark(w, falls) : null) ?? forkWay(w, known)?.at ?? watch.point(w, known)?.at ?? null;
+}
+
+/**
+ * Where a bear's own marks send the fish while it warns or rests (review 21): out of its reach (bearEscapeView), the
+ * cooler water to wait in (hotWaitView), or past it in its go time (bearGoView); else null. Pure.
+ */
+function bearMarkPoint(w: World): { x: number; z: number } | null {
+  return bearEscapeView(w)?.at ?? hotWaitView(w)?.cool?.at ?? bearGoView(w)?.at ?? null;
 }
 
 /** The plunge pool's mark: as shown (`falls`, FallsWay.shown()), or worked out afresh when not given. */

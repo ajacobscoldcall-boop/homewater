@@ -74,7 +74,7 @@ export function showSetup(app: App): void {
     showScreen(
       h(
         'div',
-        { class: 'panel' },
+        { class: 'panel setup' },
         h('h2', {}, 'Start a lineage'),
         firstRun
           ? h(
@@ -115,6 +115,9 @@ export function showSetup(app: App): void {
           { class: 'row sticky-actions' },
           h('button', { id: 'btn-setup-back', 'data-back': true, onclick: () => void readSave().then((s) => showTitle(app, s)) }, 'Back'),
           h('p', { class: 'setup-summary muted small', id: 'setup-summary', 'aria-live': 'polite' }, setupSummary({ preset, sex: preset === 'jack' ? 'M' : sex, habitat, riverMode, difficulty })),
+          // AI first-timer round 8: the pinned row covered the cards below it, which showed faintly through, and nothing
+          // said more choices lay below; it says so while they do (setupMore).
+          h('p', { class: 'setup-more muted small', id: 'setup-more', 'aria-hidden': 'true', hidden: true }, 'More choices below'),
           h(
             'button',
             {
@@ -136,9 +139,32 @@ export function showSetup(app: App): void {
         ),
       ),
     );
+    setupMore();
   };
   render();
 }
+
+/** Show "More choices below" in the pinned row while the setup page scrolls on past it (AI first-timer round 8). */
+function setupMore(): void {
+  const screen = document.getElementById('screen');
+  const more = document.getElementById('setup-more');
+  if (!screen || !more) return;
+  const update = () => {
+    if (!more.isConnected) {
+      screen.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      return;
+    }
+    more.hidden = screen.scrollHeight - screen.scrollTop - screen.clientHeight <= SETUP_MORE_SLACK;
+  };
+  screen.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+  update();
+  requestAnimationFrame(update);
+}
+
+/** Pixels of the setup page that may lie below the fold before "More choices below" shows. */
+const SETUP_MORE_SLACK = 24;
 
 const PRESET_WORDS: Record<StartPreset, string> = { quick: 'quick start', custom: 'custom', jack: 'a jack' };
 const HOME_WORDS: Record<Habitat, string> = { creek: 'small creek', river: 'river', beach: 'lake beach' };

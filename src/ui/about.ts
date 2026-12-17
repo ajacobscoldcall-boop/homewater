@@ -31,7 +31,7 @@ function keys(): [string, string][] {
     [k('burst'), 'Burst: fast, but burns energy fast (and fat on the return): keep bursts short'],
     [k('act'), 'Act: dig or cover the redd, or dart in as a jack'],
     [k('pass'), 'Let the season pass: a female who has covered her eggs and guarded a while can end the season there'],
-    [k('view'), 'Camera: low chase, high, or first-person'],
+    [k('view'), 'Camera: tap to switch the low chase and high views, hold for first-person'],
     [k('details'), 'Show details: energy, fat, growth and depth, and on the return the water temperature, oxygen and heat stress'],
     [k('sound'), 'Sound on or off'],
     [k('journal'), 'Field journal'],

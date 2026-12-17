@@ -135,4 +135,4 @@ here: on one, texture reads cost far less than under software GL, so the ratio s
   drop them (behind stones, in eddies, at a pool's tail).
 - **Stones are still one scan each place**, and the code-built rocks and logs are smooth shapes under a scan; no scanned
   rock or driftwood models were added this round (Poly Haven's are 100,000 to 2,000,000 triangles: too heavy here).
-- **The models** (salmon, crowd, bear, char, gulls) remain the weakest part of every picture (`docs/look-test.md`).
+- **The models** (salmon, crowd, bear, char, gulls) remain the weakest part of every picture (`docs/look-test.md`). The third round (`docs/look3.md`) works on their skin.

@@ -13,6 +13,7 @@
  */
 import { fryView } from '../sim/stages/fry';
 import { smoltBirdCover, smoltSection, smoltView } from '../sim/stages/smolt';
+import { seasonPassHeldByBear } from '../sim/stages/spawn/seasonPass';
 import type { World } from '../sim/world';
 import { fryCharWay, tooShallowToDive, type ActiveThreat } from '../render/threats';
 
@@ -129,11 +130,10 @@ export class SmoltWayWatch {
     // the left key brings it back), held until it faces down the river again.
     if (cos > RIVER_WAY.turnBackCos) this.turnSide = 0;
     else if (cos < RIVER_WAY.turnCos && this.turnSide === 0) this.turnSide = Math.sin(b.yaw) > 0 ? -1 : 1;
-    // A merganser coming at this fish in the river: its line and mark say burst past it downstream, so where downstream
-    // is shows too (AI Wild playtest 7: "burst past it downstream" could not be followed once the fish had turned and the
-    // merganser's mark had swung from one side of the screen to the other).
-    const merg = !estuary && w.live('merganser').some((m) => m.state === 'warn' || m.state === 'dive' || (m.state === 'chase' && !m.value));
-    return { downstream: this.shown || bank || seaward || merg ? downstreamMark(w, seaward || estuary, this.turnSide) : null, bank, bankSide: this.bankSide };
+    // (A merganser coming at this fish had brought this mark too, AI Wild playtest 7; but bursting at "downstream · to the
+    // sea" took the fish straight into the bird, AI Wild playtest 8, T270-272. Its own green "past it · burst" mark beside
+    // the bird is the way now: threats.ts mergPass.)
+    return { downstream: this.shown || bank || seaward ? downstreamMark(w, seaward || estuary, this.turnSide) : null, bank, bankSide: this.bankSide };
   }
 }
 
@@ -254,4 +254,38 @@ export function fryWarmChip(w: World, sinceBite: number): { id: string; calm: bo
   if (w.body.pos.x < v.weedEdge) return { id: 'fry.cue.warmWeeds', calm: false };
   if (v.tod === 'dusk' || v.tod === 'dawn') return { id: 'fry.cue.warmFeed', calm: false };
   return { id: 'fry.cue.warm', calm: false };
+}
+
+/**
+ * Where "out past the weeds and deep" is (AI first-timer round 9, T107-111: over the weed shelf the warm-water chip said
+ * "Out past them and deep" and nothing showed which way out was; the fry wandered there for half a minute). While that
+ * chip would show and no hunter is after the fry: a mark `FRY_COOL.out` u past the weed edge, out from the shore, below
+ * the warm top layer (`fry.warmDepth` + `FRY_COOL.below`) but clear of the bed. Pure.
+ */
+export function fryCoolMark(w: World, sinceBite: number): ActiveThreat | null {
+  const chip = fryWarmChip(w, sinceBite);
+  if (chip?.id !== 'fry.cue.warmWeeds') return null;
+  if (w.live('merganser').some((m) => m.state === 'warn' || m.state === 'dive' || m.state === 'chase')) return null;
+  if (w.live('trout').some((t) => t.state === 'warn' || t.state === 'chase' || t.state === 'strike')) return null;
+  // Hidden in the weeds with a Dolly Varden about, the weeds are the place to be (fryCoverChip says so): no call out.
+  if (fryCoverChip(w)) return null;
+  const v = fryView(w)!;
+  const a = w.arena;
+  const x = Math.min(a.max.x - 1, v.weedEdge + FRY_COOL.out);
+  const z = Math.max(a.min.z + 1, Math.min(a.max.z - 1, w.body.pos.z));
+  const y = Math.max(a.floor(x, z) + FRY_COOL.bedClear, a.surfaceY - w.p.get('fry.warmDepth') - FRY_COOL.below);
+  const at = { x, y, z };
+  return { id: -21, kind: 'cool', marker: at, at, label: FRY_COOL.label, hot: false, opening: true };
+}
+
+/** fryCoolMark: `out` u past the weed edge, `below` u under the warm layer, at least `bedClear` u off the bed. */
+export const FRY_COOL = { out: 5, below: 1, bedClear: 0.8, label: 'cool water · out past the weeds' } as const;
+
+/**
+ * The season pass held by a bear (AI first-timer round 9, item 8: guarding after the eggs were covered, the pass the
+ * guide had named never came while a bear was about, and nothing said why). Touch showed it on the Pass button
+ * (leftovers 18); every screen now says it by the rings.
+ */
+export function passBearChip(w: World): { id: string; calm: boolean } | null {
+  return w.stageId === 'spawn' && seasonPassHeldByBear(w) ? { id: 'spawn.cue.passBear', calm: false } : null;
 }

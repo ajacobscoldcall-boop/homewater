@@ -14,7 +14,7 @@ import { crowdVigour } from '../sim/stages/spawn';
 import type { Entity, EntityKind } from '../sim/types';
 import type { World } from '../sim/world';
 import { CROWD_FX as C } from './crowdConfig';
-import { buildFishGeometry, type FishLook, type FishShape } from './fishMesh';
+import { buildFishGeometry, schoolSkin, type FishLook, type FishShape } from './fishMesh';
 import { quality } from './quality';
 import { SWIM_GLSL } from './swimWave';
 
@@ -90,6 +90,8 @@ export class CrowdLayer {
         );
     };
     mat.customProgramCacheKey = () => `crowd-fish-${mat.type}`;
+    // The photographic look's skin (docs/look3.md), as the player's own fish in spawning dress; the dead keep theirs dull.
+    if (k !== 'crowdCarcass') schoolSkin(mat, LOOK[k].look);
     return { geo, mat, max };
   }
 

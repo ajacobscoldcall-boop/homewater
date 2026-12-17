@@ -228,18 +228,30 @@ function stepSchool(w: World, dt: number): void {
   const g = geo(w);
   // Through the split the school keeps to the player's channel (its places are round the player; mateZ below).
   const mine: Channel = waterAt(g, b.pos.x, b.pos.z);
-  const flock = flockTuning(w.p, 'flock.smolt');
+  const tuned = flockTuning(w.p, 'flock.smolt');
+  // The school keeps up with a fish swimming on (AI Wild playtest 9: holding W the player left the school behind and
+  // was alone at the outlet; riding the current it stayed in the middle): while the player is not bursting, a
+  // school-mate may swim as fast as the player goes, × smolt.schoolKeepUp (0: the school's own top speed, as before).
+  const keep = w.p.get('smolt.schoolKeepUp');
+  const flock = keep > 0 && !b.burst ? { ...tuned, maxSpeed: Math.max(tuned.maxSpeed, keep * Math.hypot(b.vel.x, b.vel.z)) } : tuned;
   // Each school-mate's place: offsets behind and beside the player, plus a little wander.
   // Flocking (separation, alignment, cohesion, flight from strikes) works around those places.
+  // Led by where the player is going (smolt.schoolLead s of its own way through the water; AI Wild playtest 9): the pull
+  // to a place trails it by about speed / flock.smolt.anchor, so a fish swimming on found the school some 4 u behind its
+  // places, behind the camera. 0: places at the player, as before.
+  const lead = w.p.get('smolt.schoolLead');
+  const cp = lead > 0 ? currentAt(w, b.pos) : v3();
+  const lx = lead * (b.vel.x - cp.x * 0.9);
+  const lz = lead * (b.vel.z - cp.z * 0.9);
   flockStep(
     school,
     (f) => {
       const o = f.home ?? v3();
       return {
         pos: v3(
-          b.pos.x + h.x * o.x + side.x * o.z + Math.sin(w.stageTime * 1.3 + f.id) * 0.4,
+          b.pos.x + lx + h.x * o.x + side.x * o.z + Math.sin(w.stageTime * 1.3 + f.id) * 0.4,
           Math.min(-0.4, b.pos.y * 0.7 + o.y),
-          b.pos.z + h.z * o.x + side.z * o.z + Math.cos(w.stageTime * 1.1 + f.id) * 0.4,
+          b.pos.z + lz + h.z * o.x + side.z * o.z + Math.cos(w.stageTime * 1.1 + f.id) * 0.4,
         ),
       };
     },
@@ -342,7 +354,7 @@ function stepBirds(w: World, dt: number, section: SmoltSection): void {
   const where = waterAt(g, fish.x, fish.z);
   // Through the split the open main channel draws birds more often; under the side channel's roots none come.
   const split = !!g && inSplit(g, fish.x);
-  s.birdTimer -= split && where === 'main' ? dt / p.get('smolt.channel.mainBirdScale') : dt;
+  s.birdTimer -= (split && where === 'main' ? dt / p.get('smolt.channel.mainBirdScale') : dt) * readyCalm(w, section);
   // Under the roots the birds' clock waits, so a flock isn't due the moment the fish comes out into the open.
   if (split && where === 'side') s.birdTimer = Math.max(s.birdTimer, p.get('smolt.birdInterval') * 0.5);
   if (section !== 'outlet' && s.birdTimer <= 0 && !(split && where === 'side') && !predatorBusy(w)) {
@@ -464,10 +476,21 @@ function stepMergansers(w: World, dt: number, section: SmoltSection): void {
   }
 }
 
+/**
+ * Once the fish is ready for salt water in the estuary, the gulls' and the seals' clocks run at 1 / estuary.readyCalm
+ * (AI first-timer round 9, item 7: after the salt ring filled, about 40 s more of gull, seal, gull, seal on the way out
+ * to the end, "the estuary went on and on"). 1: as before.
+ */
+function readyCalm(w: World, section: SmoltSection): number {
+  if (section !== 'estuary') return 1;
+  const calm = w.p.get('estuary.readyCalm');
+  return calm > 1 && st(w).salt.ready >= w.p.get('estuary.readyDone') ? 1 / calm : 1;
+}
+
 function stepSeals(w: World, dt: number, section: SmoltSection): void {
   const p = w.p;
   const s = st(w);
-  s.sealTimer -= dt;
+  s.sealTimer -= dt * readyCalm(w, section);
   if (seaward(section) && s.sealTimer <= 0 && w.live('seal').length === 0 && !predatorBusy(w)) {
     const side = w.rng.chance(0.5) ? 1 : -1;
     // In the estuary the fish holds or swims slowly, so the seal shows farther off, seaward in the deep channel:

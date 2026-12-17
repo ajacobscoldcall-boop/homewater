@@ -14,6 +14,7 @@
  * scale (the salmon is about 1 unit, roughly 0.75 m).
  */
 import { injectLensFade, lensUniform } from './lensFade';
+import { lookSkin } from './look/look';
 import { createSculpin } from './sculpin';
 import * as THREE from 'three';
 import { bell, col, decal, finPatch, GeoBuilder, hash3, keyed, loft, noise3, ringPoint, smooth, spline, surfacePatch, surfaceStrip, tube, type Ring } from './geo';
@@ -63,12 +64,22 @@ function cached(key: string, build: () => THREE.BufferGeometry): THREE.BufferGeo
   return g;
 }
 
-function mat(opts: { roughness?: number; metalness?: number; transparent?: boolean } = {}): THREE.MeshStandardMaterial {
+function mat(opts: { roughness?: number; metalness?: number; transparent?: boolean } = {}, coat?: string): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: opts.roughness ?? 0.85, metalness: opts.metalness ?? 0, side: THREE.DoubleSide, transparent: opts.transparent ?? false });
   // Hunters at the lens (lensFade.ts): every animal carries the fade, off until the Renderer turns it on for a hunter.
   const on = lensUniform();
   m.userData.lensOn = on;
-  m.onBeforeCompile = (shader) => injectLensFade(shader, on);
+  // The photographic look's coats (look/skin.ts, docs/look3.md): the bear's fur and wet fur; one program for every animal.
+  const skin = lookSkin();
+  const co = skin?.coat(coat ?? '');
+  if (co) (m as unknown as { defines: Record<string, string> }).defines = { ...((m as unknown as { defines?: Record<string, string> }).defines ?? {}), ...co.defines };
+  m.onBeforeCompile = (shader) => {
+    injectLensFade(shader, on);
+    if (co) {
+      Object.assign(shader.uniforms, co.uniforms);
+      skin!.patchCoat(shader);
+    }
+  };
   m.customProgramCacheKey = () => 'animal';
   return m;
 }
@@ -315,7 +326,7 @@ function bodyTufts(b: GeoBuilder, ringAt: (x: number) => Ring, x0: number, x1: n
 }
 
 export function createBear(): Animal {
-  const material = mat({ roughness: 0.95 });
+  const material = mat({ roughness: 0.95 }, 'bear');
   const lo = quality.fishDetail === 'low';
   const key = lo ? 'lo' : 'hi';
   const torsoRing = (x: number) => ringFrom(BEAR_TORSO, x);
@@ -668,7 +679,7 @@ function gullWing(face: number): THREE.BufferGeometry {
 }
 
 export function createGull(): Animal {
-  const material = mat({ roughness: 0.7 });
+  const material = mat({ roughness: 0.7 }, 'gull');
   const body = cached('gull-body', () => {
     const b = new GeoBuilder();
     const [x0, x1] = span(GULL_BODY);
@@ -854,7 +865,7 @@ function eagleLegs(): THREE.BufferGeometry {
  * spread and drooped over a meal).
  */
 export function createEagle(): Animal {
-  const material = mat({ roughness: 0.8 });
+  const material = mat({ roughness: 0.8 }, 'eagle');
   const body = cached('eagle-body', () => {
     const b = new GeoBuilder();
     const [x0, x1] = span(EAGLE_BODY);
@@ -1052,7 +1063,7 @@ const MERG_BILL: number[][] = [
 ];
 
 export function createMerganser(male: boolean): Animal {
-  const material = mat({ roughness: 0.75 });
+  const material = mat({ roughness: 0.75 }, 'merganser');
   const key = male ? 'm' : 'f';
   const body = cached(`merg-body-${key}`, () => {
     const b = new GeoBuilder();
@@ -1385,7 +1396,7 @@ function whisker(b: GeoBuilder, at: THREE.Vector3, dir: THREE.Vector3, bend: THR
 }
 
 export function createSeal(): Animal {
-  const material = fishMaterial({ transparent: true, roughness: 0.55, metalness: 0.05 });
+  const material = fishMaterial({ transparent: true, roughness: 0.55, metalness: 0.05, skin: 'seal' });
   const mesh = new THREE.Mesh(buildSealGeometry(), material);
   const root = new THREE.Group();
   root.add(mesh);
@@ -1517,7 +1528,7 @@ export function buildOrcaGeometry(): THREE.BufferGeometry {
 }
 
 export function createOrca(): Animal {
-  const material = fishMaterial({ vertical: true, roughness: 0.35, metalness: 0.05 });
+  const material = fishMaterial({ vertical: true, roughness: 0.35, metalness: 0.05, skin: 'orca' });
   const mesh = new THREE.Mesh(buildOrcaGeometry(), material);
   const root = new THREE.Group();
   root.add(mesh);
@@ -1660,7 +1671,7 @@ export function buildSharkGeometry(): THREE.BufferGeometry {
 }
 
 export function createShark(): Animal {
-  const material = fishMaterial({ roughness: 0.5, metalness: 0.05 });
+  const material = fishMaterial({ roughness: 0.5, metalness: 0.05, skin: 'shark' });
   const mesh = new THREE.Mesh(buildSharkGeometry(), material);
   const root = new THREE.Group();
   root.add(mesh);

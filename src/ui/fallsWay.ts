@@ -23,7 +23,7 @@
  * mark, or the leap ring's "bear: wait for its swipe", says what to do), in the air, or once over. Pure.
  */
 import { fallsView, isLipBear } from '../sim/stages/falls';
-import { returnLayout } from '../sim/stages/return';
+import { openWay, returnLayout } from '../sim/stages/return';
 import type { World } from '../sim/world';
 import type { ThreatMarker } from './hudView';
 import { placeOnScreen } from './vitals';
@@ -101,7 +101,12 @@ export function fallsWayPoint(w: World, onRun = false): FallsPoint | null {
     const up = lane || Math.hypot(b.pos.x - inX, b.pos.z - sz) < FALLS_WAY.sideReach;
     return { at: { x: up ? f.lipEnd + FALLS_WAY.sideTop : inX, y, z: sz }, label: FALLS_LABELS.side };
   }
-  if (Math.abs(b.pos.x - runX) > FALLS_WAY.reach && !running) return { at: { x: runX, y, z: f.notchZ }, label: FALLS_LABELS.run };
+  if (Math.abs(b.pos.x - runX) > FALLS_WAY.reach && !running) {
+    // Below the pool, only where the way to the foot is open water (AI Wild playtest 8: from the bank by the practice
+    // ledge "run from here" led into the bank; there the upstream mark, rock to rock, leads instead).
+    if (b.pos.x < f.poolStart && !openWay(w, b.pos, runX, f.notchZ)) return null;
+    return { at: { x: runX, y, z: f.notchZ }, label: FALLS_LABELS.run };
+  }
   return { at: { x: f.waveX, y, z: f.notchZ }, label: FALLS_LABELS.leap };
 }
 

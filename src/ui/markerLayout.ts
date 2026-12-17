@@ -321,6 +321,16 @@ export function layoutMarkers<T extends Placed>(ms: T[], keepOut: readonly Box[]
       } else m.label = '';
       rs = markerRects(m, vw, vh);
     }
+    // 4. An edge arrow inside the window (AI first-timer 8: one moved off a box at the right edge had its words running off
+    // the screen): what still sticks out is moved back in by as much. A ring stays on its target.
+    if (m.off && !inScreen(rs)) {
+      const b = bounds(rs);
+      const sx = b.l < margin ? margin - b.l : b.r > vw - margin ? vw - margin - b.r : 0;
+      const sy = b.t < margin ? margin - b.t : b.b > vh - margin ? vh - margin - b.b : 0;
+      m.x += sx / vw;
+      m.y += sy / vh;
+      rs = markerRects(m, vw, vh);
+    }
     done.push({ m, rs });
   }
   return ms;

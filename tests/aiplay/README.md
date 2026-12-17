@@ -13,6 +13,8 @@ player sees: a screenshot and the text that is visible on screen. It reads no si
   the fixed 60 Hz sim advances exactly that much), stops it again, takes a screenshot and prints the screen's text.
   Between turns nothing moves, however long the agent thinks.
 - `requestPointerLock` is stubbed, so steering stays on the keys and a lost lock never pauses the game.
+- `window.__hwRealTime` is set, so the game takes none of its test-automation shortcuts (the post-spawn sequence plays at
+  its real pace, about 3 s a card; before round 8 it ran in about a second under the harness).
 - Text comes only from visible DOM elements (`screenText.mjs`): visible means the browser's `checkVisibility` with
   opacity and visibility, a box inside the viewport and not faded below 15% by its ancestors. It is grouped by screen
   part (screen, caption, Field guide, objective, rings, chips, markers, details panel, journal chip) and followed by the

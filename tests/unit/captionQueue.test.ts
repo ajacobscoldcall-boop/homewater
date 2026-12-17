@@ -145,7 +145,9 @@ describe('caption configuration', () => {
 
   it('tiers', () => {
     expect(captionTier('smolt.bird')).toBe('warning');
-    expect(captionTier('egg.ready')).toBe('guide');
+    expect(captionTier('fry.controls')).toBe('guide');
+    // AI first-timer round 8: the swim-up line cuts in (it had waited behind a science line until the yolk was spent).
+    expect(captionTier('egg.ready')).toBe('warning');
     expect(captionTier('fry.intro')).toBe('science');
   });
 });

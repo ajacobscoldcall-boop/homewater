@@ -49,10 +49,14 @@ test('the initial download stays within its budget, and split-off screens are no
   console.log(`initial JS ${total.toFixed(1)} KB gzip (${js.join(', ')}); CSS ${css.map(gzKB).reduce((a, b) => a + b, 0).toFixed(1)} KB`);
   expect(total).toBeLessThan(INITIAL_JS_BUDGET_KB);
   for (const name of LAZY) expect(js.some((f) => f.includes(`/${name}-`))).toBe(false);
-  // The shipped params keep every value but not the notes (vite.config.ts, slimParams).
+  // The shipped params keep every value but not the notes, sources or units (vite.config.ts, slimParams).
   const entry = readFileSync(join(DIST, js.find((f) => /\/index-[\w-]+\.js$/.test(f))!), 'utf8');
-  expect(entry).toContain('see params.json');
+  expect(entry).toContain('sim.stepHz');
+  expect(entry).not.toContain('steps/s');
   expect(entry).not.toContain('Linear drag on velocity relative to the water.');
+  // The journal's titles stay for unlocking and its chip; its text loads with the journal's page (slimJournal).
+  expect(entry).toContain('An egg in the gravel');
+  expect(entry).not.toContain('Sockeye eggs are buried in a nest of gravel');
 });
 
 test('the name shows from the first paint, the title replaces it, and only the title’s files load first', async ({ page }) => {

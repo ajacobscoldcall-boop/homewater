@@ -365,17 +365,19 @@ describe('3. the egg: one order at a time', () => {
 });
 
 describe('1b. the edge arrow glyph points one way', () => {
-  it('the arrow is a narrow triangle, not a near-equilateral one that looks the same turned a third of the way round', async () => {
+  // AI playtests 8 (docs/aiplay/fixes-marks8.md): the narrow triangle this round made still read backwards at 10-14 px
+  // without an outline (its wide base was taken for the head), so it is now an arrow with a shaft, outlined dark
+  // (hudView.ts ARROW_PATH); tests/unit/aifixMarks8.test.ts checks its shape. Here: every style draws it taller than wide.
+  it('the arrow is drawn taller than wide in every style (one end is plainly the point)', async () => {
     const { readFileSync } = await import('node:fs');
     const css = readFileSync(new URL('../../src/ui/styles.css', import.meta.url), 'utf8');
     for (const sel of ['.threat .arrow {', '.threat.food .arrow {', '.threat.sighting .arrow {', ":root[data-threats='contrast'] .threat .arrow {"]) {
       const rule = css.slice(css.indexOf(sel), css.indexOf('}', css.indexOf(sel)));
       expect(rule, sel).toBeTruthy();
-      const half = Number(rule.match(/border-left(?:-width)?: (\d+)px/)![1]);
-      const tall = Number(rule.match(/border-bottom(?:-width)?: (\d+)px/)![1]);
-      // The tip's angle: well under the 60 degrees of an equilateral triangle (the old arrow's was 58).
-      const tip = (2 * Math.atan(half / tall) * 180) / Math.PI;
-      expect(tip, sel).toBeLessThan(40);
+      const wide = Number(rule.match(/width: ([\d.]+)px/)![1]);
+      const tall = Number(rule.match(/height: ([\d.]+)px/)![1]);
+      expect(tall / wide, sel).toBeGreaterThanOrEqual(1.4);
     }
   });
 });
+

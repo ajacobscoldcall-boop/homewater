@@ -21,7 +21,12 @@ export interface CaptionItem {
   /** Already cut once by a warning and put back: a second cut sends it to the journal (AI first-timer round 2: "Other
    *  sockeye… coming home too" was shown three times in 30 s between bear warnings). */
   requeued?: boolean;
+  /** When a warning cut it and it was put back (requeued): it may wait only `requeueKeepMs` from then. */
+  cutAt?: number;
 }
+
+/** Lines held off the screen while something they contradict is under way (CaptionQueue.hold). */
+export type HeldIds = ReadonlySet<string>;
 
 export interface ShownCaption extends CaptionItem {
   shownAt: number;
@@ -50,6 +55,8 @@ export class CaptionQueue {
   /** No new caption shows before this time (the gap after one fades). */
   private nextAt = 0;
   private events: QueueEvent[] = [];
+  /** Lines held back now (hold): they wait, not ageing, and one on screen gives way. */
+  private held: HeldIds = new Set();
 
   constructor(readonly cfg: CaptionQueueConfig = CAPTION_QUEUE) {}
 
@@ -114,7 +121,7 @@ export class CaptionQueue {
     } else if (cur && item.tier === 'warning' && cur.tier !== 'warning') {
       // Cut the line on screen; it comes back first if it had barely been seen.
       this.hide(cur, true);
-      if (now - cur.shownAt < this.cfg.requeueUnderMs && !cur.requeued) this.waiting.unshift({ id: cur.id, vars: cur.vars, tier: cur.tier, text: cur.text, at: now, requeued: true });
+      if (now - cur.shownAt < this.cfg.requeueUnderMs && !cur.requeued) this.waiting.unshift({ id: cur.id, vars: cur.vars, tier: cur.tier, text: cur.text, at: now, requeued: true, cutAt: now });
       this.nextAt = now; // a warning goes straight up
     }
     this.waiting.push(item);
@@ -125,11 +132,30 @@ export class CaptionQueue {
     }
   }
 
+  /**
+   * Hold these lines back while something they contradict is under way (AI first-timer round 8: "Ready for the sea:
+   * swim on out" came up while gulls were over the fish and the guide said dive): one waiting stays in its place
+   * without ageing, one on screen is cut and put back, and each shows once it is no longer held.
+   */
+  hold(ids: HeldIds, now: number): void {
+    this.held = ids;
+    for (const w of this.waiting) if (ids.has(w.id)) w.at = Math.max(w.at, now - 1);
+    const cur = this.current;
+    if (cur && ids.has(cur.id)) {
+      this.hide(cur, true);
+      this.waiting.unshift({ id: cur.id, vars: cur.vars, tier: cur.tier, text: cur.text, at: now, requeued: cur.requeued });
+      this.order();
+      this.nextAt = now;
+    }
+  }
+
   /** Advance to `now` (ms of play). Returns what changed since the last tick. */
   tick(now: number): QueueEvent[] {
-    // Lines that waited too long leave the queue.
+    // Lines that waited too long leave the queue; a line put back after a warning cut it is out of date sooner (AI
+    // first-timer round 8: "Free. The hook tore loose…" came back 7 s later, after a bear's warning and its "go now").
     this.waiting = this.waiting.filter((w) => {
-      if (now - w.at <= this.cfg.maxWaitMs[w.tier]) return true;
+      const limit = w.requeued && w.cutAt !== undefined ? Math.min(this.cfg.maxWaitMs[w.tier], this.cfg.requeueKeepMs) : this.cfg.maxWaitMs[w.tier];
+      if (now - w.at <= limit) return true;
       this.out(w, 'waited');
       return false;
     });
@@ -138,8 +164,9 @@ export class CaptionQueue {
       this.hide(cur, false);
       this.nextAt = now + this.cfg.gapMs;
     }
-    if (!this.current && this.waiting.length && now >= this.nextAt) {
-      const next = this.waiting.shift() as CaptionItem;
+    const nextUp = this.waiting.findIndex((w) => !this.held.has(w.id));
+    if (!this.current && nextUp >= 0 && now >= this.nextAt) {
+      const next = this.waiting.splice(nextUp, 1)[0] as CaptionItem;
       const shown: ShownCaption = { ...next, shownAt: now, durationMs: captionShowMs(next.text, this.cfg) };
       this.current = shown;
       this.events.push({ type: 'show', item: shown });
@@ -156,6 +183,7 @@ export class CaptionQueue {
 
   /** Clear everything (a new stage or a menu). Nothing goes to the journal. */
   clear(): void {
+    this.held = new Set();
     this.current = null;
     this.waiting = [];
     this.events = [];

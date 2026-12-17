@@ -28,6 +28,19 @@ export const SPEECH = {
     'return.bearAgain': 3000,
     'return.bear': 3000,
     'return.lake.bear': 3000,
+    // The same lines by the way out the mark shows (AI playtests round 8; captionConfig.ts bearWayLine).
+    'return.bearAgain.swim': 3000,
+    'return.bearAgain.clear': 3000,
+    'return.bear.swim': 3000,
+    'return.bear.clear': 3000,
+    'return.bearLowFat.swim': 3000,
+    'return.bearLowFat.clear': 3000,
+    'return.lake.bear.clear': 3000,
+    // Out of reach in warm water: wait in cooler water (AI Wild playtest 9; captionConfig.ts bearWay 'hot').
+    'return.bearHot': 3000,
+    // Each go time is its own (the bear swipes again after a fish that did not get past; AI Wild playtest 9).
+    'return.bearGo': 3000,
+    'return.bearGoLast': 3000,
     // The grounds bear coming for this fish, every time (review 17: it often comes again within 20 s on Wild).
     'spawn.bearAtYou': 3000,
     // Hunters the sim warns of again with each one that comes (smolt.ts sayWarning, every 12 s): the second estuary
@@ -44,6 +57,9 @@ export const SPEECH = {
     'ocean.seal': 8000,
     'ocean.orca': 8000,
     'ocean.shark': 8000,
+    'ocean.orcaAgain': 8000,
+    'ocean.sharkAgain': 8000,
+    'ocean.sealAgain': 8000,
   } as Readonly<Record<string, number>>,
   /**
    * A caption warning does not cut another caption warning (or an urgent Field guide step) heard less than this long

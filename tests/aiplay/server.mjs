@@ -98,6 +98,8 @@ await page.addInitScript(() => {
   Element.prototype.requestPointerLock = function () {
     return Promise.resolve();
   };
+  // Play as a person sees it: no test-automation shortcuts (the post-spawn sequence ran in a second; src/app/screens/endOfLife.ts).
+  window.__hwRealTime = true;
 });
 if (SPEECH) await page.addInitScript(installSpeechStub);
 await page.clock.install();

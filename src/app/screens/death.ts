@@ -9,7 +9,7 @@ import type { World } from '../../sim/world';
 import { addToArchive, readSave } from '../../save/save';
 import { $, h } from '../../ui/dom';
 import { playDeathBeat } from '../../ui/endSequence';
-import { caption, deathLineId, DEATH_TITLES, sexSymbol, siblingCarriesOn, STAGE_TITLES } from '../../ui/text';
+import { caption, deathBody, deathLineId, DEATH_TITLES, sexSymbol, siblingCarriesOn, STAGE_TITLES } from '../../ui/text';
 import type { Sex } from '../../sim/types';
 import { loadSetup, saveSetup } from '../setupMemory';
 import type { App } from '../App';
@@ -56,7 +56,7 @@ export function showDeath(app: App, w: World): void {
       { style: 'display:grid;gap:12px' },
       h('p', { class: 'label' }, `${w.fish.name} · ${STAGE_TITLES[w.stageId]}`),
       h('h2', {}, DEATH_TITLES[cause]),
-      h('p', {}, science),
+      ...(deathBody(DEATH_TITLES[cause], science) ? [h('p', {}, deathBody(DEATH_TITLES[cause], science))] : []),
       h('p', { class: 'muted', id: 'death-sibling' }, siblingCarriesOn(w.siblingsLeft, l.difficulty === 'wild')),
     );
     // Read aloud after the death line (keyboard-and-voice playtest: "four siblings left" and "the last of the brood"
@@ -85,7 +85,7 @@ export function showDeath(app: App, w: World): void {
         'div',
         { class: 'panel' },
         h('h2', {}, DEATH_TITLES[cause]),
-        h('p', {}, science),
+        ...(deathBody(DEATH_TITLES[cause], science) ? [h('p', {}, deathBody(DEATH_TITLES[cause], science))] : []),
         h('p', { id: 'death-brood' }, BROOD_GONE),
         h(
           'div',

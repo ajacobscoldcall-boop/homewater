@@ -9,6 +9,7 @@
  */
 import * as THREE from 'three';
 import type { Animal, AnimalPose } from './animals';
+import { injectLensFade, lensUniform } from './lensFade';
 import { col, decal, finPatch, GeoBuilder, keyed, loft, noise3, smooth as smoothstep, type Ring } from './geo';
 
 // x, centre y, top, bottom, half-width: tail (x = -1) to snout (x = 0).
@@ -136,7 +137,14 @@ function buildSculpinGeometry(): THREE.BufferGeometry {
 
 /** The sculpin as an animal (gallery and play). Pose: pitch tips the nose down; t sways it a little. */
 export function createSculpin(): Animal {
-  const mesh = new THREE.Mesh(buildSculpinGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
+  // Hunters at the lens (lensFade.ts): AI first-timer round 9 (T24) saw the sculpin's body drawn over the alevin, hiding
+  // it, as it probed right beside it; its parts between the camera and the alevin dither out as other hunters' do.
+  const on = lensUniform();
+  material.userData.lensOn = on;
+  material.onBeforeCompile = (shader) => injectLensFade(shader, on);
+  material.customProgramCacheKey = () => 'sculpin';
+  const mesh = new THREE.Mesh(buildSculpinGeometry(), material);
   const root = new THREE.Group();
   root.add(mesh);
   const a: Animal = {

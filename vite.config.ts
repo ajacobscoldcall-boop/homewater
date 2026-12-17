@@ -13,13 +13,37 @@ function slimParams(): Plugin {
     enforce: 'pre',
     transform(code, id) {
       if (!id.replace(/\\/g, '/').endsWith('/src/data/params.json')) return null;
-      const file = JSON.parse(code) as { notes?: string; params: { note?: string; source: string }[] };
+      const file = JSON.parse(code) as { notes?: string; params: { note?: string; source: string; units: string }[] };
       delete file.notes;
+      // Units and sources are for people reading params.json; the game never shows them (about 3 KB gzipped of the
+      // title's download), so the shipped copy keeps a short stand-in that still passes the loader's checks.
       for (const p of file.params) {
         delete p.note;
-        p.source = 'see params.json';
+        p.source = '-';
+        p.units = '-';
       }
       return { code: JSON.stringify(file), map: null };
+    },
+  };
+}
+
+/**
+ * The field journal as the game loads it at once: each entry's id, stage, title and unlock keys (all that unlocking
+ * and the "new journal entry" chip read). The journal's page reads the whole file as text when it is opened
+ * (src/ui/journalPage.ts, `journal.json?raw`), so the entries' text, notes, facts and sources leave the title's
+ * download (about 9 KB gzipped). Build only: tests read the whole file.
+ */
+function slimJournal(): Plugin {
+  return {
+    name: 'homewater-slim-journal',
+    apply: 'build',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.replace(/\\/g, '/').endsWith('/src/data/journal.json')) return null;
+      const file = JSON.parse(code) as { entries: { id: string; stage: string; title: string; unlock: string[] }[] };
+      const entries = file.entries.map((e) => ({ id: e.id, stage: e.stage, title: e.title, unlock: e.unlock, text: '' }));
+      const empty = { title: '', intro: '', items: [] };
+      return { code: JSON.stringify({ entries, facts: empty, sources: empty }), map: null };
     },
   };
 }
@@ -27,7 +51,7 @@ function slimParams(): Plugin {
 // Relative asset paths: the same build works on GitHub Pages under any repo name.
 export default defineConfig({
   base: './',
-  plugins: [slimParams()],
+  plugins: [slimParams(), slimJournal()],
   build: {
     target: 'es2022',
     sourcemap: true,

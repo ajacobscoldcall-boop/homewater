@@ -129,9 +129,15 @@ export class Messages {
     return text;
   }
 
+  /** Lines held back this frame (captionConfig.ts heldNow; CaptionQueue.hold). */
+  hold(ids: ReadonlySet<string>): void {
+    this.queue.hold(ids, this.clock);
+    this.apply(this.queue.tick(this.clock));
+  }
+
   /** A line whose moment has passed leaves the screen and the queue (CaptionQueue.withdraw). */
-  withdraw(id: string): void {
-    if (this.queue.withdraw(id, this.clock)) this.apply(this.queue.tick(this.clock));
+  withdraw(id: string, minShownMs?: number): void {
+    if (this.queue.withdraw(id, this.clock, minShownMs)) this.apply(this.queue.tick(this.clock));
   }
 
   /** The stage the captions belong to (for the log), from App's world. */

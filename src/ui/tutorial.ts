@@ -130,7 +130,7 @@ export interface GuideStep {
    * What the box says while `when` waits (AI first-timer round 7: between the pocket and the sculpin the guide box was
    * gone for about 20 s, with no hint whether to wait or act). Without it the box is hidden as before.
    */
-  waiting?: { text: string; progress?: (s: GuideSnapshot, c: GuideCounts) => string; covers?: string[]; keys?: GuideKey[] };
+  waiting?: { text: string; docText?: string; progress?: (s: GuideSnapshot, c: GuideCounts) => string; covers?: string[]; keys?: GuideKey[] };
   /**
    * Seconds the step stays on screen once shown, even if it is done or passed over sooner (AI first-timer round 2:
    * the smolt run's bird step showed for under a second, the channel choice raced past before it was read).
@@ -138,6 +138,8 @@ export interface GuideStep {
   minShow?: number;
   /** A short progress readout, for example "3 / 5". */
   progress?: (s: GuideSnapshot, c: GuideCounts) => string;
+  /** When this changes while the step is up, the box pulses as for a new step (the lake day's time of day). */
+  attention?: (s: GuideSnapshot) => string;
   /** Caption IDs this step says already; they stay off screen while it is up (see guideCovers). */
   covers?: string[];
   /** Controls to show in the picture while this step is up. */
@@ -175,6 +177,18 @@ const grownLine = (g: number) => (g < 1 ? `grown ${pct(g)} of a good summer` : g
  * fell to 68% over a night near the surface with nothing said, and read as progress lost for doing what was asked).
  */
 const growthLine = (s: GuideSnapshot) => (s.fryWarm ? `${grownLine(s.fryGrowth)} · warm water here burns it: the cold deep costs less` : grownLine(s.fryGrowth));
+/**
+ * What to do at this time of the lake day (AI first-timer round 8: dusk came while a merganser's line held the caption
+ * box, and the only word of it was "dusk" in the small progress line; the whole dusk feeding window went by). The
+ * readout says the move, and the box pulses when the time of day changes (`GuideStep.attention`).
+ */
+const TOD_DO: Readonly<Record<TimeOfDay, string>> = {
+  day: 'day: stay deep {key:dive} in the cold, dark water',
+  dusk: 'dusk: rise {key:rise} to the gold swarms and feed now',
+  night: 'night: too dark to see much food; dawn comes next',
+  dawn: 'dawn: feed at the gold swarms {key:rise} before full day',
+};
+const dayLine = (s: GuideSnapshot) => (s.fryTod ? `${guideText(TOD_DO[s.fryTod])} · ${growthLine(s)}` : growthLine(s));
 const never = () => false;
 
 const EAT_GOAL = 5;
@@ -225,6 +239,13 @@ const EGG_WAIT: NonNullable<GuideStep['waiting']> = {
   progress: (s) => facingLine(s),
   covers: ['egg.loosening', ...FLOW_LINES],
   keys: ['steer', 'dive'],
+};
+
+/** The home river below the practice ledge, while its step waits for the ledge (AI first-timer round 8). */
+const RIVER_WAIT: NonNullable<GuideStep['waiting']> = {
+  text: 'Swim on up the home river {key:forward}. When a bear or an angler\'s lure is near, its line and its mark say what to do.',
+  docText: 'Swim on up the home river {key:forward}. When a bear or an angler\'s lure is near, its line and the soft lights at the edge say what to do.',
+  keys: ['forward', 'burst'],
 };
 
 export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readonly<GuideFlags> = ALL_FEATURES): GuideStep[] {
@@ -297,7 +318,9 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           text: 'Keep facing upstream and stay low {key:dive}. Wait for the yolk to run low.',
           done: (s) => !!s.alevin?.ready,
           progress: (s) => [`yolk ${pct(s.yolk)}`, facingLine(s)].filter(Boolean).join(' · '),
-          covers: ['egg.loosening', ...FLOW_LINES],
+          // The swim-up line is the next step's, which shows the frame after (egg.ready is a warning: only the step on screen
+          // covers it).
+          covers: ['egg.loosening', 'egg.ready', ...FLOW_LINES],
           keys: ['steer', 'dive'],
         },
         // Read aloud it cuts in (keyboard-and-voice playtest 5: it waited 5 s behind the silt's science line, and in later
@@ -335,7 +358,8 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
         {
           text: 'Live the lake days. By day, go deep {key:dive} into dark, cold open water; if a Dolly Varden chases there, swim on away into the dark. At dusk and dawn, rise {key:rise} to the gold swarms to feed. A bird on the surface: swim out over deep water, then dive.',
           done: (s) => s.fryPhase === 'winter' || s.fryPhase === 'decide' || s.fryPhase === 'second',
-          progress: (s) => (s.fryTod ? `${s.fryTod}, ${growthLine(s)}` : growthLine(s)),
+          progress: dayLine,
+          attention: (s) => s.fryTod ?? '',
           covers: ['fry.day', 'fry.dayAgain', 'fry.dusk', 'fry.dawn', 'fry.night', 'fry.merganser', 'fry.charDeep', 'fry.charLost', 'fry.controls', 'fry.trout', 'fry.cue.shallow', 'fry.cue.charAway', 'fry.warm'],
           keys: ['dive', 'rise'],
           point: 'food',
@@ -358,7 +382,8 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           // A second summer is lived like the first (its own step, so the box says what to do now).
           text: 'A second summer, bigger now. As before: deep {key:dive} by day, up {key:rise} to the gold swarms at dusk and dawn. A bird on the surface: swim out over deep water, then dive.',
           done: never,
-          progress: (s) => (s.fryTod ? `${s.fryTod}, ${growthLine(s)}` : growthLine(s)),
+          progress: dayLine,
+          attention: (s) => s.fryTod ?? '',
           covers: ['fry.second', 'fry.secondSummer', 'fry.controls', 'fry.day', 'fry.dayAgain', 'fry.dusk', 'fry.dawn', 'fry.night', 'fry.merganser', 'fry.charDeep', 'fry.charLost', 'fry.cue.shallow', 'fry.cue.charAway', 'fry.warm'],
           keys: ['dive', 'rise'],
           point: 'food',
@@ -416,8 +441,10 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
     case 'ocean':
       return [
         {
-          text: 'Feed: chase the bites of food circling in the swarm, at the food mark.',
-          docText: 'Feed: chase the bites of food circling in the swarm. A soft gold light shows the nearest bite.',
+          // Go to the mark and wait, as its words say (review 21: the step still said "chase the bites" after the mark
+          // moved to where a bite will pass and said "stop and wait (S): it comes to you"; chasing swung the fish past them).
+          text: 'Feed: the bites circle the swarm too fast to chase. Go to the food mark and wait there {hold:easeOff}: a bite comes to you.',
+          docText: 'Feed: the bites circle the swarm too fast to chase. Go to the soft gold light and wait there {hold:easeOff}: a bite comes to you.',
           done: (_s, c) => n(c, 'eat') >= EAT_GOAL,
           // Passed over once the first season is over too (AI first-timer, round three: "0 / 5 eaten" stayed up through
           // a whole year at sea, then the guide jumped to its last step).
@@ -437,7 +464,7 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           text: 'When a hunter charges, swim across its path, not away from it. A seal aims ahead of you: turn till it is beside you, as its mark says, and as it lunges burst straight ahead {key:burst}.',
           docText: 'When a hunter charges, swim across its path, not away from it. A seal aims ahead of you: turn till it is beside you, and as it lunges (a pale flash at the edge) burst straight ahead {key:burst}.',
           done: (_s, c) => n(c, 'ocean.orcaGone') + n(c, 'ocean.sharkGone') + n(c, 'ocean.sealGone') > 0,
-          covers: ['ocean.orca', 'ocean.shark', 'ocean.seal'],
+          covers: ['ocean.orca', 'ocean.shark', 'ocean.seal', 'ocean.orcaAgain', 'ocean.sharkAgain', 'ocean.sealAgain'],
           keys: ['steer', 'burst'],
         },
         { text: 'Season follows season: the map shows where you are. Keep growing until it is time to turn for home.', done: never, covers: ['ocean.turnHome'] },
@@ -474,6 +501,9 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
           docText: 'If you like, practise a hop over the low ledge by the bank (a soft blue light shows it): swim at it fast, high in the water, and burst {key:burst}. Or swim on.',
           done: (_s, c) => n(c, 'return.practiceLeap') > 0,
           when: (s) => s.x > (s.practiceX?.[0] ?? PRACTICE_X1) - PRACTICE_NEAR,
+          // AI first-timer round 8: from the river mouth up to the ledge the box was gone (this step waits for the ledge),
+          // so the home river's bears and lures came with no guide, and a sibling resumed at the mouth had none at all.
+          waiting: RIVER_WAIT,
           skipIf: (s) => s.coast !== null && (s.x > PRACTICE_X1 + 2 || (s.practiceTries ?? 0) >= PRACTICE_TRIES),
           covers: ['return.practice', 'return.practiceMiss'],
           keys: ['forward', 'burst'],
@@ -597,10 +627,12 @@ export function guideSteps(stage: StageId, role: SpawnRole | null, flags: Readon
  * covered only by the step on screen; any other line also by a step still to
  * come in this stage, so the guide says it at the right moment instead.
  */
-export function guideCovers(stage: StageId, role: SpawnRole | null, index: number, id: string, warning: boolean, flags: Readonly<GuideFlags> = ALL_FEATURES): boolean {
+export function guideCovers(stage: StageId, role: SpawnRole | null, index: number, id: string, warning: boolean, flags: Readonly<GuideFlags> = ALL_FEATURES, gone?: (step: GuideStep) => boolean): boolean {
   const steps = guideSteps(stage, role, flags);
   const upto = warning ? index + 1 : steps.length;
-  return steps.slice(Math.max(0, index), upto).some((s) => s.covers?.includes(id));
+  // A step still to come that will be passed over (its moment has gone: `gone`) will never say it (AI first-timer
+  // round 8: a line covered by a step that was then skipped was neither shown nor said).
+  return steps.slice(Math.max(0, index), upto).some((s, i) => s.covers?.includes(id) && !(i > 0 && gone?.(s)));
 }
 
 export interface GuideState {
@@ -612,6 +644,10 @@ export interface GuideState {
   obs: GuideObs;
   /** Seconds the current step has been on screen (for `minShow`). */
   shown?: number;
+  /** Steps left before their own words were ever shown (passed over, or done before their moment): not counted in the box. */
+  unseen?: number;
+  /** The current step's own words have been on screen (not only its `waiting` words). */
+  own?: boolean;
 }
 
 export const guideKey = (s: Pick<GuideSnapshot, 'fishId' | 'stage' | 'role'>): string => `${s.fishId}:${s.stage}:${s.role ?? ''}`;
@@ -627,23 +663,47 @@ export function countGuideEvents(state: GuideState, events: readonly SimEvent[])
   return { ...state, counts };
 }
 
+/** The step is on screen now in some form: its own words (its `when` holds, or it has none) or its `waiting` words. */
+const visibleNow = (step: GuideStep, snap: GuideSnapshot, counts: GuideCounts) => !step.when || step.when(snap, counts) || !!step.waiting;
+
+/**
+ * The step after `index` has a moment of its own (`when`) and it has come: a step on screen held by its `minShow`
+ * then gives way at once (AI first-timer round 8: the smolt run's bird step was held up 5 s while the split came into
+ * view and the channel was chosen, so the split's own step was passed over unseen).
+ */
+const nextMomentCame = (steps: readonly GuideStep[], index: number, snap: GuideSnapshot, counts: GuideCounts) => {
+  const next = steps[index + 1];
+  return !!next?.when && next.when(snap, counts);
+};
+
+/** Leave the step at `st.index` for the next one, noting whether it was ever shown (for the box's step count). */
+function leave(st: GuideState): GuideState {
+  const unseen = (st.unseen ?? 0) + (st.own ? 0 : 1);
+  return { ...st, index: st.index + 1, held: 0, shown: 0, unseen, own: false };
+}
+
 /** Advance through every step that is done (or has gone by). Returns a new state. */
 export function advanceGuide(state: GuideState, snap: GuideSnapshot, dt: number): GuideState {
   const key = guideKey(snap);
   let st: GuideState = state.key === key ? { ...state } : freshGuideState(key);
   st.obs = observe(st.obs, snap);
   const steps = guideSteps(snap.stage, snap.role, snap.flags);
-  // The step on screen: how long it has been up, and whether it must stay a while longer (`minShow`).
+  // The step on screen: how long it has been up (its own words or its `waiting` words), and whether it must stay a
+  // while longer (`minShow`).
   const first = steps[st.index];
-  if (first && (!first.when || first.when(snap, st.counts))) st.shown = (st.shown ?? 0) + dt;
-  const holding = (step: GuideStep) => step === first && !!step.minShow && (st.shown ?? 0) > 0 && (st.shown ?? 0) + 1e-9 < step.minShow;
+  if (first && visibleNow(first, snap, st.counts)) st.shown = (st.shown ?? 0) + dt;
+  // A `minShow` step stays up that long once it can be seen: also one reached this frame (AI first-timer round 8: the
+  // split's step, reached with the channel already chosen, was done and passed in the frame it came).
+  const minHeld = (step: GuideStep) => !!step.minShow && (step !== first || (st.shown ?? 0) > 0) && visibleNow(step, snap, st.counts) && (st.shown ?? 0) + 1e-9 < step.minShow;
   while (st.index < steps.length - 1) {
     const step = steps[st.index] as GuideStep;
-    if (holding(step)) break;
     if (step.skipIf?.(snap, st.counts)) {
-      st = { ...st, index: st.index + 1, held: 0, shown: 0 };
+      // On screen and held by `minShow`: it stays, unless the next step's own moment has come.
+      if (step === first && minHeld(step) && !nextMomentCame(steps, st.index, snap, st.counts)) break;
+      st = leave(st);
       continue;
     }
+    if (minHeld(step)) break;
     if (!step.done(snap, st.counts, st.obs)) {
       st.held = 0;
       break;
@@ -653,8 +713,13 @@ export function advanceGuide(state: GuideState, snap: GuideSnapshot, dt: number)
       st.held = held;
       break;
     }
-    st = { ...st, index: st.index + 1, held: 0, shown: 0 };
+    st = leave(st);
   }
+  // The step the box shows this frame: its words are seen (for the count). Its `waiting` words count too: shown under
+  // its number ("step 2 of 6: Swim on up the home river…"), a step then passed over had left the next one at the same
+  // number ("step 2 of 5"), which read as the count stuck (review 20).
+  const now = steps[st.index];
+  if (now && visibleNow(now, snap, st.counts)) st.own = true;
   return st;
 }
 
@@ -665,12 +730,22 @@ export function advanceGuide(state: GuideState, snap: GuideSnapshot, dt: number)
 export function passSkipped(state: GuideState, snap: GuideSnapshot): GuideState {
   if (state.key !== guideKey(snap)) return state;
   const steps = guideSteps(snap.stage, snap.role, snap.flags);
-  let index = state.index;
-  // A step held up by its `minShow` is not passed over here either.
-  const cur = steps[index];
-  if (cur?.minShow && (state.shown ?? 0) > 0 && (state.shown ?? 0) < cur.minShow) return state;
-  while (index < steps.length - 1 && steps[index]!.skipIf?.(snap, state.counts)) index++;
-  return index === state.index ? state : { ...state, index, held: 0, shown: 0 };
+  let st = state;
+  // A step held up by its `minShow` is not passed over here either, unless the next step's moment has come.
+  const cur = steps[st.index];
+  if (cur?.minShow && (st.shown ?? 0) > 0 && (st.shown ?? 0) < cur.minShow && !nextMomentCame(steps, st.index, snap, st.counts)) return state;
+  while (st.index < steps.length - 1 && steps[st.index]!.skipIf?.(snap, st.counts)) st = leave(st);
+  return st;
+}
+
+/**
+ * The box's count (AI first-timer round 8: "step 4 of 9" went to "step 6 of 9", and the step between, passed over
+ * because its moment had gone, read as one missed): steps passed over unseen are left out of both numbers, so the
+ * count goes up by one each time and the total shrinks when a step is not needed.
+ */
+export function guideCount(state: Pick<GuideState, 'index' | 'unseen'>, total: number): { step: number; total: number } {
+  const unseen = state.unseen ?? 0;
+  return { step: state.index + 1 - unseen, total: Math.max(state.index + 1 - unseen, total - unseen) };
 }
 
 /** Add this frame's turning, depth change and bursts to what the player has done. */
@@ -697,8 +772,13 @@ export interface GuidePrompt {
   urgent: boolean;
   keys: GuideKey[];
   progress: string | null;
+  /** The step's place in the stage's list (keys the box and its reading aloud). */
   step: number;
   total: number;
+  /** What the box says: steps passed over unseen left out (guideCount). */
+  count: { step: number; total: number };
+  /** The step's `attention` value now: a change pulses the box. */
+  attention?: string;
   /** The step's `waiting` words, while it waits for its moment. */
   waiting?: boolean;
 }
@@ -710,11 +790,12 @@ export function guidePrompt(state: GuideState, snap: GuideSnapshot): GuidePrompt
   if (step.when && !step.when(snap, state.counts)) {
     const wt = step.waiting;
     if (!wt) return null;
-    return { text: guideText(wt.text), said: spokenWords(wt.text), covers: wt.covers ?? [], urgent: false, keys: wt.keys ?? [], progress: wt.progress?.(snap, state.counts) || null, step: state.index + 1, total: steps.length, waiting: true };
+    const wwords = docWordsOn() && wt.docText ? wt.docText : wt.text;
+    return { text: guideText(wwords), said: spokenWords(wwords), covers: wt.covers ?? [], urgent: false, keys: wt.keys ?? [], progress: wt.progress?.(snap, state.counts) || null, step: state.index + 1, total: steps.length, count: guideCount(state, steps.length), waiting: true };
   }
   const now = step.sayNow?.(snap) ?? '';
   const words = docWordsOn() && step.docText ? step.docText : step.text;
-  return { text: guideText(words), said: now ? `${spokenWords(words)} ${now}` : spokenWords(words), covers: step.covers ?? [], urgent: !!step.urgent, keys: step.keys ?? [], progress: step.progress?.(snap, state.counts) ?? null, step: state.index + 1, total: steps.length };
+  return { text: guideText(words), said: now ? `${spokenWords(words)} ${now}` : spokenWords(words), covers: step.covers ?? [], urgent: !!step.urgent, keys: step.keys ?? [], progress: step.progress?.(snap, state.counts) ?? null, step: state.index + 1, total: steps.length, count: guideCount(state, steps.length), attention: step.attention?.(snap) ?? '' };
 }
 
 /**
@@ -818,6 +899,8 @@ export class Guide {
   private shownIndex = -1;
   /** The step's words opened in full on a short touch screen, where the box shows its first lines (AI phone playtest). */
   private opened = false;
+  /** The step's `attention` value last drawn. */
+  private attention = '';
 
   /** `lifeKey` names this life (lineage and generation), so a skip lasts for the life. */
   isSkipped(lifeKey: string): boolean {
@@ -853,7 +936,10 @@ export class Guide {
 
   /** True if the step on screen (or, for a non-warning, one still to come) already says what this caption says. */
   covers(id: string, warning: boolean): boolean {
-    return !!this.stage && guideCovers(this.stage, this.role, this.state.index, id, warning, this.flags);
+    const snap = this.lastSnap;
+    const counts = this.state.counts;
+    const gone = snap && snap.stage === this.stage ? (st: GuideStep) => !!st.skipIf?.(snap, counts) : undefined;
+    return !!this.stage && guideCovers(this.stage, this.role, this.state.index, id, warning, this.flags, gone);
   }
 
   /**
@@ -898,7 +984,8 @@ export class Guide {
 
   /** What the step on screen points at, if anything (null while the box is hidden). */
   pointing(): 'food' | 'ledge' | null {
-    if (!this.el || this.el.hidden || !this.stage) return null;
+    // Not while the box shows a step's `waiting` words: the ledge is marked only once its step shows near it.
+    if (!this.el || this.el.hidden || !this.stage || this.shownWaiting) return null;
     return guideSteps(this.stage, this.role, this.flags)[this.state.index]?.point ?? null;
   }
 
@@ -936,19 +1023,22 @@ export class Guide {
       this.shownKey = key;
       this.onShow?.(key, p);
     }
-    const sig = `${this.state.key}:${p.step}:${p.text}:${p.progress ?? ''}:${p.keys.join(',')}`;
+    const sig = `${this.state.key}:${p.step}:${p.count.step}/${p.count.total}:${p.text}:${p.progress ?? ''}:${p.keys.join(',')}`;
     if (el.dataset.sig === sig) return;
-    const advanced = this.shownIndex !== p.step;
+    // A new step, or a new moment within one (the lake day's time of day): the box pulses.
+    const newStep = this.shownIndex !== p.step;
+    const advanced = newStep || (!!p.attention && !!this.attention && p.attention !== this.attention);
     this.shownIndex = p.step;
+    this.attention = p.attention ?? '';
     el.dataset.sig = sig;
     el.dataset.step = String(p.step);
-    if (advanced) this.opened = false;
+    if (newStep) this.opened = false;
     // On a short touch screen the box shows the step's first lines (touch.css), with "more" to read the rest, so the
     // fish and the stick stay clear (AI phone playtest: a six-line step covered the fry and reached the stick).
     const text = h('p', { class: 'guide-text', id: 'guide-text' }, p.text);
     const more = h('button', { class: 'guide-more', id: 'btn-guide-more', 'aria-controls': 'guide-text', onclick: () => this.toggleOpen() });
     const parts: Node[] = [
-      h('div', { class: 'guide-head' }, h('span', { class: 'label' }, h('span', { class: 'guide-name' }, 'Field guide · '), `step ${p.step} of ${p.total}`), more, h('button', { class: 'guide-skip', id: 'btn-skip-guide', onclick: onSkip }, keyLabel('guide') ? `Skip guidance (${keyLabel('guide')})` : 'Skip guidance')),
+      h('div', { class: 'guide-head' }, h('span', { class: 'label' }, h('span', { class: 'guide-name' }, 'Field guide · '), h('span', { class: 'guide-count' }, `step ${p.count.step} of ${p.count.total}`)), more, h('button', { class: 'guide-skip', id: 'btn-skip-guide', onclick: onSkip }, keyLabel('guide') ? `Skip guidance (${keyLabel('guide')})` : 'Skip guidance')),
       text,
     ];
     if (p.progress) parts.push(h('p', { class: 'guide-progress' }, p.progress));

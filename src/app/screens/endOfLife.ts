@@ -24,7 +24,9 @@ export async function onLifeComplete(app: App, w: World, done: FinishedLife): Pr
   const { rec, kids } = done;
   // Gore: the post-spawn sequence, a series of fades (skippable); the renderer shows the spent fish and its carcass.
   await playEndSequence($('screen'), endCards(w.fish.sex, app.settings.gore, seasonPassed(w), w.afterSpawnDeath === 'bear' ? 'bear' : null), {
-    fast: app.debug || navigator.webdriver,
+    // Brief under test automation, but not in the AI play harness, which plays as a person sees it (AI first-timer round
+    // 8 saw the cards pass in about a second and took it for the game's pace).
+    fast: app.debug || (navigator.webdriver && !(window as { __hwRealTime?: boolean }).__hwRealTime),
     onCard: (card) => {
       app.messages.narrate(card.id);
       app.renderer.gore.setEnding(w, card.scene);

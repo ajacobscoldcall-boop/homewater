@@ -80,7 +80,7 @@ export class YouGlow {
       this.sprite.visible = this.shade.visible = false;
       return;
     }
-    const steady = w.stageId === 'egg' ? (w.live('brood').some((b) => b.state !== 'smothered') ? YOU_GLOW.steady.egg : 0) : w.stageId === 'smolt' ? YOU_GLOW.steady.smolt : w.stageId === 'spawn' ? YOU_GLOW.steady.spawn : migrantsNear(w) ? YOU_GLOW.steady.migrants : 0;
+    const steady = w.stageId === 'egg' ? (w.live('brood').some((b) => b.state !== 'smothered') ? YOU_GLOW.steady.egg : 0) : w.stageId === 'smolt' ? YOU_GLOW.steady.smolt : w.stageId === 'spawn' ? YOU_GLOW.steady.spawn : w.stageId === 'fry' ? (charNear(w) ? YOU_GLOW.steady.fry : 0) : migrantsNear(w) ? YOU_GLOW.steady.migrants : 0;
     // The start pulse only where other fish of the same look are about: not at sea or on the open approach home.
     const alike = YOU_GLOW.pulseStages.includes(w.stageId) || w.live('migrant').length > 0;
     const level = alike ? YouGlow.level(w.stageTime, steady) : steady;
@@ -96,6 +96,10 @@ export class YouGlow {
     this.sprite.scale.setScalar(this.sphere.radius * YOU_GLOW.size);
     this.material.opacity = YOU_GLOW.opacity * level;
     this.sprite.visible = true;
+    // In the nest the alevin lies in the gravel, and the bed's surface cut the ring along a straight line (AI first-timer
+    // round 8): there the ring and glow are drawn over the gravel, as the HUD's marks are.
+    const over = w.stageId === 'egg';
+    this.material.depthTest = this.shadeMaterial.depthTest = !over;
     this.shade.position.copy(this.sphere.center);
     this.shade.scale.copy(this.sprite.scale);
     this.shadeMaterial.opacity = YOU_GLOW.ring.opacity * level;
@@ -108,4 +112,14 @@ export function migrantsNear(w: World): boolean {
   const f = w.body.pos;
   const r = YOU_GLOW.migrantNear;
   return w.live('migrant').some((m) => Math.abs(m.pos.x - f.x) < r && Math.hypot(m.pos.x - f.x, m.pos.z - f.z) < r);
+}
+
+/**
+ * A Dolly Varden about the fry (YOU_GLOW.charNear; AI first-timer round 9, T842-848: in a later life's lake, past the
+ * stage's start pulse, a char came and the player could not tell which of the two fish was theirs).
+ */
+export function charNear(w: World): boolean {
+  const f = w.body.pos;
+  const r = YOU_GLOW.charNear;
+  return w.live('trout').some((c) => Math.hypot(c.pos.x - f.x, c.pos.y - f.y, c.pos.z - f.z) < r);
 }

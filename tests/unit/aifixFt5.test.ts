@@ -31,7 +31,7 @@ describe('1. home across the lake', () => {
       const after = tallyLake(difficulty, 'now');
       await breathe();
       // Before: waiting out of reach, the bear warned again and again and nothing ever said it had swiped.
-      const before = tallyLake(difficulty, 'now', { 'return.lake.bearGo': 0 });
+      const before = tallyLake(difficulty, 'now', { 'return.lake.bearGo': 0, 'return.lake.bearNoticeLead': 0 });
       await breathe();
       if (process.env.HW_PRINT) console.log(`lake bear ${difficulty}: before ${JSON.stringify(before)}, after ${JSON.stringify(after)}`);
       expect(before.goSaid).toBe(0);

@@ -300,6 +300,34 @@ function patchThreats(w: World): Threat[] {
   return out;
 }
 
+/**
+ * Where a bite of food will be `ahead` seconds from now, by the patch's drift and the bite's own orbit (stepHerring), from
+ * where it is now (AI first-timer and Wild playtests 9: the HUD marks the place to meet a bite, not the bite, which
+ * moves faster than a short turn can follow). Read-only and pure: it draws nothing and changes nothing; the flocking
+ * (a predator's scatter, neighbours) can still move the bite off its orbit, so it is a forecast, not a promise. Null for
+ * a bite with no patch.
+ */
+export function foodAhead(w: World, h: Entity, ahead: number): Vec3 | null {
+  if (w.stageId !== 'ocean' || !h.home) return null;
+  const s = st(w);
+  const i = s.patches.findIndex((pa) => pa.center === h.home);
+  const pa = s.patches[i];
+  if (!pa) return null;
+  const at = (t: number): Vec3 => {
+    const k = i === 0 ? 1 : -1;
+    const cx = pa.base.x + Math.sin(t * 0.15 + i) * 6 * k;
+    const cz = pa.base.z + Math.cos(t * 0.11 + i) * 6;
+    const sz = h.size ?? v3(4, 0, 1);
+    const a = (h.value ?? 0) + t * sz.z;
+    return v3(cx + Math.cos(a) * sz.x, pa.base.y + sz.y + Math.sin(a * 1.7) * 0.6, cz + Math.sin(a) * sz.x);
+  };
+  const t = w.stageTime;
+  // New food sits at its patch's middle until its first step puts it on its orbit.
+  if (h.state === 'idle') return at(t + ahead);
+  const d = sub(at(t + ahead), at(t));
+  return v3(h.pos.x + d.x, clamp(h.pos.y + d.y, -29.5, -0.5), h.pos.z + d.z);
+}
+
 function stepHerring(w: World, dt: number): void {
   const s = st(w);
   const fish = w.body.pos;

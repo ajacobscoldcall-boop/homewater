@@ -12,7 +12,7 @@
  * Tuning in `FOOD_MARKS`. Off in Documentary view (the HUD shows no markers there).
  */
 import type { Entity } from '../sim/types';
-import { oceanView } from '../sim/stages/ocean';
+import { foodAhead, oceanView } from '../sim/stages/ocean';
 import { warmWater } from '../sim/stages/fry';
 import type { World } from '../sim/world';
 
@@ -27,6 +27,12 @@ export const FOOD_MARKS = {
   fryDayDepth: 3.5,
   /** Fry: "deep food" only for food at least this far (u) below the fry; above it, it is just "food" (AI first-timer 7). */
   fryBelow: 0.6,
+  /**
+   * Fry: once a kept bite reads "deep food" it keeps the word while it is still at least this far (u) below the fry (AI
+   * Wild playtest 8: "food · rise" and "deep food · dive" took turns every half second as the fry climbed and sank
+   * round the line `fryBelow` draws).
+   */
+  fryBelowKeep: 0.15,
   /** Fry: the marked bite is kept while it lives and is no more than `fryKeep` × as far as the nearest (no hopping). */
   fryKeep: 1.6,
   /**
@@ -48,7 +54,48 @@ export const FOOD_MARKS = {
    */
   seaNear: 12,
   seaHungry: 4,
+  /**
+   * With the meeting mark (AI playtests 9): the next bite's place shows this soon after a bite (the eaten-this-season
+   * chip shows the bite meanwhile), not after `seaHungry`: for 4 s after each bite a fish at the patch had no mark.
+   */
+  seaHungryMeet: 1.2,
+  /**
+   * At sea, where to meet the bite rather than the bite (AI first-timer and Wild playtests 9: the bites circle their
+   * patch at 2-8 u/s, faster than a short turn read 0.8 s late can follow, so every turn swung the fish past the mark and
+   * a season of chasing brought 2-5 bites). The mark sits where a bite will be once the fish can be there: a reader's
+   * `seaReact` s, then a turn at the sim's own `swim.turnRate` and a swim at `seaSpeed` u/s to within `seaEat` u of it
+   * (the sim eats within 1.1 u), sought `seaFrom`..`seaTo` s ahead in `seaStep` s steps (ocean.ts foodAhead, the bite's
+   * own orbit and its patch's drift). The bite and its meeting time are kept (`keepSea`), so the mark holds still in
+   * the water; it is chosen again only once the bite is eaten or gone, or `seaMissed` s after the meeting time (dropping
+   * a meeting the fish looked too slow for sent the mark hopping on 4 reads in 10). Within `seaWait` u of the place, with
+   * the bite still to come, the mark says to wait for it.
+   */
+  seaReact: 0.9,
+  /** A reader turns in short taps: about this share of the sim's full turn rate over a turn. */
+  seaTurnShare: 0.5,
+  seaSpeed: 4,
+  seaEat: 0.9,
+  seaFrom: 0.6,
+  seaTo: 4,
+  seaStep: 0.2,
+  seaMissed: 0.6,
+  /** The forward model's step (s). */
+  seaDt: 0.1,
+  seaWait: 1.4,
+  seaGlideCone: 0.5,
+  /**
+   * A meeting above or below the fish costs a climb or a dive at `seaClimb` u/s beyond `seaLevel` u (a rise or dive read
+   * late carries the fish well past the place: the screen player's fish went from 12 u down to the surface and back
+   * chasing "rise" and "dive" words), so the place chosen is at the fish's own depth where a bite passes there.
+   */
+  seaLevel: 0.4,
+  seaClimb: 0.5,
+  /** The bites weighed for the meeting place: the nearest `seaChoose` to the fish. */
+  seaChoose: 24,
 } as const;
+
+/** Off for before-and-after probes (tests only): the sea's bite marked where it is, as before AI playtests 9. */
+export const SEA_MEET = { on: true };
 
 export type MarkKind = 'food' | 'sighting';
 
@@ -58,8 +105,99 @@ export interface Mark {
   z: number;
   label: string;
   kind: MarkKind;
-  /** The entity marked (the fry's food), so the next frame can keep to it. */
+  /** The entity marked (the fry's food; at sea the bite to meet), so the next frame can keep to it. */
   id?: number;
+  /** At sea: the stage time the marked bite is met at its place (the next frame keeps it: `keepSea`). */
+  meetAt?: number;
+  /** At sea: the fish is at the meeting place and the bite is still to come: wait for it. */
+  wait?: boolean;
+}
+
+/** The sea's kept meeting: the bite and when it is met (foodMarks' `keepSea`). */
+export interface SeaMeet {
+  id: number;
+  at: number;
+}
+
+/**
+ * Seconds for the fish to be within `seaEat` of a point, as a player reading the mark swims there: for `seaReact` s the
+ * fish goes on as it is, then it turns toward the point in taps (`seaTurnShare` of the sim's own `swim.turnRate`) while
+ * swimming on at `seaSpeed` u/s, a little forward model in `seaDt` steps out to `seaTo` s (a place close beside the fish
+ * takes a loop, not a turn on the spot); a climb or a dive beyond `seaLevel` u runs alongside at `seaClimb` u/s. Infinity
+ * if it can't be reached by then. Pure.
+ */
+export function reachTime(w: World, p: { x: number; y: number; z: number }, within = Infinity): number {
+  const F = FOOD_MARKS;
+  const b = w.body;
+  const climb = Math.max(0, Math.abs(p.y - b.pos.y) - F.seaLevel) / F.seaClimb;
+  const flat = Math.hypot(p.x - b.pos.x, p.z - b.pos.z);
+  // Already there (waiting for the bite, as the mark says).
+  if (flat < F.seaWait) return climb;
+  // Not by `within` even in a straight line: no need to model the way (the search below asks many places a frame).
+  if (Math.max(climb, F.seaReact + (flat - F.seaEat) / F.seaSpeed) > within) return Infinity;
+  let x = b.pos.x + b.vel.x * F.seaReact;
+  let z = b.pos.z + b.vel.z * F.seaReact;
+  let yaw = b.yaw;
+  const rate = w.p.get('swim.turnRate') * F.seaTurnShare;
+  for (let t = F.seaReact; t <= F.seaTo + F.seaReact + 1e-9; t += F.seaDt) {
+    const dx = p.x - x;
+    const dz = p.z - z;
+    if (Math.hypot(dx, dz) < F.seaEat) return Math.max(t, F.seaReact + climb);
+    const want = Math.atan2(dz, dx) - yaw;
+    yaw += Math.max(-rate * F.seaDt, Math.min(rate * F.seaDt, Math.atan2(Math.sin(want), Math.cos(want))));
+    x += Math.cos(yaw) * F.seaSpeed * F.seaDt;
+    z += Math.sin(yaw) * F.seaSpeed * F.seaDt;
+  }
+  return Infinity;
+}
+
+/**
+ * Is the fish at the meeting place, or will it glide there once it lets go (the sim's drag slows a fish swimming at
+ * 4 u/s over about 2.5 u: told to wait only at the place, the screen player coasted past every one)? Within `seaWait` u,
+ * or, heading for it within `seaGlideCone` rad, within the glide plus `seaEat` u; and within `seaWait` u up or down.
+ * Pure.
+ */
+export function waitHere(w: World, p: { x: number; y: number; z: number }): boolean {
+  const F = FOOD_MARKS;
+  const b = w.body;
+  if (Math.abs(p.y - b.pos.y) > F.seaWait) return false;
+  const dx = p.x - b.pos.x;
+  const dz = p.z - b.pos.z;
+  const d = Math.hypot(dx, dz);
+  if (d < F.seaWait) return true;
+  const speed = Math.hypot(b.vel.x, b.vel.z);
+  const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dz, dx) - b.yaw), Math.cos(Math.atan2(dz, dx) - b.yaw)));
+  return off < F.seaGlideCone && d < speed / w.p.get('swim.drag') + F.seaEat;
+}
+
+/**
+ * The place to meet a bite at sea, and the bite (AI playtests 9): the kept meeting until it is missed, else the
+ * earliest meeting the fish can make among the nearest bites. Null when none can be made within `seaTo` s. Pure.
+ */
+export function seaMeeting(w: World, bites: readonly Entity[], keep?: SeaMeet | null): { bite: Entity; x: number; y: number; z: number; meetAt: number } | null {
+  const F = FOOD_MARKS;
+  const now = w.stageTime;
+  if (keep) {
+    const h = bites.find((e) => e.id === keep.id && e.alive);
+    if (h && now <= keep.at + F.seaMissed) {
+      const p = foodAhead(w, h, Math.max(0, keep.at - now));
+      if (p) return { bite: h, ...p, meetAt: keep.at };
+    }
+  }
+  const fish = w.body.pos;
+  const near = [...bites].filter((e) => e.alive).sort((a, b) => Math.hypot(a.pos.x - fish.x, a.pos.y - fish.y, a.pos.z - fish.z) - Math.hypot(b.pos.x - fish.x, b.pos.y - fish.y, b.pos.z - fish.z)).slice(0, F.seaChoose);
+  let best: { bite: Entity; x: number; y: number; z: number; meetAt: number } | null = null;
+  for (const h of near) {
+    for (let t = F.seaFrom; t <= F.seaTo + 1e-9 && (!best || now + t < best.meetAt); t += F.seaStep) {
+      const p = foodAhead(w, h, t);
+      if (!p) break;
+      if (reachTime(w, p, t) <= t) {
+        best = { bite: h, ...p, meetAt: now + t };
+        break;
+      }
+    }
+  }
+  return best;
 }
 
 /** A food patch at sea: its centre (the food's shared `home`) and its live food. */
@@ -135,7 +273,7 @@ export function charSightings(w: World): Mark[] {
  * The marks to show now. `pointFood`: the guide's step asks to feed (fry). `seasonAge`: seconds since this season at
  * sea began (Infinity outside a season).
  */
-export function foodMarks(w: World, o: { pointFood: boolean; day: boolean; seasonAge: number; sinceBite?: number; keepFood?: number }): Mark[] {
+export function foodMarks(w: World, o: { pointFood: boolean; day: boolean; seasonAge: number; sinceBite?: number; keepFood?: number; keepDeep?: boolean; keepSea?: SeaMeet | null }): Mark[] {
   const out: Mark[] = [];
   const fish = w.body.pos;
   // Not while a hunter is after the fry (AI Wild playtest 7: "deep food · dive" beside "merganser · out to deep water"
@@ -148,7 +286,9 @@ export function foodMarks(w: World, o: { pointFood: boolean; day: boolean; seaso
     // By day it is the nearest food down in the cold, not always the swarm in view: its label says so (AI first-timer,
     // round three: the mark pointed away from gold swarms on screen, which were shallow, in a bird's reach). "Deep" only
     // when it is below the fry (AI first-timer 7: "deep food · rise" pointed up at swarms over a fry on the bottom).
-    const deep = !!f && o.day && w.arena.surfaceY - f.pos.y >= FOOD_MARKS.fryDayDepth && cold(f) && f.pos.y < fish.y - FOOD_MARKS.fryBelow;
+    // (`keepDeep`: the same bite read "deep food" last frame, so it keeps the word a little longer: fryBelowKeep.)
+    const below = o.keepDeep && f?.id === o.keepFood ? FOOD_MARKS.fryBelowKeep : FOOD_MARKS.fryBelow;
+    const deep = !!f && o.day && w.arena.surfaceY - f.pos.y >= FOOD_MARKS.fryDayDepth && cold(f) && f.pos.y < fish.y - below;
     if (f) out.push({ x: f.pos.x, y: f.pos.y, z: f.pos.z, label: deep ? 'deep food' : 'food', kind: 'food', id: f.id });
   }
   if (w.stageId === 'fry') out.push(...charSightings(w));
@@ -159,15 +299,24 @@ export function foodMarks(w: World, o: { pointFood: boolean; day: boolean; seaso
     // The sim's own patches: the rich one is where the season's hunter comes (ocean.ts richPatch).
     const v = oceanView(w);
     const patches = v && v.phase === 'season' && w.live('herring').length ? v.patches : [];
-    const far = patches.every((p) => Math.hypot(p.x - fish.x, p.y - fish.y, p.z - fish.z) > FOOD_MARKS.seaFar);
+    // Far from both, or between the two distances that once left a fish 12-16 u from a patch with no mark of any kind
+    // (AI playtests 9: the screen player drifted 14 s there): the patch marks show whenever no bite can be marked.
+    const far = patches.every((p) => Math.hypot(p.x - fish.x, p.y - fish.y, p.z - fish.z) > Math.min(FOOD_MARKS.seaFar, SEA_MEET.on ? FOOD_MARKS.seaNear : Infinity));
     if (patches.length && (o.seasonAge < FOOD_MARKS.seaShow || far)) {
       for (const p of patches) out.push({ x: p.x, y: p.y, z: p.z, label: p.rich ? 'thick food' : 'thin food', kind: 'food' });
     }
     // At a patch: the nearest bite, while the guide asks to feed or the fish has gone a while without one.
     const near = patches.find((p) => Math.hypot(p.x - fish.x, p.y - fish.y, p.z - fish.z) < FOOD_MARKS.seaNear);
-    if (near && (o.pointFood || (o.sinceBite ?? 0) >= FOOD_MARKS.seaHungry)) {
-      const bite = nearestFryFood(w.live('herring').filter((e) => e.home && Math.hypot(e.home.x - near.x, e.home.z - near.z) < 0.01), fish, w.arena.surfaceY, false);
-      if (bite) out.push({ x: bite.pos.x, y: bite.pos.y, z: bite.pos.z, label: 'food', kind: 'food' });
+    if (near && (o.pointFood || (o.sinceBite ?? 0) >= (SEA_MEET.on ? FOOD_MARKS.seaHungryMeet : FOOD_MARKS.seaHungry))) {
+      const here = w.live('herring').filter((e) => e.home && Math.hypot(e.home.x - near.x, e.home.z - near.z) < 0.01);
+      const meet = SEA_MEET.on ? seaMeeting(w, here, o.keepSea) : null;
+      if (meet) {
+        const wait = waitHere(w, meet) && meet.meetAt > w.stageTime;
+        out.push({ x: meet.x, y: meet.y, z: meet.z, label: 'food', kind: 'food', id: meet.bite.id, meetAt: meet.meetAt, ...(wait ? { wait } : {}) });
+      } else {
+        const bite = nearestFryFood(here, fish, w.arena.surfaceY, false);
+        if (bite) out.push({ x: bite.pos.x, y: bite.pos.y, z: bite.pos.z, label: 'food', kind: 'food' });
+      }
     }
   }
   return out;

@@ -108,11 +108,11 @@ export interface MarkLike {
   label?: string;
 }
 
-/** The marks that sound when they appear: the lake's ways out, the sea's food marks (one for the pair), the redd sites (one for the pair). */
+/** The marks that sound when they appear: the lake's ways out (and the smolt run's way past a merganser), the sea's food marks (one for the pair), the redd sites (one for the pair). */
 export function markKeys(threats: readonly MarkLike[], marks: readonly MarkLike[]): string[] {
   const out: string[] = [];
   for (const t of threats) {
-    if ((t.kind === 'deep' || t.kind === 'weeds') && !out.includes(t.kind)) out.push(t.kind);
+    if ((t.kind === 'deep' || t.kind === 'weeds' || t.kind === 'pass') && !out.includes(t.kind)) out.push(t.kind);
     if (t.kind === 'site' && !out.includes('sites')) out.push('sites');
   }
   for (const m of marks) if (m.kind === 'food' && (m.label === 'thick food' || m.label === 'thin food') && !out.includes('seaFood')) out.push('seaFood');
@@ -121,7 +121,7 @@ export function markKeys(threats: readonly MarkLike[], marks: readonly MarkLike[
 
 /** The cue for a mark key. */
 export function cueForMark(key: string): Cue | null {
-  if (key === 'deep' || key === 'weeds') return 'wayOut';
+  if (key === 'deep' || key === 'weeds' || key === 'pass') return 'wayOut';
   if (key === 'seaFood') return 'foodMark';
   if (key === 'sites') return 'sitesMark';
   return null;

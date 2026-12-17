@@ -357,13 +357,13 @@ describe('the Field guide box stays current', () => {
     expect(st.index).toBe(spring);
     st = advanceGuide(st, snap({ fryPhase: 'second', fryTod: 'day', fryGrowth: 0.2 }), 0.1);
     expect(steps[st.index]!.text).toMatch(/^A second summer/);
-    expect(steps[st.index]!.progress!(snap({ fryPhase: 'second', fryTod: 'day', fryGrowth: 0.2 }), {})).toBe('day, grown 20% of a good summer');
+    expect(steps[st.index]!.progress!(snap({ fryPhase: 'second', fryTod: 'day', fryGrowth: 0.2 }), {})).toBe('day: stay deep (C) in the cold, dark water · grown 20% of a good summer');
   });
 
   it('"grown X% of a good summer" says why it falls while the fry is in warm water', () => {
     const days = guideSteps('fry', null).find((s) => /lake days/.test(s.text))!;
-    expect(days.progress!(snap({ fryTod: 'day', fryGrowth: 0.7, fryWarm: true }), {})).toBe('day, grown 70% of a good summer · warm water here burns it: the cold deep costs less');
-    expect(days.progress!(snap({ fryTod: 'dusk', fryGrowth: 0.7, fryWarm: false }), {})).toBe('dusk, grown 70% of a good summer');
+    expect(days.progress!(snap({ fryTod: 'day', fryGrowth: 0.7, fryWarm: true }), {})).toBe('day: stay deep (C) in the cold, dark water · grown 70% of a good summer · warm water here burns it: the cold deep costs less');
+    expect(days.progress!(snap({ fryTod: 'dusk', fryGrowth: 0.7, fryWarm: false }), {})).toBe('dusk: rise (Space) to the gold swarms and feed now · grown 70% of a good summer');
     // The world's snapshot reads it from the lake (warm near the surface by day).
     const w = lakeWorld(2, 'fieldGuide', 0);
     const pl = new Player(w);

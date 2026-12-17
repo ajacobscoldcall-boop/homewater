@@ -68,6 +68,14 @@ export const COAST_WAY = {
   inBand: 0.6,
   /** Once shown, the mark stays while the fish is this close out from the coastline in front of the home mouth (u). */
   front: 6,
+  /**
+   * Nosed into the coastline's bank (wayCues.ts StuckWatch.bank; AI first-timer 9, T610: the whole screen bank and no
+   * mark of any kind, the track's pull gone 2 u short of the coastline): beside the home mouth (within `pressBand` u of
+   * its banks) the "home river" mark shows at once; elsewhere among the mouths the time to the mark runs `pressRate` ×
+   * as fast while it presses.
+   */
+  pressBand: 3,
+  pressRate: 3,
 } as const;
 
 /** The coast's way marks' words. */
@@ -117,7 +125,8 @@ export class CoastWay {
   private lastTime = 0;
   private said = false;
 
-  step(w: World, dt: number): CoastWayMark | null {
+  /** `pressing`: the fish is nosed into a bank (wayCues.ts StuckWatch.bank), as last seen. */
+  step(w: World, dt: number, pressing = false): CoastWayMark | null {
     const lay = returnLayout(w);
     if (!lay || w.status !== 'playing') return null;
     const key = `${w.fish.id}|${w.stageIndex}`;
@@ -135,7 +144,10 @@ export class CoastWay {
     const among = amongMouths(w);
     // Once shown, it stays while the fish is in front of the home mouth, until it is in (the mark then points in).
     const front = f.x >= lay.coast - COAST_WAY.front && Math.abs(f.z - lay.homeMouth) <= lay.riverHalf;
-    if (among) this.lost += dt;
+    if (among) this.lost += pressing ? dt * COAST_WAY.pressRate : dt;
+    // Pressed into the bank beside the home mouth, out at the coast (not up a river's channel).
+    const atMouth = pressing && f.x < lay.coast + 1 && f.x >= lay.coast - COAST_WAY.front && Math.abs(f.z - lay.homeMouth) <= lay.riverHalf + COAST_WAY.pressBand;
+    if (atMouth) this.lost = Math.max(this.lost, coastLostAfter(w));
     if (this.lost < coastLostAfter(w) || !(among || front)) return null;
     if (inWrongRiver(w)) {
       const x = lay.coast - COAST_WAY.backOut;
